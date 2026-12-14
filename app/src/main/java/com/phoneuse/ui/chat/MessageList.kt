@@ -302,7 +302,7 @@ private fun AssistantMessage(
         if (key != paneCardKey) ResultCard(card, action, Modifier.padding(top = 4.dp), stateKey = key)
     }
     // Web search: the cited pages and reported queries open from under the answer; a bare count is a plain line.
-    val search = remember(m.extras) { searchSummary(m.extras) }
+    val search = remember(m.extras, m.cards) { searchSummary(m.extras, m.cards) }
     if (search.hasDetails) SourcesButton(search, onCardAction) else if (search.count > 0) SearchLine(search)
     m.extras.notice?.takeIf { it.isNotBlank() }?.let { NoticeLine(it) }
 }

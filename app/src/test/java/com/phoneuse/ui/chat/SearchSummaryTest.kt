@@ -1,5 +1,7 @@
 package com.phoneuse.ui.chat
 
+import com.phoneuse.cards.ResultItem
+import com.phoneuse.cards.ResultsCard
 import com.phoneuse.cards.SourceLink
 import com.phoneuse.chat.CardsColumn
 import com.phoneuse.chat.ReplyExtras
@@ -15,7 +17,60 @@ class SearchSummaryTest {
     private val gauge = SourceLink("Gauge readings", "https://example.org/gauge")
     private val news = SourceLink("Local news", "https://news.example.org/")
 
-    private fun reopened(extras: ReplyExtras) = searchSummary(CardsColumn.decode(CardsColumn.encode(emptyList(), extras)).second)
+    private fun reopened(extras: ReplyExtras, vararg cards: ResultsCard): SearchSummary {
+        val (savedCards, savedExtras) = CardsColumn.decode(CardsColumn.encode(cards.toList(), extras))
+        return searchSummary(savedExtras, savedCards)
+    }
+
+    private fun results(vararg pages: SourceLink) = ResultsCard("River conditions", listOf(ResultItem("River")), pages.toList())
+
+    @Test fun aReplyWithAllItsCitationsOnResultsCardsStillOpensTheQueries() {
+        val extras = ReplyExtras(
+            sources = listOf(forecast, gauge),
+            searchDetails = listOf(
+                SearchDetail(listOf("river forecast"), listOf(forecast)),
+                SearchDetail(listOf("river forecast"), listOf(forecast)),
+                SearchDetail(listOf("river level"), listOf(gauge)),
+            ),
+        )
+        val summary = reopened(extras, results(forecast), results(gauge))
+        assertEquals(3, summary.count)
+        assertEquals(2, summary.sourceCount)
+        assertTrue(summary.hasDetails)
+        assertTrue(summary.groups.isEmpty())
+        assertTrue(summary.cited.isEmpty())
+        assertEquals(listOf("river forecast", "river level"), summary.otherQueries)
+        assertEquals("웹 검색 3회", summary.buttonLabel)
+        assertEquals("검색어", summary.sheetTitle)
+    }
+
+    @Test fun aCardWithItsOwnSourcesLeavesTheOtherCitationsInTheSheet() {
+        val tomorrow = forecast.copy(url = forecast.url + "#tomorrow")
+        val extras = ReplyExtras(
+            sources = listOf(forecast, tomorrow, gauge),
+            searchDetails = listOf(
+                SearchDetail(listOf("today"), listOf(forecast)),
+                SearchDetail(listOf("tomorrow"), listOf(forecast, tomorrow)),
+            ),
+        )
+        val card = results(forecast.copy(title = "Forecast", url = forecast.url + "?utm_source=openai"), news)
+        val summary = reopened(extras, card)
+        assertEquals(3, summary.sourceCount)
+        assertEquals(listOf(SearchGroup(listOf("tomorrow"), listOf(tomorrow))), summary.groups)
+        assertEquals(listOf(gauge), summary.cited)
+        assertEquals(listOf("today"), summary.otherQueries)
+        assertEquals(reopened(extras), reopened(extras, results(news)))
+    }
+
+    @Test fun aCardWithAllTheSourcesAndNoReportedQueriesDoesNotOpenAnEmptySheet() {
+        val extras = ReplyExtras(sources = listOf(forecast))
+        val onlyCard = reopened(extras, results(forecast))
+        assertFalse(onlyCard.hasDetails)
+        assertEquals(0, onlyCard.count)
+        val countOnly = reopened(extras.copy(webSearches = 2), results(forecast))
+        assertFalse(countOnly.hasDetails)
+        assertEquals(2, countOnly.count)
+    }
 
     @Test fun pagesSitUnderTheSearchThatFoundThemAndTheRestUnderSourcesCited() {
         // The shape of a reply saved on the phone (2026-12-09): one search with three queries found the NASA page,
