@@ -7,6 +7,7 @@ import com.phoneuse.chat.CardsColumn
 import com.phoneuse.chat.ReplyExtras
 import com.phoneuse.chat.SearchDetail
 import com.phoneuse.i18n.Lang
+import com.phoneuse.ui.cards.footerSources
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -23,6 +24,29 @@ class SearchSummaryTest {
     }
 
     private fun results(vararg pages: SourceLink) = ResultsCard("River conditions", listOf(ResultItem("River")), pages.toList())
+
+    @Test fun theOnlyLinkLeftOnTheCardOpensWithItsOriginalQueryAndFragment() {
+        val page = forecast.copy(url = "HTTPS://example.org/forecast?day=1&utm_source=openai#level")
+        val card = results(page)
+        val summary = reopened(ReplyExtras(sources = listOf(page)), card)
+        assertFalse(summary.hasDetails)
+        assertEquals("https://example.org/forecast?day=1&utm_source=openai#level", card.footerSources().single().url)
+    }
+
+    @Test fun aBlankCardSourceTitleStillIdentifiesTheSite() {
+        val card = results(forecast.copy(title = " "), gauge)
+        assertEquals(listOf(forecast.copy(title = "example.org"), gauge), card.footerSources())
+    }
+
+    @Test fun unusableFooterLinksDoNotHideAWorkingCitation() {
+        val card = results(
+            forecast.copy(url = "https:example.org/forecast"),
+            forecast.copy(url = "file:///forecast"),
+            forecast.copy(url = "https://"),
+        )
+        assertTrue(card.footerSources().isEmpty())
+        assertEquals(listOf(forecast), reopened(ReplyExtras(sources = listOf(forecast)), card).cited)
+    }
 
     @Test fun aReplyWithAllItsCitationsOnResultsCardsStillOpensTheQueries() {
         val extras = ReplyExtras(

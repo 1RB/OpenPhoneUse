@@ -44,6 +44,7 @@ import com.phoneuse.i18n.tr
 import com.phoneuse.model.Citation
 import com.phoneuse.model.citationUrlKey
 import com.phoneuse.model.indexByUrl
+import com.phoneuse.ui.cards.footerSources
 import com.phoneuse.ui.theme.PuIcons
 import com.phoneuse.ui.theme.pu
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -90,7 +91,8 @@ internal fun searchSummary(extras: ReplyExtras, cards: List<CardSpec> = emptyLis
     val cited = extras.sources.map { Citation(it.title, it.url) }.indexByUrl()
     val pages = cited.mapValuesTo(linkedMapOf()) { (_, page) -> SourceLink(page.title, page.url) }
     for (card in cards) {
-        if (card is ResultsCard) for (source in card.sources) pages.remove(source.url.citationUrlKey())
+        if (card !is ResultsCard) continue
+        for (source in card.footerSources()) pages.remove(source.url.citationUrlKey())
     }
     val groupedUrls = mutableSetOf<String>()
     val shownQueries = mutableSetOf<String>()
