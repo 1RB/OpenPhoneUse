@@ -574,7 +574,10 @@ class AgentRunner(
                         st.deviceUsed = true
                         if (!engage()) throw NoServiceException()
                     }
-                    is AgentEvent.Acting -> st.runSteps.append(event.description, event.stepId)
+                    is AgentEvent.Acting -> st.runSteps.append(
+                        com.phoneuse.chat.StepLog(event.description, diagnostic = event.diagnostic?.takeIf { com.phoneuse.chat.diagnosticsEnabled(context) }),
+                        event.stepId,
+                    )
                     is AgentEvent.PlanUpdated -> st.runSteps.append(event.plan.asStep())
                     is AgentEvent.StepDetail -> st.runSteps.result(event.stepId, event.direct, event.uncertain)
                     is AgentEvent.StepObserved -> st.runSteps.observed(event.stepId, event.observation)

@@ -131,6 +131,7 @@ fun MessageList(
     val onCardAction = rememberCardActionRunner(onCardPrompt)
     // Prompt buttons work only on the newest card of their kind (CardStaleness).
     val superseded = remember(messages) { com.phoneuse.cards.CardStaleness.superseded(messages) }
+    val diagnosticControls = com.phoneuse.chat.diagnosticsEnabled(androidx.compose.ui.platform.LocalContext.current)
     val rows = remember(messages, live) { messageRows(messages, live) }
     LazyColumn(
         modifier = modifier,
@@ -148,7 +149,8 @@ fun MessageList(
                     val steps = m?.steps ?: liveSteps
                     // The runner may clear its live rows before the database publishes the saved reply.
                     val panelState = rememberSaveableStateHolder()
-                    if (steps.isNotEmpty()) panelState.SaveableStateProvider("steps") { StepsPanel(steps, live = m == null) }
+                    if (steps.isNotEmpty()) panelState.SaveableStateProvider("steps") { StepsPanel(steps, live = m == null, diagnosticControls) }
+                    if (diagnosticControls && m != null) RunExportButton(messages, m)
                     if (m == null) LiveAnswer(streaming, liveWebSearch)
                     else AssistantMessage(m, onCardAction, memoryIds, onForgetMemory, onOpenMemory, memoryTexts, onRestoreMemory, paneCardKey, superseded)
                 }
@@ -435,7 +437,7 @@ private fun NoticeLine(text: String) {
 
 /** "작업 n단계" — collapsed by default; expands to the step lines. */
 @Composable
-private fun StepsPanel(steps: List<StepLog>, live: Boolean) {
+private fun StepsPanel(steps: List<StepLog>, live: Boolean, diagnostics: Boolean) {
     var open by rememberSaveable { mutableStateOf(false) }
     val shape = RoundedCornerShape(14.dp)
     Column(
@@ -477,26 +479,26 @@ private fun StepsPanel(steps: List<StepLog>, live: Boolean) {
             }
         }
         AnimatedVisibility(open, enter = expandVertically(), exit = shrinkVertically()) {
-            StepLines(steps, Modifier.padding(start = 14.dp, end = 14.dp, bottom = 8.dp))
+            StepLines(steps, diagnostics, Modifier.padding(start = 14.dp, end = 14.dp, bottom = 8.dp))
         }
     }
 }
 
 @Composable
-private fun StepLines(steps: List<StepLog>, modifier: Modifier) {
+private fun StepLines(steps: List<StepLog>, diagnostics: Boolean, modifier: Modifier) {
     Column(modifier.fillMaxWidth()) {
         Box(Modifier.fillMaxWidth().height(1.dp).background(pu.lineSoft))
         Spacer(Modifier.height(6.dp))
         // Rows are appended in order and updated in place; equal summaries may be different actions.
         for ((index, step) in steps.withIndex()) {
-            key(index) { StepLine(step) }
+            key(index) { StepLine(step, index + 1, diagnostics) }
         }
     }
 }
 
 @Composable
-private fun StepLine(step: StepLog) {
-    val detail = step.detailText
+private fun StepLine(step: StepLog, number: Int, diagnostics: Boolean) {
+    val detail = listOfNotNull(step.detailText, step.diagnostic?.takeIf { diagnostics }).joinToString("\n").ifBlank { null }
     var expanded by rememberSaveable { mutableStateOf(false) }
     val toggle = if (detail == null) Modifier else Modifier
         .heightIn(min = 48.dp)
@@ -512,7 +514,7 @@ private fun StepLine(step: StepLog) {
         ) {
             Icon(PuIcons.Step, null, tint = pu.textSub, modifier = Modifier.size(14.dp))
             Spacer(Modifier.width(10.dp))
-            Text(step.text, Modifier.weight(1f), fontSize = 13.5.sp, lineHeight = 19.sp, color = pu.text2)
+            Text(if (diagnostics) "$number. ${step.text}" else step.text, Modifier.weight(1f), fontSize = 13.5.sp, lineHeight = 19.sp, color = pu.text2)
             if (detail != null) {
                 Icon(if (expanded) PuIcons.ChevronUp else PuIcons.ChevronDown, null, tint = pu.textSub, modifier = Modifier.size(16.dp))
             }
