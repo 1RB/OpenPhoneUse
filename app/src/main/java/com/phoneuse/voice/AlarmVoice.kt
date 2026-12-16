@@ -41,7 +41,7 @@ internal fun AlarmVoiceSetting(row: @Composable (Boolean, (Boolean) -> Unit) -> 
 }
 
 @Composable
-internal fun AlarmVoiceEffect(ticket: AlarmTicket, copy: ConfirmCopy, answer: (Boolean) -> Unit) {
+internal fun AlarmVoiceEffect(ticket: AlarmTicket, copy: ConfirmCopy, overlay: Boolean = false, answer: (Boolean) -> Unit) {
     val context = LocalContext.current
     val view = LocalView.current
     val language = Lang.tag
@@ -51,7 +51,7 @@ internal fun AlarmVoiceEffect(ticket: AlarmTicket, copy: ConfirmCopy, answer: (B
             !context.preferences().getBoolean("enabled", false) || !context.micAllowed() || !ticket.begin()) return@LaunchedEffect
         val power = context.getSystemService(PowerManager::class.java) ?: return@LaunchedEffect
         val lock = context.getSystemService(KeyguardManager::class.java) ?: return@LaunchedEffect
-        fun allowed() = ticket.current() && view.isShown && view.windowVisibility == android.view.View.VISIBLE && power.isInteractive && !lock.isDeviceLocked &&
+        fun allowed() = ticket.current() && view.isShown && (overlay || view.hasWindowFocus()) && view.windowVisibility == android.view.View.VISIBLE && power.isInteractive && !lock.isDeviceLocked &&
             !lock.isKeyguardLocked && context.micAllowed() && Lang.tag == language
         val readback = (listOfNotNull(copy.kicker, copy.question) + copy.details).joinToString(". ")
         // A failed voice attempt leaves the original manual card intact.

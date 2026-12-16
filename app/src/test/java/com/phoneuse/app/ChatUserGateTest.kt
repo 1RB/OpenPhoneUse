@@ -30,6 +30,16 @@ class ChatUserGateTest {
         assertTrue("unknown conversation: shown anywhere", ChatCard.HandOff("x", 1).belongsTo(9))
     }
 
+    @Test fun routineCannotStartAnAlarmMicrophone() = runTest {
+        val gate = ChatUserGate()
+        val ticket = com.phoneuse.voice.AlarmTicket("alarm")
+        val result = async(ticket) { TimedUserGate(gate, 1000).confirm(RiskCategory.CHANGE, "alarm") }
+        testScheduler.runCurrent()
+        assertFalse(ticket.begin())
+        assertTrue(gate.answer(gate.card.value!!.id, ChatUserGate.CONFIRM_NO))
+        assertFalse(result.await())
+    }
+
     @Test fun onlyNativeAlarmCanUseVoiceAndManualAnswerWins() = runTest {
         val gate = ChatUserGate()
         val summary = com.phoneuse.phone.AlarmTool.ALARM_PREFIX + "07:00"

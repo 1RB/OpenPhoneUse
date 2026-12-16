@@ -499,7 +499,7 @@ private fun ColumnScope.CardBody(card: DockCard, onResult: (String) -> Unit) {
             val look = card.category.look(c)
             val copy = confirmCopy(card.category, card.summary)
             card.alarm?.let { ticket ->
-                com.phoneuse.voice.AlarmVoiceEffect(ticket, copy) { yes ->
+                com.phoneuse.voice.AlarmVoiceEffect(ticket, copy, overlay = true) { yes ->
                     onResult(if (yes) OverlayUserGate.CONFIRM_YES else OverlayUserGate.CONFIRM_NO)
                 }
             }
