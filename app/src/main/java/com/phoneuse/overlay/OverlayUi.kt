@@ -167,6 +167,8 @@ fun DockContent(
     handoffSize: IntSize? = null,
     collapsed: Boolean = false,
     onCollapse: (Boolean) -> Unit = {},
+    atTop: Boolean = false,
+    onMovePanel: () -> Unit = {},
 ) {
     val card = state.card
     if (card is DockCard.HandOff) {
@@ -265,6 +267,12 @@ fun DockContent(
                     },
                 )
             }
+            Text(
+                if (atTop) tr("↓ Move panel down", "↓ 패널 아래로") else tr("↑ Move panel up", "↑ 패널 위로"),
+                Modifier.align(Alignment.End).clickable(role = Role.Button, onClick = onMovePanel)
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                fontSize = 13.sp, color = c.textSub,
+            )
             if (card == null) {
                 StatusHeader(state.phase, onStop, onCollapse = { onCollapse(true) })
                 LogLines(state)
