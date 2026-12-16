@@ -498,6 +498,11 @@ private fun ColumnScope.CardBody(card: DockCard, onResult: (String) -> Unit) {
         is DockCard.Confirm -> {
             val look = card.category.look(c)
             val copy = confirmCopy(card.category, card.summary)
+            card.alarm?.let { ticket ->
+                com.phoneuse.voice.AlarmVoiceEffect(ticket, copy, overlay = true) { yes ->
+                    onResult(if (yes) OverlayUserGate.CONFIRM_YES else OverlayUserGate.CONFIRM_NO)
+                }
+            }
             CardHeader(look.icon, look.fg, look.soft, copy.kicker, copy.question)
             ConfirmDetails(copy)
             copy.note?.let { Text(it, fontSize = 12.5.sp, lineHeight = 18.sp, color = c.textSub) }
