@@ -285,6 +285,35 @@ class ToolExecutorTest {
         assertTrue(dev.calls.none { it.startsWith("tap(") })
     }
 
+    // A filled field shows its text, so the only "City" on the screen can be the wrong field: a replay stops (#72).
+    @Test fun aReplayStopsWhenAnotherFieldHasTheSameHint() = runTest {
+        for ((first, second) in listOf("Paris" to "", "" to "Paris")) {
+            val s = ScreenSnapshot(
+                "com.app", 1080, 2400,
+                listOf(button(first, 100, editable = true), button(second, 200, editable = true)).map { it.copy(hint = "City") },
+            )
+            val dev = FakeDeviceController(listOf(s))
+            val ex = ToolExecutor(dev, FakeUserGate())
+            val actions = kotlinx.serialization.json.Json.parseToJsonElement("""[{"tool":"type_text","args":{"target":"City","text":"London"}}]""") as kotlinx.serialization.json.JsonArray
+            val r = ex.replayRoute(actions, screenOf(s))
+            assertTrue(r.output, r.output.contains("STOPPED"))
+            assertTrue(dev.setTextNodes.isEmpty())
+        }
+    }
+
+    // Only another field counts: a filled search field often has a "Search" button next to it.
+    @Test fun aReplayTapsAButtonNamedLikeAFilledFieldsHint() = runTest {
+        val s = ScreenSnapshot(
+            "com.app", 1080, 2400,
+            listOf(button("phones", 100, editable = true).copy(hint = "Search"), button("Search", 200)),
+        )
+        val dev = FakeDeviceController(listOf(s))
+        val ex = ToolExecutor(dev, FakeUserGate())
+        val actions = kotlinx.serialization.json.Json.parseToJsonElement("""[{"tool":"tap","args":{"target":"Search"}}]""") as kotlinx.serialization.json.JsonArray
+        val r = ex.replayRoute(actions, screenOf(s))
+        assertTrue(r.output, dev.calls.contains("tap(200,230)"))
+    }
+
     @Test fun aReplayFindsOnlyTheExactLabel() = runTest {
         val s = snap("예약하기", "B")
         val dev = FakeDeviceController(listOf(s))
