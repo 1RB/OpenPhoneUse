@@ -354,7 +354,7 @@ def animate(tmp, lang, theme, w, h):
         cut = f"{tmp}/f{i:03}.webp"
         subprocess.run(["cwebp", "-quiet", "-lossless", "-z", "1", str(png), "-o", cut], check=True)
         args += ["-d", str(ms), cut]
-    subprocess.run(["img2webp", "-loop", "3", "-lossy", "-q", "84", "-m", "6", *args, "-o", str(OUT / f"hero-{lang}-{theme}.webp")],
+    subprocess.run(["img2webp", "-loop", "3", "-lossy", "-q", "84", "-m", "6", "-kmin", "3", "-kmax", "12", *args, "-o", str(OUT / f"hero-{lang}-{theme}.webp")],
                    check=True, capture_output=True)
 
 

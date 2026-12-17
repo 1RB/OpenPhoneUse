@@ -55,8 +55,8 @@ def demo(pool, src, out):
         subprocess.run(["swift", str(script), str(src), tmp, str(FPS)], check=True, capture_output=True)
         shots = sorted(Path(tmp).glob("v*.png"))
         done = list(pool.map(lambda p: framed(p, p.with_suffix(".webp"), "-lossless", "-z", "1"), shots))
-        args = [x for f in done for x in ("-d", str(1000 // FPS), f)]
-        subprocess.run(["img2webp", "-loop", "3", "-lossy", "-q", "68", "-m", "6", *args, "-o", str(out)], check=True, capture_output=True)
+        args = [x for f in done for x in ("-d", str(1000 // FPS if f != done[-1] else 2500), f)]
+        subprocess.run(["img2webp", "-loop", "3", "-lossy", "-q", "80", "-m", "4", "-kmin", "3", "-kmax", "12", *args, "-o", str(out)], check=True, capture_output=True)  # full frames now and then, or old scenes shine through
 
 
 if __name__ == "__main__":
