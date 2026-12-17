@@ -211,7 +211,7 @@ The rules a user sees, and what enforces each of them:
 
 | Rule | How it is enforced |
 |---|---|
-| Payments and security changes always ask | The acting model labels every tap and typed text with its risk and effect in the same tool call; `RiskGuard` keywords back it up and can only make a card more likely, never less. Strong keywords (pay, transfer, delete account, factory reset) always ask. This cannot be turned off. |
+| Steps recognised as payments or security changes always ask | The acting model labels every tap and typed text with its risk and effect in the same tool call; `RiskGuard` keywords back it up and can only make a card more likely, never less. Strong keywords (pay, transfer, delete account, factory reset) always ask. This cannot be turned off. Recognition can still miss a step: a control with no readable label, or a risk the model did not declare and no keyword caught. |
 | Deletions ask, unless you asked for that one item | "Delete the 6:15 alarm" goes through without a card when the action is exactly that single, recoverable item. Deleting everything or many items, permanent deletes (empty trash, uninstall, reset) and deletes you never asked for always ask. |
 | Sending asks, unless you named the recipient and the text | `ConfirmPolicyGate`. A direct send whose recipient and content are in your own message can go through; a routine may skip the card only for its saved recipient and text. |
 | The model never types passwords | It calls `hand_to_user` and waits while you type. |
@@ -255,7 +255,7 @@ There are several ways to automate an Android phone. They make different trade-o
 | Runs on the phone alone | Yes | No, a PC drives the phone | Yes, after setup | Yes | Yes |
 | Needs a PC, ADB or root | No | PC and ADB | Shizuku (started via ADB or root) or root | No for most actions | No |
 | Understands any app's screen | Yes, accessibility tree plus screenshot; refuses apps that block screen capture | Yes, via screenshots or UI dumps | Varies, often scripted | No, follows recorded rules | Only supported apps and actions |
-| Asks before risky actions | Yes, always for money and security; deletes unless you asked for that one recoverable item; sends unless you named the recipient and text | Varies | Varies | You decide when writing the macro | Yes, for its own actions |
+| Asks before risky actions | Yes, for every step recognised as money or security; deletes unless you asked for that one recoverable item; sends unless you named the recipient and text | Varies | Varies | You decide when writing the macro | Yes, for its own actions |
 | Choice of model | ChatGPT plan, OpenAI API, Claude, Grok, Gemini, any OpenAI-compatible API | Varies | Varies | None | The vendor's own |
 | Open source | Yes (MIT) | Often | Varies | Mostly no | No |
 

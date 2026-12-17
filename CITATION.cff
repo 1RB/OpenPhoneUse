@@ -6,10 +6,10 @@ abstract: >-
   they want in plain words, and the agent reads the screen through Android's AccessibilityService,
   taps, types and moves between apps until it is done. It sees each screen both as an element list and
   as a numbered screenshot, and runs on the phone itself, without a PC, ADB or root. It works with
-  ChatGPT plans, OpenAI, Claude, Grok and Gemini models and OpenAI-compatible servers. It always asks
-  before paying or changing security settings, asks before deleting unless the user asked for that one
-  recoverable item and before sending unless the user gave the recipient and the exact text, and never
-  types passwords, handing that step to the user.
+  ChatGPT plans, OpenAI, Claude, Grok and Gemini models and OpenAI-compatible servers. It asks before
+  every step it recognises as a payment or a security change, before deleting unless the user asked for
+  that one recoverable item, and before sending unless the user gave the recipient and the exact text.
+  It never types passwords, handing that step to the user.
 type: software
 version: "0.0.10"
 date-released: "2026-12-03"

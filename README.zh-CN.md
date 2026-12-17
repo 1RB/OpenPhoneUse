@@ -2,8 +2,10 @@
 
 <p align="center">
   <picture>
+    <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="docs/media/readme/hero-still-zh-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/readme/hero-still-zh-light.webp">
     <source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/hero-zh-dark.webp">
-    <img src="docs/media/readme/hero-zh-light.webp" alt="OpenPhoneUse：说一声，手机替你办。替你使用应用的 Android AI 智能体" width="100%">
+    <img src="docs/media/readme/hero-zh-light.webp" alt="OpenPhoneUse：说一声，手机就动起来。让它帮忙准备睡觉，手机就会自己打开深色模式和勿扰模式、调暗屏幕，并设好 6:40 的闹钟。" width="100%">
   </picture>
 </p>
 
@@ -18,48 +20,98 @@
   <a href="https://github.com/joungminsung/OpenPhoneUse/releases/latest/download/OpenPhoneUse.apk"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/download-zh-dark.webp"><img src="docs/media/readme/download-zh-light.webp" alt="下载 Android 版 OpenPhoneUse" height="56"></picture></a>
 </p>
 
-<p align="center"><sub>Android 11 及以上 · 无需电脑、root 或 ADB · <a href="#安装">安装方法</a> · <a href="https://joungminsung.github.io/OpenPhoneUse/">网站</a></sub></p>
+<!-- RELEASE 1.0.0: 发布 1.0.0 后，请删除这一行以及“安装”中的版本说明。 -->
+<p align="center"><sub>目前下载到的是 0.0.10。本页介绍的是即将推出的 1.0.0。<a href="#安装">有什么不同</a></sub></p>
 
-<!-- RELEASE 1.0.0: 发布 1.0.0 后请删除这条说明。 -->
-> [!NOTE]
-> 目前可下载的版本是 0.0.10。本页介绍的是尚未发布的 1.0.0。Skydive 从 1.0.0 开始提供，应用界面也会有变化。
+<p align="center"><sub>Android 11 及以上 · 无需电脑、root 或 ADB · <a href="#安装">安装方法</a> · <a href="https://joungminsung.github.io/OpenPhoneUse/">网站</a></sub></p>
 
 ## 说一次，就办完
 
-| 你说 | 它会做到 |
-|---|---|
-| *“我要睡了：打开深色模式和勿扰，屏幕调到最暗，闹钟定 6:40。”* | 一句话，四项全部设好。 |
-| *“比较一下 AirPods Pro 3 在亚马逊、百思买和沃尔玛的价格。”* | 一张带链接的价格表，并告诉你哪家最便宜。 |
-| *“这部手机给我爸用，字和画面都调到最大。”* | 字体和显示大小调到最大，并开启粗体。 |
-| *“从首尔站到江南站，坐公交地铁怎么走最快？”* | 从 Google 地图整理出最快路线、备选路线和出发时间。 |
-| *“日落前 30 分钟提醒我，定个闹钟。”* | 先查今天的日落时间，再设好闹钟。 |
-| *“YouTube 通知太多了，全部关掉。”* | 不用在设置里翻找，直接关好。 |
+它像人一样看着屏幕操作，所以你手机里的应用直接就能用，不需要专门适配。
 
-以上内容由[我们用来测试智能体的任务](docs/BENCHMARK.md)缩写而成。
+<p align="center">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/prices-zh-dark.webp"><img src="docs/media/readme/prices-zh-light.webp" alt="你说：比一比 AirPods Pro 3 的价格。它查看三家商店，给出带链接的价格表。" width="264"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/bigger-zh-dark.webp"><img src="docs/media/readme/bigger-zh-light.webp" alt="你说：这是给爸爸用的，全部调大。它把字体和显示大小都调到最大。" width="264"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/sunset-zh-dark.webp"><img src="docs/media/readme/sunset-zh-light.webp" alt="你说：日落前 30 分钟设个闹钟。它查好日落时间，设好闹钟。" width="264"></picture>
+</p>
+
+- **比价格。** 它查看亚马逊、百思买和沃尔玛的价格，再给你一张带链接的表格，并指出哪家最便宜。
+- **帮家人设置手机。** 它找到对应的设置，把字体和显示大小调到最大，并开启粗体。
+- **先查，再办。** 它先查今天的日落时间，再设好闹钟。
+
+你还可以问坐公交地铁怎么走最快，或者让它把 YouTube 通知全部关掉。说话或打字都行。你让它记住的事，它会记住。
+
+<sub>本页的图片是插画，不是应用界面。示例由<a href="docs/BENCHMARK.md">我们的测试任务</a>缩写而成。</sub>
 
 <!-- APP-CAPTURE 1（重新设计后的 1.0.0 真实界面）：聊天中完成任务并给出回答的画面。
      文件：docs/media/readme/app-chat-en-light.png、app-chat-en-dark.png（应用没有中文界面，因此用英文版）。请勿使用 docs/media/en/ 中 1.0.0 之前的图片。 -->
 
-## 为什么选择 OpenPhoneUse
-
-<p align="center">
-  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/apps-zh-dark.webp"><img src="docs/media/readme/apps-zh-light.webp" alt="就用你手机里的应用" width="400"></picture>
-  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/ask-zh-dark.webp"><img src="docs/media/readme/ask-zh-light.webp" alt="付款之前，一定先问你" width="400"></picture>
-  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/models-zh-dark.webp"><img src="docs/media/readme/models-zh-light.webp" alt="用哪个 AI，由你选" width="400"></picture>
-  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/open-zh-dark.webp"><img src="docs/media/readme/open-zh-light.webp" alt="代码公开，没有我们的服务器" width="400"></picture>
-</p>
-
-- **就用你手机里的应用。** 它像人一样看着屏幕操作，应用不需要专门适配。
-- **重要的事先问你。** 付款一定要等你点确认。你可以随时停止任务。
-- **用哪个 AI 由你选。** 用现有的 ChatGPT 套餐登录，或填入 OpenAI、Claude、Gemini、Grok 或[其他服务](docs/MODELS.md)的 API 密钥。
-- **从头到尾都公开。** 代码采用 MIT 许可证。没有 OpenPhoneUse 账号、服务器或使用分析。
-
-你也可以用语音下达要求。它会记住你告诉它的事，还能执行例行任务，比如 *“到公司就调成静音”*。
-
 <!-- APP-CAPTURE 2（1.0.0 真实界面）：智能体在其他应用中操作时，显示带停止按钮的面板。
      文件：docs/media/readme/app-running-en-light.png、app-running-en-dark.png。 -->
 
+## 决定权始终在你
+
+<p align="center">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/ask-zh-dark.webp"><img src="docs/media/readme/ask-zh-light.webp" alt="付款之前先问你：购物车，以及拒绝和同意按钮" width="264"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/stop-zh-dark.webp"><img src="docs/media/readme/stop-zh-light.webp" alt="点一下就停：一个大大的红色停止按钮" width="264"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/hand-zh-dark.webp"><img src="docs/media/readme/hand-zh-light.webp" alt="密码由你自己输：密码输入框" width="264"></picture>
+</p>
+
+- **付款之前先问你。** 只要识别出是付款或更改安全设置，它每次都会问，而且这项确认无法关闭。但它也可能识别不出来，例如按钮没有可读取的名称，所以在购物和银行应用中请看着它操作。
+- **删除或发送之前也会问。** 例外有两种：你要求删除某一项且它可以恢复，或者你已经说明了收件人和原文。发送确认可以在设置中关闭，但在它读过网页等外部内容之后，即使关闭也会问。
+- **随时可以停。** 它工作时，停止按钮一直显示在屏幕上。
+- **密码由你来输。** 它会把手机交还给你并等待。
+
+<!-- APP-CAPTURE 3（1.0.0 真实界面）：付款前显示的确认。
+     文件：docs/media/readme/app-confirm-en-light.png、app-confirm-en-dark.png。 -->
+
+**无障碍权限意味着什么**
+
+它让 OpenPhoneUse 能够读取屏幕内容并替你点按。这是很高的权限，没有它，应用就无法操作手机。你可以随时在 Android 设置中关闭。
+
+**哪些内容会离开手机**
+
+- **发给你选择的 AI 提供商：** 你的消息、它所操作屏幕的文字和截图，以及任务需要的内容，例如照片、文件名、联系人、日程、短信、通知、位置或已保存的记忆。
+- **发给 OpenStreetMap：** 地点搜索词和你查看的地图区域。
+- **发给手机的语音识别服务：** 使用语音输入时你说的话。在有些手机上，这是在线服务。
+- **发给你自己连接的服务：** 传给该服务的内容。
+- **发给我们：** 什么都没有。我们没有服务器。
+
+AI 仍然可能出错，任何检查都无法做到万无一失。在重要账号中使用时，请看着它操作。[安全检查的工作方式](docs/ARCHITECTURE.md#safety) · [报告安全问题](SECURITY.md)
+
+## 用哪个 AI，由你选
+
+<p align="center">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/models-zh-dark.webp"><img src="docs/media/readme/models-zh-light.webp" alt="选择 AI：ChatGPT、Claude、Gemini、Grok、OpenRouter 或 Ollama" width="100%"></picture>
+</p>
+
+用现有的 ChatGPT 套餐登录，或填入 OpenAI、Claude、Gemini、Grok 或[其他服务](docs/MODELS.md)的 API 密钥。任务需要的内容会从手机直接发给该提供商。没有 OpenPhoneUse 账号、服务器或使用分析，代码以 MIT 许可证公开。
+
+## 说一次，以后自动做
+
+<p align="center">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/routines-zh-dark.webp"><img src="docs/media/readme/routines-zh-light.webp" alt="例行任务：一到公司就调成静音。可以按时间、地点、通知、设备或日程启动。" width="100%"></picture>
+</p>
+
+说一句 *“一到公司就调成静音”*，它就会变成例行任务。可以在指定时间、到达某地、收到通知、连接设备时，或在日程开始前启动。
+
+## Skydive：它看着屏幕，你开口就行
+
+<p align="center">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/skydive-zh-dark.webp"><img src="docs/media/readme/skydive-zh-light.webp" alt="Skydive 悬浮在地图上，听到“把那边放大”后圈出那个位置" width="100%"></picture>
+</p>
+
+如果你的 ChatGPT 套餐包含 OpenAI Skydive，就可以让它悬浮在任何应用上方，用语音或文字下达要求。它会实时看着屏幕进行操作。
+
+> [!WARNING]
+> **OpenPhoneUse 中的 Skydive 是非官方功能。** 它使用 OpenAI 未公开的连接，随时可能失效，**OpenAI 也可能限制你登录的账号**。会话期间，其他应用的画面会以实时视频发送给 OpenAI；你说话时，麦克风的声音也会发送过去。
+
+它是可选功能。在你登录并下达指令之前，不会建立任何连接。它只靠屏幕上的文字判断是否涉及付款或删除，请务必看着它操作。[使用 Skydive 之前请先阅读](docs/SKYDIVE.md)
+
 ## 安装
+
+<!-- RELEASE 1.0.0 -->
+目前下载到的是最新发布版 **0.0.10**。本页介绍的是尚未发布的 **1.0.0**。Skydive 从 1.0.0 开始提供，应用界面也会有变化。
 
 <table>
 <tr>
@@ -82,54 +134,18 @@
 
 </details>
 
-## 决定权始终在你
-
-**它会先问你**
-
-- **付款和更改安全设置：** 每次都问，而且无法关闭。
-- **删除：** 每次都问，除非你明确要求删除某一项，并且这一项可以恢复。
-- **发送：** 除非你同时说明了收件人和原文，否则都会问。你可以在设置中关闭这项确认，但在它读过网页等外部内容之后，即使关闭也会问。
-- **密码：** 它从不代你输入，而是把手机交还给你并等待。
-
-<!-- APP-CAPTURE 3（1.0.0 真实界面）：付款前显示的确认。
-     文件：docs/media/readme/app-confirm-en-light.png、app-confirm-en-dark.png。 -->
-
-**无障碍权限意味着什么**
-
-它让 OpenPhoneUse 能够读取屏幕内容并替你点按。这是很高的权限，没有它，应用就无法操作手机。你可以随时在 Android 设置中关闭。
-
-**哪些内容会离开手机**
-
-- **发给你选择的 AI 提供商：** 你的消息、它所操作屏幕的文字和截图，以及任务需要的内容，例如照片、文件名、联系人、日程、短信、通知、位置或已保存的记忆。
-- **发给 OpenStreetMap：** 地点搜索词和你查看的地图区域。
-- **发给手机的语音识别服务：** 使用语音输入时你说的话。在有些手机上，这是在线服务。
-- **发给你自己连接的服务：** 传给该服务的内容。
-- **发给我们：** 什么都没有。我们没有服务器。
-
-AI 仍然可能出错，任何检查都无法做到万无一失。在重要账号中使用时，请看着它操作。[安全检查的工作方式](docs/ARCHITECTURE.md#safety) · [报告安全问题](SECURITY.md)
-
-## Skydive：它看着屏幕，你开口就行
-
-如果你的 ChatGPT 套餐包含 OpenAI Skydive，就可以让它悬浮在任何应用上方，用语音或文字下达要求。它会实时看着屏幕进行操作。
-
-> [!WARNING]
-> **OpenPhoneUse 中的 Skydive 是非官方功能。** 它使用 OpenAI 未公开的连接，随时可能失效，**OpenAI 也可能限制你登录的账号**。会话期间，其他应用的画面会以实时视频发送给 OpenAI；你说话时，麦克风的声音也会发送过去。
-
-它是可选功能。在你登录并下达指令之前，不会建立任何连接。[使用 Skydive 之前请先阅读](docs/SKYDIVE.md)
-
 ## OpenPhoneUse、Click、ChatGPT dots 与 Pickle 对比
 
-OpenPhoneUse 和 Click 直接操作你手机上的应用。ChatGPT dots 和 Pickle 主要在云端工作。
+OpenPhoneUse 和 Click 直接操作你手机上的应用。ChatGPT dots 和 Pickle 主要在云端工作。OpenPhoneUse 没有用于通话的电话号码，手机关机时也无法工作。
 
 <table>
 <tr><th></th><th nowrap>OpenPhoneUse</th><th nowrap>Click</th><th nowrap>ChatGPT dots</th><th nowrap>Pickle</th></tr>
-<tr><th align="left" nowrap>能做什么</th><td nowrap>操作手机上的应用</td><td nowrap>操作手机上的应用，<br>拨打和接听电话</td><td nowrap>ChatGPT 中<br>始终在线的助手</td><td nowrap>代打电话、<br>下单和预订</td></tr>
-<tr><th align="left" nowrap>在哪里工作</th><td nowrap>你的手机屏幕</td><td nowrap>你的手机屏幕</td><td nowrap>专属的云端电脑；<br>经你允许也可<br>使用你的电脑</td><td nowrap>与你的设备<br>分开的浏览器</td></tr>
-<tr><th align="left" nowrap>获取方式</th><td nowrap>GitHub 上的 APK</td><td nowrap>Google Play</td><td nowrap>手机、桌面或<br>网页版 ChatGPT</td><td nowrap>App Store、<br>Google Play</td></tr>
-<tr><th align="left" nowrap>使用的 AI</th><td nowrap>由你选择</td><td nowrap>“最新 AI 模型”</td><td nowrap>OpenAI</td><td nowrap>未说明</td></tr>
-<tr><th align="left" nowrap>价格</th><td nowrap>应用免费，AI<br>费用付给提供商</td><td nowrap>免费，<br>有每日上限</td><td nowrap>包含在 Plus、Pro<br>和 Business 中</td><td nowrap>有用量上限<br>和付费方案</td></tr>
-<tr><th align="left" nowrap>付款前确认</th><td nowrap>每次都确认</td><td nowrap>会确认</td><td nowrap>使用 ChatGPT<br>Wallet 购买时<br>会确认</td><td nowrap>会确认</td></tr>
-<tr><th align="left" nowrap>源代码</th><td nowrap>公开（MIT）</td><td nowrap>未说明</td><td nowrap>未说明</td><td nowrap>保险库代码公开</td></tr>
+<tr><th align="left" nowrap>在哪里<br>工作</th><td nowrap><b>你手机上的应用</b></td><td nowrap>你手机上的应用，<br>以及打电话</td><td nowrap>专属的云端电脑；<br>经你允许也可<br>使用你的电脑</td><td nowrap>打电话，以及与<br>你的设备分开的<br>浏览器</td></tr>
+<tr><th align="left" nowrap>使用的 AI</th><td nowrap><b>由你选择</b></td><td nowrap>“最新 AI 模型”</td><td nowrap>OpenAI</td><td nowrap>未说明</td></tr>
+<tr><th align="left" nowrap>价格</th><td nowrap><b>应用免费，<br>AI 费用另付</b></td><td nowrap>免费，<br>有每日上限</td><td nowrap>包含在 Plus、Pro<br>和 Business 中</td><td nowrap>有用量上限<br>和付费方案</td></tr>
+<tr><th align="left" nowrap>获取方式</th><td nowrap><b>只有 APK，<br>不在 Google Play</b></td><td nowrap>Google Play</td><td nowrap>ChatGPT 应用<br>或网页版</td><td nowrap>App Store、<br>Google Play</td></tr>
+<tr><th align="left" nowrap>付款前<br>确认</th><td nowrap><b>识别出付款时<br>每次都确认</b></td><td nowrap>会确认</td><td nowrap>使用 ChatGPT<br>Wallet 购买时<br>会确认</td><td nowrap>会确认</td></tr>
+<tr><th align="left" nowrap>源代码</th><td nowrap><b>公开（MIT）</b></td><td nowrap>未说明</td><td nowrap>未说明</td><td nowrap>保险库代码<br>公开</td></tr>
 </table>
 
 <sub>由 OpenPhoneUse 开发者于 2026 年 12 月 17 日根据官方页面整理，没有实际测试其他产品。“未说明”表示在查看的页面上没有找到。来源：Click（<a href="https://clickapp.io/">官网</a>、<a href="https://play.google.com/store/apps/details?id=com.trymiller.mobile&hl=en">Google Play</a>）、ChatGPT dots（<a href="https://help.openai.com/en/articles/20001530-getting-started-with-your-dot">帮助</a>、<a href="https://openai.com/index/bringing-dots-to-more-people-in-chatgpt/">公告</a>）、Pickle（<a href="https://pickle.com/">官网</a>、<a href="https://pickle.com/privacy/isolation">隔离</a>、<a href="https://play.google.com/store/apps/details?id=com.pickle.client&hl=en">Google Play</a>）。另见<a href="docs/ARCHITECTURE.md#compared-with-other-ways-to-automate-android">与宏、ADB 和 root 工具的对比</a>。</sub>
@@ -139,26 +155,32 @@ OpenPhoneUse 和 Click 直接操作你手机上的应用。ChatGPT dots 和 Pick
 ### OpenPhoneUse 是什么？
 OpenPhoneUse 是一款免费开源的 Android 应用，让 AI 智能体替你操作手机。你说出要做的事，它就会读屏幕、点按、输入、切换应用，把事情办完。
 
-### 什么是 AI 手机智能体？
-AI 手机智能体是一种像人一样使用手机应用来完成任务的 AI。它看屏幕，决定点哪里、输入什么，检查结果，然后重复这个过程，直到任务完成。它也叫 mobile use 智能体或 phone use 智能体。
-
-### 有没有 Click 或 ChatGPT dots 的开源替代品？
-有。OpenPhoneUse 是开源应用，直接操作你 Android 手机上的应用，使用哪个 AI 也由你选择。不过它没有用于通话的电话号码，手机关机时也不会在云端继续工作。如果你需要这些功能，可以看看上面的其他产品。
-
 ### 需要电脑、root、ADB 或 Shizuku 吗？
 不需要。OpenPhoneUse 只靠手机就能运行。开启一项 Android 无障碍权限，再连接 AI 即可。
 
 ### OpenPhoneUse 多少钱？
 应用免费。AI 费用付给你选择的提供商：用 ChatGPT 登录会消耗套餐用量，API 密钥则按用量计费。[模型与费用](docs/MODELS.md)
 
-### 支持哪些 AI 模型？
-支持 ChatGPT、Claude、Gemini、Grok，以及 OpenRouter、Groq 等兼容 OpenAI API 的服务，也可以使用在手机上运行的模型服务器，例如 Ollama。模型必须支持工具调用。
-
 ### 所有应用都能用吗？
 几乎所有应用都可以，包括游戏和地图。部分银行、票务和支付应用禁止截屏，它不会操作这些应用，而会告诉你这一步需要自己完成。
 
 ### 让 AI 操作手机安全吗？
-OpenPhoneUse 在付款或更改安全设置之前一定会先问你，也从不代你输入密码。但它毕竟是在真实手机上操作的 AI，可能会出错，所以在重要账号中请看着它操作。
+它是在真实手机上操作的 AI，可能会出错。识别出付款或安全设置更改时，它会先问你；它从不代你输入密码；按下停止，它就会停。但它也可能漏掉有风险的步骤，所以在重要账号中请看着它操作。
+
+### 有 iPhone 版吗？能在 Play 商店下载吗？
+都没有。OpenPhoneUse 支持 Android 11 及以上版本，需要从 GitHub 安装。
+
+<details>
+<summary><b>更多问题</b></summary>
+
+### 什么是 AI 手机智能体？
+AI 手机智能体是一种像人一样使用手机应用来完成任务的 AI。它看屏幕，决定点哪里、输入什么，检查结果，然后重复这个过程，直到任务完成。它也叫 mobile use 智能体或 phone use 智能体。
+
+### 有没有 Click 或 ChatGPT dots 的开源替代品？
+有。OpenPhoneUse 是开源应用，直接操作你 Android 手机上的应用，使用哪个 AI 也由你选择。不过它没有用于通话的电话号码，手机关机时也不会在云端继续工作。如果你需要这些功能，可以看看上面的其他产品。
+
+### 支持哪些 AI 模型？
+支持 ChatGPT、Claude、Gemini、Grok，以及 OpenRouter、Groq 等兼容 OpenAI API 的服务，也可以使用在手机上运行的模型服务器，例如 Ollama。模型必须支持工具调用。
 
 ### 它工作时我还能用手机吗？
 它在你眼前的屏幕上工作，不会藏在后台。使用分屏或展开折叠屏时，你可以使用另一半屏幕。
@@ -169,8 +191,7 @@ OpenPhoneUse 在付款或更改安全设置之前一定会先问你，也从不�
 ### 支持哪些语言？
 应用菜单有英文和韩文。你可以用中文提出要求，智能体会按要求用你的语言回答。
 
-### 有 iPhone 版吗？能在 Play 商店下载吗？
-都没有。OpenPhoneUse 支持 Android 11 及以上版本，需要从 GitHub 安装。
+</details>
 
 ## 面向开发者
 
