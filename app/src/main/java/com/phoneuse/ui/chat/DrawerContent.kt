@@ -1,9 +1,7 @@
 package com.phoneuse.ui.chat
 
-import com.phoneuse.i18n.tr
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -16,9 +14,10 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -26,10 +25,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,22 +36,32 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.phoneuse.chat.Conversation
+import com.phoneuse.i18n.tr
+import com.phoneuse.ui.theme.BodyText
+import com.phoneuse.ui.theme.Buddy
 import com.phoneuse.ui.theme.MonoStyle
+import com.phoneuse.ui.theme.PuDialog
 import com.phoneuse.ui.theme.PuIcons
 import com.phoneuse.ui.theme.pu
 import java.time.ZoneId
 
 /**
- * The Drawer board: app name + 새 대화, conversations grouped by day, settings with the sign-in line.
- * Long-press a conversation to delete it.
+ * The conversations, grouped by day, with a button for a new one. Long-press a conversation to delete it. Where there
+ * are no tabs (wide screens), routines and settings are at the bottom.
  */
 @Composable
 fun DrawerContent(
@@ -64,7 +71,7 @@ fun DrawerContent(
     onNewChat: () -> Unit,
     onSelect: (Long) -> Unit,
     onDelete: (Long) -> Unit,
-    onSettings: () -> Unit,
+    onSettings: (() -> Unit)?,
     modifier: Modifier = Modifier,
     /** The board's "루틴 n" tool button; [routinesOn] is how many are switched on. */
     onRoutines: (() -> Unit)? = null,
@@ -78,61 +85,42 @@ fun DrawerContent(
 
     Column(modifier.fillMaxHeight().windowInsetsPadding(WindowInsets.systemBars).imePadding()) {
         Row(
-            Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 18.dp, bottom = 8.dp),
+            Modifier.fillMaxWidth().padding(start = 24.dp, end = 16.dp, top = 14.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("OpenPhoneUse", Modifier.weight(1f), fontSize = 18.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp, color = c.text)
-            val pill = RoundedCornerShape(20.dp)
-            Row(
+            Text(tr("Chats", "대화"), Modifier.weight(1f).semantics { heading() }, fontSize = 26.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.6).sp, color = c.text)
+            Box(
                 Modifier
-                    .height(40.dp)
-                    .clip(pill)
-                    .background(c.surface)
-                    .border(1.dp, c.line, pill)
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .background(c.primary)
                     .clickable(role = Role.Button, onClick = onNewChat)
-                    .padding(horizontal = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(PuIcons.Plus, null, tint = c.text, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(tr("New chat", "새 대화"), fontSize = 14.sp, fontWeight = FontWeight.Medium, color = c.text)
-            }
-        }
-
-        if (onRoutines != null) {
-            val tool = RoundedCornerShape(14.dp)
-            Row(
-                Modifier
-                    .padding(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 4.dp)
-                    .fillMaxWidth()
-                    .height(48.dp)
-                    .clip(tool)
-                    .background(c.sunken)
-                    .border(1.dp, c.line, tool)
-                    .clickable(role = Role.Button, onClick = onRoutines)
-                    .padding(horizontal = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(tr("Routines", "루틴"), Modifier.weight(1f), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = c.text)
-                Text("$routinesOn", fontSize = 13.sp, color = c.textSub, style = com.phoneuse.ui.theme.MonoStyle)
-            }
+                    .semantics { contentDescription = tr("New chat", "새 대화") },
+                contentAlignment = Alignment.Center,
+            ) { Icon(PuIcons.Compose, null, tint = c.onPrimary, modifier = Modifier.size(21.dp)) }
         }
 
         if (groups.isEmpty()) {
-            Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 20.dp, vertical = 24.dp)) {
-                Text(tr("No chats yet", "아직 대화가 없어요"), fontSize = 14.5.sp, fontWeight = FontWeight.Medium, color = c.text)
-                Spacer(Modifier.height(4.dp))
-                Text(tr("Chats pile up here once you ask for something.", "할 일을 말하면 여기에 쌓여요."), fontSize = 13.sp, color = c.textSub)
+            Column(
+                Modifier.weight(1f).fillMaxWidth().padding(horizontal = 32.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Buddy(72.dp)
+                Spacer(Modifier.height(18.dp))
+                Text(tr("No chats yet", "아직 대화가 없어요"), fontSize = 17.sp, lineHeight = 23.sp, fontWeight = FontWeight.SemiBold, color = c.text)
+                Spacer(Modifier.height(6.dp))
+                Text(tr("Chats pile up here once you ask for something.", "할 일을 말하면 여기에 쌓여요."), fontSize = 14.5.sp, lineHeight = 21.sp, color = c.textSub, textAlign = TextAlign.Center)
             }
         } else {
-            LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)) {
+            LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 16.dp)) {
                 for ((label, list) in groups) {
                     item(key = "sec-$label") {
                         Text(
                             label,
-                            Modifier.padding(start = 12.dp, end = 12.dp, top = 16.dp, bottom = 6.dp),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
+                            Modifier.semantics { heading() }.padding(start = 12.dp, end = 12.dp, top = 18.dp, bottom = 6.dp),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
                             color = c.textSub,
                         )
                     }
@@ -149,24 +137,12 @@ fun DrawerContent(
             }
         }
 
-        Box(Modifier.fillMaxWidth().height(1.dp).background(c.lineSoft))
-        Row(
-            Modifier
-                .padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 18.dp)
-                .fillMaxWidth()
-                .height(56.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .clickable(role = Role.Button, onClick = onSettings)
-                .padding(horizontal = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(Modifier.size(36.dp).clip(CircleShape).background(c.bubble), contentAlignment = Alignment.Center) {
-                Icon(PuIcons.Gear, null, tint = c.text2, modifier = Modifier.size(18.dp))
-            }
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(tr("Settings", "설정"), fontSize = 14.5.sp, fontWeight = FontWeight.Medium, color = c.text)
-                Text(accountLine, fontSize = 12.5.sp, color = c.textSub, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (onRoutines != null || onSettings != null) {
+            Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 12.dp)) {
+                if (onRoutines != null) {
+                    PlaceRow(PuIcons.Clock, tr("Routines", "루틴"), if (routinesOn > 0) tr("$routinesOn on", "${routinesOn}개 켜짐") else null, onRoutines)
+                }
+                if (onSettings != null) PlaceRow(PuIcons.Person, tr("Settings", "설정"), accountLine, onSettings)
             }
         }
     }
@@ -185,6 +161,28 @@ fun DrawerContent(
     }
 }
 
+@Composable
+private fun PlaceRow(icon: ImageVector, title: String, sub: String?, onClick: () -> Unit) {
+    val c = pu
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 60.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(40.dp).clip(CircleShape).background(c.chip), contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = c.text, modifier = Modifier.size(21.dp))
+        }
+        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+            Text(title, fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.Medium, color = c.text)
+            if (sub != null) Text(sub, fontSize = 13.sp, lineHeight = 18.sp, color = c.textSub, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ConversationRow(conv: Conversation, selected: Boolean, time: String, onClick: () -> Unit, onLongClick: () -> Unit) {
@@ -193,9 +191,9 @@ private fun ConversationRow(conv: Conversation, selected: Boolean, time: String,
     Row(
         Modifier
             .fillMaxWidth()
-            .height(44.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(if (selected) c.bubble else Color.Transparent)
+            .heightIn(min = 52.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(if (selected) c.chip else Color.Transparent)
             .combinedClickable(
                 onClick = onClick,
                 onLongClickLabel = tr("Delete chat", "대화 삭제"),
@@ -210,32 +208,19 @@ private fun ConversationRow(conv: Conversation, selected: Boolean, time: String,
         Text(
             conv.title.ifBlank { tr("New chat", "새 대화") },
             Modifier.weight(1f),
-            fontSize = 14.5.sp,
-            fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+            fontSize = 16.sp,
+            lineHeight = 22.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
             color = c.text,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
         Spacer(Modifier.width(8.dp))
-        Text(time, style = MonoStyle, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = c.textSub)
+        Text(time, style = MonoStyle, fontSize = 13.sp, color = c.textSub)
     }
 }
 
-/** A plain confirmation dialog whose confirm action is drawn in the danger colour. */
+/** Asks before something is removed for good. */
 @Composable
-fun DeleteDialog(title: String, body: String, confirm: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    val c = pu
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = c.surface,
-        shape = RoundedCornerShape(22.dp),
-        title = { Text(title, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = c.text) },
-        text = { Text(body, fontSize = 14.5.sp, lineHeight = 21.sp, color = c.text2) },
-        confirmButton = {
-            TextButton(onClick = onConfirm) { Text(confirm, color = c.danger, fontWeight = FontWeight.SemiBold, fontSize = 15.sp) }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(tr("Cancel", "취소"), color = c.text, fontSize = 15.sp) }
-        },
-    )
-}
+fun DeleteDialog(title: String, body: String, confirm: String, onConfirm: () -> Unit, onDismiss: () -> Unit) =
+    PuDialog(title, onDismiss, confirm, onConfirm, danger = true) { BodyText(body) }

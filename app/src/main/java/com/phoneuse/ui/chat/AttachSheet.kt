@@ -1,6 +1,5 @@
 package com.phoneuse.ui.chat
 
-import com.phoneuse.i18n.tr
 import android.content.ActivityNotFoundException
 import android.net.Uri
 import android.widget.Toast
@@ -20,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -59,13 +59,15 @@ import com.phoneuse.chat.Attachment
 import com.phoneuse.chat.AttachmentFiles
 import com.phoneuse.chat.AttachmentKind
 import com.phoneuse.files.AttachmentStore
+import com.phoneuse.i18n.tr
 import com.phoneuse.ui.theme.PuIcons
+import com.phoneuse.ui.theme.floating
 import com.phoneuse.ui.theme.pu
+import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
 
 /** What the four tiles of the attach sheet do; see [rememberAttachActions]. */
 class AttachActions(
@@ -225,17 +227,17 @@ private val DOCUMENT_TYPES = arrayOf(
     "text/*", "application/pdf", "application/json", "application/xml", "application/octet-stream",
 )
 
-/** The ChatPhoto board's sheet above the composer: 카메라 / 앨범 / 방금 화면 / 파일. */
+/** The sheet above the composer: 카메라 / 앨범 / 방금 화면 / 파일. */
 @Composable
 fun AttachSheet(actions: AttachActions, modifier: Modifier = Modifier) {
     val c = pu
     Row(
         modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
+            .floating(RoundedCornerShape(30.dp), strong = true)
+            .clip(RoundedCornerShape(30.dp))
             .background(c.surface)
-            .border(1.dp, c.line, RoundedCornerShape(18.dp))
-            .padding(6.dp),
+            .padding(10.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         AttachTile(PuIcons.Camera, tr("Camera", "카메라"), actions.camera, Modifier.weight(1f))
@@ -250,15 +252,15 @@ private fun AttachTile(icon: ImageVector, label: String, onClick: () -> Unit, mo
     val c = pu
     Column(
         modifier
-            .height(72.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(c.bg)
+            .heightIn(min = 88.dp)
+            .clip(RoundedCornerShape(22.dp))
+            .background(c.chip)
             .clickable(role = Role.Button, onClick = onClick),
         verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Icon(icon, contentDescription = null, tint = c.text, modifier = Modifier.size(20.dp))
-        Text(label, fontSize = 12.5.sp, fontWeight = FontWeight.Medium, color = c.text, maxLines = 1)
+        Icon(icon, contentDescription = null, tint = c.text, modifier = Modifier.size(24.dp))
+        Text(label, fontSize = 13.5.sp, fontWeight = FontWeight.Medium, color = c.text, maxLines = 1)
     }
 }
 
@@ -270,29 +272,30 @@ fun PendingAttachments(list: List<Attachment>, busy: Boolean, onRemove: (Attachm
         items(list, key = { it.id }) { a ->
             Box(Modifier.padding(top = 6.dp, end = 6.dp)) {
                 if (a.kind == AttachmentKind.IMAGE) {
-                    AttachmentImage(a, Modifier.size(64.dp), RoundedCornerShape(12.dp))
+                    AttachmentImage(a, Modifier.size(64.dp), RoundedCornerShape(16.dp))
                 } else {
                     FileChip(a.name.orEmpty(), Modifier.height(64.dp).widthIn(max = 180.dp))
                 }
                 Box(
                     Modifier
                         .align(Alignment.TopEnd)
-                        .padding(top = 0.dp)
-                        .size(24.dp)
+                        .offset(x = 12.dp, y = (-12).dp)
+                        .size(48.dp)
                         .clip(CircleShape)
-                        .background(c.primary)
                         .clickable(role = Role.Button, onClick = { onRemove(a) })
                         .semantics { contentDescription = tr("Remove attachment", "첨부 빼기") },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(PuIcons.Close, null, tint = c.onPrimary, modifier = Modifier.size(12.dp))
+                    Box(Modifier.size(24.dp).clip(CircleShape).background(c.primary), contentAlignment = Alignment.Center) {
+                        Icon(PuIcons.Close, null, tint = c.onPrimary, modifier = Modifier.size(12.dp))
+                    }
                 }
             }
         }
         if (busy) {
             item(key = "busy") {
                 Box(
-                    Modifier.padding(top = 6.dp).size(64.dp).clip(RoundedCornerShape(12.dp)).background(c.sunken),
+                    Modifier.padding(top = 6.dp).size(64.dp).clip(RoundedCornerShape(16.dp)).background(c.sunken),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text("…", fontSize = 15.sp, color = c.textSub)
@@ -308,9 +311,9 @@ fun FileChip(name: String, modifier: Modifier = Modifier) {
     val c = pu
     Row(
         modifier
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(16.dp))
             .background(c.surface)
-            .border(1.dp, c.line, RoundedCornerShape(12.dp))
+            .border(1.dp, c.line, RoundedCornerShape(16.dp))
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -351,10 +354,10 @@ fun UserAttachments(list: List<Attachment>) {
     val files = list.filter { it.kind == AttachmentKind.TEXT }
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (images.size == 1) {
-            AttachmentImage(images[0], Modifier.size(176.dp, 140.dp), RoundedCornerShape(16.dp))
+            AttachmentImage(images[0], Modifier.size(176.dp, 140.dp), RoundedCornerShape(22.dp))
         } else if (images.isNotEmpty()) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                for (a in images) AttachmentImage(a, Modifier.size(76.dp), RoundedCornerShape(12.dp), maxEdge = 76.dp)
+                for (a in images) AttachmentImage(a, Modifier.size(76.dp), RoundedCornerShape(16.dp), maxEdge = 76.dp)
             }
         }
         for (f in files) FileChip(f.name.orEmpty(), Modifier.widthIn(max = 260.dp).heightIn(min = 44.dp))

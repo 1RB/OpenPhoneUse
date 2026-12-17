@@ -4,34 +4,19 @@ package com.phoneuse.skydive.overlay
 
 import android.graphics.Color
 
-/** Fixed night palette for overlays floating over arbitrary apps (from OpenPhoneUse Android design spec). */
+/** Fixed night palette for overlays floating over arbitrary apps (the app's dark theme). */
 internal object OverlayPalette {
-    const val SURFACE = 0xFF0B1626.toInt()
-    const val LIGHT_CARD = 0xFFF8FAFD.toInt()
-    const val BORDER = 0xFF2E3F5C.toInt()
-    const val LIGHT_BORDER = 0xFF415163.toInt()
-    const val RAISED = 0xFF1A2740.toInt()
+    const val SURFACE = 0xFF17191E.toInt()
+    const val LIGHT_CARD = 0xFFFFFFFF.toInt()
 
-    const val TEXT = 0xFFF4F8FF.toInt()
-    const val DARK_TEXT = 0xFF141F32.toInt()
-    const val MUTED = 0xFF9FB0C8.toInt()
-    const val REPLY = 0xFFDCE8F8.toInt()
+    const val TEXT = 0xFFF4F5F7.toInt()
+    const val DARK_TEXT = 0xFF0F1216.toInt()
 
-    const val BLUE = 0xFF73B4FF.toInt()
-    const val BRAND_COBALT = 0xFF096BFA.toInt()
+    const val BLUE = 0xFF6E88FF.toInt()
     const val ORANGE = 0xFFFF873E.toInt()
-    const val BRAND_ORANGE = 0xFFFF702D.toInt()
-    const val AMBER = 0xFFF2A33A.toInt()
-    const val STOP = 0xFFD63A3A.toInt()
-    const val ERROR_BORDER = 0xFFFF8C8C.toInt()
 
-    const val TOGGLE_ON_FILL = 0xFF14325C.toInt()
-    const val TOGGLE_ON_BORDER = 0xFF2B5FA6.toInt()
-    const val TOGGLE_ON_TEXT = 0xFF9CCBFF.toInt()
-
-    const val FEEDBACK_RING = 0xFF4D9BFF.toInt()
-    const val FEEDBACK_HALO = 0xB3FFFFFF.toInt()
-    const val FEEDBACK_DOT = 0xFFFF702D.toInt()
+    const val FEEDBACK_RING = 0xFF3D5CFF.toInt()
+    const val FEEDBACK_DOT = 0xFFFFB38A.toInt()
 
     val INK_PALETTE =
         mapOf(

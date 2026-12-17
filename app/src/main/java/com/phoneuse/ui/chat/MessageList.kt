@@ -1,23 +1,22 @@
 package com.phoneuse.ui.chat
 
-import com.phoneuse.i18n.tr
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.os.Build
 import android.widget.Toast
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.StartOffset
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -25,11 +24,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -39,16 +40,14 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import com.phoneuse.app.AppGraph
-import com.phoneuse.app.ReadAloud
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -58,36 +57,42 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.phoneuse.app.AppGraph
+import com.phoneuse.app.ReadAloud
 import com.phoneuse.cards.CardAction
 import com.phoneuse.chat.ChatMessage
 import com.phoneuse.chat.ForgottenMemory
 import com.phoneuse.chat.MemoryRef
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.text.withStyle
 import com.phoneuse.chat.MessageRole
 import com.phoneuse.chat.ReplyExtras
 import com.phoneuse.chat.StepLog
+import com.phoneuse.i18n.tr
 import com.phoneuse.notify.NotifyText
 import com.phoneuse.ui.cards.ResultCard
-import com.phoneuse.ui.fold.PaneCard
 import com.phoneuse.ui.cards.rememberCardActionRunner
-import com.phoneuse.ui.theme.MonoStyle
+import com.phoneuse.ui.fold.PaneCard
 import com.phoneuse.ui.theme.PuButton
 import com.phoneuse.ui.theme.PuIcons
 import com.phoneuse.ui.theme.pu
@@ -127,6 +132,8 @@ fun MessageList(
     onOpenMemory: () -> Unit = {},
     /** The card the unfolded result pane shows (PaneCard.key); it is not repeated in the conversation. */
     paneCardKey: String? = null,
+    /** Room for the floating top bar the messages scroll under. */
+    topPadding: Dp = 12.dp,
 ) {
     val onCardAction = rememberCardActionRunner(onCardPrompt)
     // Prompt buttons work only on the newest card of their kind (CardStaleness).
@@ -137,15 +144,15 @@ fun MessageList(
         modifier = modifier,
         state = state,
         reverseLayout = true,
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.Bottom),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topPadding, bottom = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.Bottom),
     ) {
         items(rows, key = { it.key }) { row ->
             val m = row.message
             if (m?.role == MessageRole.USER) {
                 UserMessage(m)
             } else {
-                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     val steps = m?.steps ?: liveSteps
                     // The runner may clear its live rows before the database publishes the saved reply.
                     val panelState = rememberSaveableStateHolder()
@@ -195,11 +202,12 @@ private fun AnswerText(text: String) {
     val haptics = LocalHapticFeedback.current
     var menu by remember { mutableStateOf(false) }
     val speaking by ReadAloud.speaking.collectAsState()
-    Box(Modifier.fillMaxWidth()) {
+    Box(Modifier.fillMaxWidth().padding(end = BubbleInset)) {
         MarkdownText(
             text,
             Modifier
-                .fillMaxWidth()
+                .clip(AgentShape)
+                .background(c.agentBubble)
                 .combinedClickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -209,9 +217,10 @@ private fun AnswerText(text: String) {
                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                         menu = true
                     },
-                ),
+                )
+                .padding(horizontal = 18.dp, vertical = 13.dp),
         )
-        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = c.surface) {
+        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = c.surface, shape = RoundedCornerShape(20.dp)) {
             DropdownMenuItem(text = { Text(tr("Copy", "복사"), color = c.text) }, onClick = {
                 menu = false
                 copyToClipboard(context, NotifyText.plain(text).ifBlank { text })
@@ -224,7 +233,12 @@ private fun AnswerText(text: String) {
     }
 }
 
-private val BubbleShape =RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomEnd = 4.dp, bottomStart = 18.dp)
+/** Both sides of the conversation: round, with the corner nearest the speaker drawn in. */
+private val BubbleShape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomEnd = 7.dp, bottomStart = 24.dp)
+private val AgentShape = RoundedCornerShape(topStart = 7.dp, topEnd = 24.dp, bottomEnd = 24.dp, bottomStart = 24.dp)
+
+/** What an answer leaves free on the far side, so the two sides stay apart. */
+private val BubbleInset = 20.dp
 
 /** A user message: its photos and files (if any) above the text bubble. */
 @Composable
@@ -242,14 +256,14 @@ fun UserBubble(text: String) {
         Text(
             text,
             modifier = Modifier
-                .widthIn(max = maxWidth * 0.78f)
+                .widthIn(max = maxWidth * 0.80f)
                 .clip(BubbleShape)
-                .background(pu.bubble)
+                .background(pu.userBubble)
                 .copyOnLongPress(text)
-                .padding(horizontal = 14.dp, vertical = 10.dp),
-            fontSize = 15.sp,
-            lineHeight = 22.5.sp,
-            color = pu.text,
+                .padding(horizontal = 18.dp, vertical = 12.dp),
+            fontSize = 16.sp,
+            lineHeight = 24.sp,
+            color = pu.onUserBubble,
         )
     }
 }
@@ -291,9 +305,7 @@ private fun AssistantMessage(
         PuButton(
             tr("Manage usage", "사용량 관리"),
             { onCardAction(CardAction.OpenUrl(com.phoneuse.auth.PlanConfig.MANAGE_USAGE_URL)) },
-            height = 40.dp,
-            radius = 12.dp,
-            fontSize = 14,
+            fontSize = 15,
         )
     }
     // Result cards from show_card, in the order the agent produced them.
@@ -309,31 +321,28 @@ private fun AssistantMessage(
     m.extras.notice?.takeIf { it.isNotBlank() }?.let { NoticeLine(it) }
 }
 
-/** "기억 사용 [chip] [chip]": purple chips for the memories the prompt matched; a tap opens the memory screen. */
-@OptIn(ExperimentalLayoutApi::class)
+/** What the answer drew on from memory, in one quiet line that opens the memory screen. */
 @Composable
 private fun UsedMemoryChips(used: List<MemoryRef>, onOpen: () -> Unit) {
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-        itemVerticalAlignment = Alignment.CenterVertically,
+    val c = pu
+    Row(
+        Modifier
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(24.dp))
+            .clickable(role = Role.Button, onClickLabel = tr("Open memory", "메모리 열기"), onClick = onOpen)
+            .padding(start = 4.dp, end = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(tr("Memories used", "기억 사용"), fontSize = 12.5.sp, color = pu.textSub)
-        for (m in used.take(MAX_MEMORY_CHIPS)) {
-            Box(
-                Modifier
-                    .height(26.dp)
-                    .widthIn(max = 220.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(pu.memorySoft)
-                    .clickable(role = Role.Button, onClickLabel = tr("Open memory", "메모리 열기"), onClick = onOpen)
-                    .padding(horizontal = 9.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(m.text, fontSize = 12.5.sp, fontWeight = FontWeight.Medium, color = pu.memory, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-        }
-        if (used.size > MAX_MEMORY_CHIPS) Text("+${used.size - MAX_MEMORY_CHIPS}", style = MonoStyle, fontSize = 12.5.sp, color = pu.textSub)
+        Icon(PuIcons.SparkFilled, null, tint = c.memory, modifier = Modifier.size(15.dp))
+        Text(
+            buildAnnotatedString {
+                append(tr("From memory  ", "기억에서  "))
+                withStyle(SpanStyle(color = c.text2, fontWeight = FontWeight.Medium)) { append(used.take(MAX_MEMORY_CHIPS).joinToString(" · ") { it.text }) }
+                if (used.size > MAX_MEMORY_CHIPS) append("  +${used.size - MAX_MEMORY_CHIPS}")
+            },
+            Modifier.padding(start = 8.dp),
+            fontSize = 14.sp, lineHeight = 20.sp, color = c.memory, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -341,79 +350,50 @@ private const val MAX_MEMORY_CHIPS = 3
 
 /** "기억했어요 · <text> [취소]"; once undone (the memory is gone) it reads "기억 취소됨". */
 @Composable
-private fun RememberedLine(memory: MemoryRef, kept: Boolean, onUndo: () -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(pu.memorySoft)
-            .semantics(mergeDescendants = true) {}
-            .padding(start = 12.dp, end = 2.dp, top = 4.dp, bottom = 4.dp)
-            .heightIn(min = 32.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            buildAnnotatedString {
-                append(if (kept) tr("Remembered · ", "기억했어요 · ") else tr("Memory undone · ", "기억 취소됨 · "))
-                withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, textDecoration = if (kept) null else TextDecoration.LineThrough)) {
-                    append(memory.text)
-                }
-            },
-            Modifier.weight(1f).padding(vertical = 6.dp),
-            fontSize = 13.5.sp,
-            lineHeight = 19.sp,
-            color = pu.memoryText,
-        )
-        if (kept) {
-            Box(
-                Modifier
-                    .heightIn(min = 32.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable(role = Role.Button, onClickLabel = tr("Undo this memory", "이 기억 취소"), onClick = onUndo)
-                    .padding(horizontal = 10.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(tr("Undo", "취소"), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = pu.memory)
-            }
-        }
-    }
-}
+private fun RememberedLine(memory: MemoryRef, kept: Boolean, onUndo: () -> Unit) =
+    MemoryLine(
+        if (kept) tr("Remembered", "기억했어요") else tr("Memory undone", "기억 취소됨"), memory.text, struck = !kept,
+        action = tr("Undo", "취소"), actionLabel = tr("Undo this memory", "이 기억 취소"), onAction = onUndo.takeIf { kept },
+    )
 
 /** "잊었어요 · <text> [되돌리기]": what forget removed this turn; 되돌리기 puts it back as it was. */
 @Composable
-private fun ForgottenLine(memory: ForgottenMemory, restored: Boolean, onRestore: () -> Unit) {
+private fun ForgottenLine(memory: ForgottenMemory, restored: Boolean, onRestore: () -> Unit) =
+    MemoryLine(
+        if (restored) tr("Restored", "되돌렸어요") else tr("Forgot", "잊었어요"), memory.text, struck = !restored,
+        action = tr("Restore", "되돌리기"), actionLabel = tr("Restore this memory", "이 기억 되돌리기"), onAction = onRestore.takeIf { !restored },
+    )
+
+/** One change to memory: what happened, the memory, and the way to take it back while that is possible. */
+@Composable
+private fun MemoryLine(title: String, text: String, struck: Boolean, action: String, actionLabel: String, onAction: (() -> Unit)?) {
+    val c = pu
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(pu.memorySoft)
+            .padding(end = BubbleInset)
+            .clip(RoundedCornerShape(20.dp))
+            .background(c.memorySoft)
             .semantics(mergeDescendants = true) {}
-            .padding(start = 12.dp, end = 2.dp, top = 4.dp, bottom = 4.dp)
-            .heightIn(min = 32.dp),
+            .heightIn(min = 56.dp)
+            .padding(start = 16.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            buildAnnotatedString {
-                append(if (restored) tr("Restored · ", "되돌렸어요 · ") else tr("Forgot · ", "잊었어요 · "))
-                withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, textDecoration = if (restored) null else TextDecoration.LineThrough)) {
-                    append(memory.text)
-                }
-            },
-            Modifier.weight(1f).padding(vertical = 6.dp),
-            fontSize = 13.5.sp,
-            lineHeight = 19.sp,
-            color = pu.memoryText,
-        )
-        if (!restored) {
+        Icon(PuIcons.SparkFilled, null, tint = c.memory, modifier = Modifier.size(17.dp))
+        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+            Text(title, fontSize = 12.5.sp, lineHeight = 17.sp, fontWeight = FontWeight.SemiBold, color = c.memory)
+            Text(text, fontSize = 15.sp, lineHeight = 21.sp, color = c.memoryText, textDecoration = if (struck) TextDecoration.LineThrough else null)
+        }
+        if (onAction != null) {
             Box(
                 Modifier
-                    .heightIn(min = 32.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable(role = Role.Button, onClickLabel = tr("Restore this memory", "이 기억 되돌리기"), onClick = onRestore)
-                    .padding(horizontal = 10.dp),
+                    .heightIn(min = 48.dp)
+                    .clip(RoundedCornerShape(24.dp))
+                    .clickable(role = Role.Button, onClickLabel = actionLabel, onClick = onAction)
+                    .padding(horizontal = 14.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(tr("Restore", "되돌리기"), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = pu.memory)
+                Text(action, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold, color = c.memory)
             }
         }
     }
@@ -423,81 +403,93 @@ private fun ForgottenLine(memory: ForgottenMemory, restored: Boolean, onRestore:
 @Composable
 private fun NoticeLine(text: String) {
     Row(
-        Modifier
-            .clip(RoundedCornerShape(10.dp))
-            .background(pu.sunken)
-            .padding(horizontal = 10.dp, vertical = 6.dp),
+        Modifier.padding(start = 4.dp, top = 2.dp, bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(PuIcons.Bolt, null, tint = pu.textSub, modifier = Modifier.size(13.dp))
-        Spacer(Modifier.width(6.dp))
-        Text(text, fontSize = 12.5.sp, color = pu.text2)
+        Icon(PuIcons.Info, null, tint = pu.textSub, modifier = Modifier.size(16.dp))
+        Text(text, Modifier.padding(start = 8.dp), fontSize = 14.sp, lineHeight = 20.sp, color = pu.textSub)
     }
 }
 
-/** "작업 n단계" — collapsed by default; expands to the step lines. */
+/**
+ * What the agent did for this answer. While it works: the step in hand, large enough to follow. Afterwards: one line
+ * ("4단계를 거쳤어요") that opens to a timeline.
+ */
 @Composable
 private fun StepsPanel(steps: List<StepLog>, live: Boolean, diagnostics: Boolean) {
+    val c = pu
     var open by rememberSaveable { mutableStateOf(false) }
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(24.dp)
+    val toggle = Modifier.clickable(
+        role = Role.Button,
+        onClickLabel = if (open) tr("Collapse steps", "단계 접기") else tr("Expand steps", "단계 펼치기"),
+    ) { open = !open }
     Column(
-        Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(if (live) pu.liveBg else pu.surface)
-            .border(1.dp, if (live) pu.liveBorder else pu.line, shape),
+        (if (live || open) Modifier.fillMaxWidth().padding(end = BubbleInset).clip(shape).background(c.agentBubble) else Modifier.clip(shape))
+            .animateContentSize(spring(dampingRatio = 0.9f, stiffness = 500f)),
     ) {
         Row(
-            Modifier
-                .fillMaxWidth()
-                .height(40.dp)
-                .clickable(onClickLabel = if (open) tr("Collapse steps", "단계 접기") else tr("Expand steps", "단계 펼치기")) { open = !open }
-                .padding(horizontal = 14.dp),
+            (if (live || open) Modifier.fillMaxWidth() else Modifier)
+                .then(toggle)
+                .heightIn(min = if (live) 64.dp else 48.dp)
+                .padding(start = if (live || open) 18.dp else 4.dp, end = if (live || open) 16.dp else 12.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (live) AgentDot() else Icon(PuIcons.Check, null, tint = pu.success, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(if (live) 10.dp else 8.dp))
-            val count = tr("${steps.size} step${if (steps.size == 1) "" else "s"}", if (live) "${steps.size}단계" else "작업 ${steps.size}단계")
-            Text(
-                when {
-                    live -> tr("Working · ${steps.last().text}", "작업 중 · ${steps.last().text}")
-                    open -> count
-                    else -> "$count · ${steps.last().text}"
-                },
-                modifier = Modifier.weight(1f),
-                fontSize = 13.5.sp,
-                fontWeight = FontWeight.Medium,
-                color = if (live) pu.liveText else pu.text,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
             if (live) {
-                Spacer(Modifier.width(8.dp))
-                Text(count, style = MonoStyle, fontSize = 12.5.sp, color = pu.liveText.copy(alpha = 0.8f))
+                WorkRing()
+                Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+                    Text(tr("Working · step ${steps.size}", "작업 중 · ${steps.size}단계"), fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, color = c.accentText)
+                    Text(steps.last().text, fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.Medium, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
             } else {
-                Icon(if (open) PuIcons.ChevronUp else PuIcons.ChevronDown, null, tint = pu.textSub, modifier = Modifier.size(16.dp))
+                CheckDot()
+                Text(
+                    tr("${steps.size} step${if (steps.size == 1) "" else "s"}", "작업 ${steps.size}단계"),
+                    Modifier.padding(horizontal = 8.dp).then(if (open) Modifier.weight(1f) else Modifier),
+                    fontSize = 14.5.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium, color = c.textSub,
+                )
             }
+            Icon(if (open) PuIcons.ChevronUp else PuIcons.ChevronDown, null, tint = c.textSub, modifier = Modifier.size(15.dp))
         }
-        AnimatedVisibility(open, enter = expandVertically(), exit = shrinkVertically()) {
-            StepLines(steps, diagnostics, Modifier.padding(start = 14.dp, end = 14.dp, bottom = 8.dp))
-        }
+        if (open) StepLines(steps, live, diagnostics, Modifier.padding(start = 18.dp, end = 18.dp, bottom = 10.dp))
     }
 }
 
+/** A turning ring: the step in hand. */
 @Composable
-private fun StepLines(steps: List<StepLog>, diagnostics: Boolean, modifier: Modifier) {
+internal fun WorkRing(size: Dp = 22.dp, color: Color = pu.accent) {
+    val turn by rememberInfiniteTransition(label = "work").animateFloat(0f, 360f, infiniteRepeatable(tween(1100, easing = LinearEasing)), label = "turn")
+    val track = pu.accentSoft
+    Canvas(Modifier.size(size)) {
+        val w = this.size.width * 0.14f
+        val box = Size(this.size.width - w, this.size.height - w)
+        drawArc(track, 0f, 360f, false, Offset(w / 2, w / 2), box, style = Stroke(w))
+        drawArc(color, turn, 105f, false, Offset(w / 2, w / 2), box, style = Stroke(w, cap = StrokeCap.Round))
+    }
+}
+
+/** A finished step. */
+@Composable
+internal fun CheckDot(size: Dp = 22.dp) {
+    Box(Modifier.size(size).clip(CircleShape).background(pu.successSoft), contentAlignment = Alignment.Center) {
+        Icon(PuIcons.Check, null, tint = pu.success, modifier = Modifier.size(size * 0.62f))
+    }
+}
+
+/** The steps as a timeline: a check for each finished one, joined by a line. */
+@Composable
+private fun StepLines(steps: List<StepLog>, live: Boolean, diagnostics: Boolean, modifier: Modifier) {
     Column(modifier.fillMaxWidth()) {
-        Box(Modifier.fillMaxWidth().height(1.dp).background(pu.lineSoft))
-        Spacer(Modifier.height(6.dp))
         // Rows are appended in order and updated in place; equal summaries may be different actions.
         for ((index, step) in steps.withIndex()) {
-            key(index) { StepLine(step, index + 1, diagnostics) }
+            key(index) { StepLine(step, index + 1, diagnostics, working = live && index == steps.lastIndex, last = index == steps.lastIndex) }
         }
     }
 }
 
 @Composable
-private fun StepLine(step: StepLog, number: Int, diagnostics: Boolean) {
+private fun StepLine(step: StepLog, number: Int, diagnostics: Boolean, working: Boolean, last: Boolean) {
+    val c = pu
     val detail = listOfNotNull(step.detailText, step.diagnostic?.takeIf { diagnostics }).joinToString("\n").ifBlank { null }
     var expanded by rememberSaveable { mutableStateOf(false) }
     val toggle = if (detail == null) Modifier else Modifier
@@ -507,59 +499,53 @@ private fun StepLine(step: StepLog, number: Int, diagnostics: Boolean) {
             onClickLabel = if (expanded) tr("Collapse step details", "단계 상세 내용 접기") else tr("Expand step details", "단계 상세 내용 펼치기"),
         ) { expanded = !expanded }
         .semantics { stateDescription = if (expanded) tr("Expanded", "펼쳐짐") else tr("Collapsed", "접힘") }
-    Column {
-        Row(
-            Modifier.fillMaxWidth().then(toggle).padding(vertical = 5.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(PuIcons.Step, null, tint = pu.textSub, modifier = Modifier.size(14.dp))
-            Spacer(Modifier.width(10.dp))
-            Text(if (diagnostics) "$number. ${step.text}" else step.text, Modifier.weight(1f), fontSize = 13.5.sp, lineHeight = 19.sp, color = pu.text2)
-            if (detail != null) {
-                Icon(if (expanded) PuIcons.ChevronUp else PuIcons.ChevronDown, null, tint = pu.textSub, modifier = Modifier.size(16.dp))
-            }
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).then(toggle)) {
+        Column(Modifier.width(22.dp).fillMaxHeight().padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            if (working) WorkRing(18.dp) else CheckDot(18.dp)
+            if (!last) Box(Modifier.padding(top = 4.dp).width(2.dp).weight(1f).background(c.line))
         }
-        if (expanded && detail != null) {
-            Text(detail, Modifier.padding(start = 24.dp, bottom = 8.dp), fontSize = 13.5.sp, lineHeight = 19.sp, color = pu.text2)
+        Column(Modifier.weight(1f).padding(start = 12.dp, top = 6.dp, bottom = 8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(if (diagnostics) "$number. ${step.text}" else step.text, Modifier.weight(1f), fontSize = 15.sp, lineHeight = 22.sp, color = if (working) c.text else c.text2)
+                if (detail != null) Icon(if (expanded) PuIcons.ChevronUp else PuIcons.ChevronDown, null, tint = c.textSub, modifier = Modifier.size(15.dp))
+            }
+            if (expanded && detail != null) Text(detail, Modifier.padding(top = 4.dp), fontSize = 14.sp, lineHeight = 20.sp, color = c.textSub)
         }
     }
 }
 
-/** Streamed content below the live step panel. */
+/** The answer as it is written, below the live step panel. */
 @Composable
 private fun LiveAnswer(streaming: String, webSearch: ReplyExtras) {
     // Queries and cited pages open from the saved reply; until then the count shows that a search ran.
     val search = remember(webSearch) { searchSummary(webSearch) }
     if (search.count > 0) SearchLine(search)
-    if (streaming.isNotBlank()) MarkdownText(Markdown.withoutOpenLink(streaming), Modifier.fillMaxWidth(), color = pu.text2)
-    ThinkingDots()
-}
-
-/** The blue agent dot with its soft halo. */
-@Composable
-fun AgentDot(color: Color = pu.agentDot) {
-    val t = rememberInfiniteTransition(label = "agentDot")
-    val halo by t.animateFloat(0.10f, 0.28f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "halo")
-    Box(Modifier.size(16.dp), contentAlignment = Alignment.Center) {
-        Box(Modifier.size(16.dp).clip(CircleShape).background(color.copy(alpha = halo)))
-        Box(Modifier.size(8.dp).clip(CircleShape).background(color))
+    Column(
+        Modifier.padding(end = BubbleInset).clip(AgentShape).background(pu.agentBubble).animateContentSize(spring(dampingRatio = 0.95f, stiffness = 700f)).padding(horizontal = 18.dp, vertical = 13.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        if (streaming.isNotBlank()) MarkdownText(Markdown.withoutOpenLink(streaming))
+        ThinkingDots()
     }
 }
 
+/** Three dots that rise in turn while an answer is on its way. */
 @Composable
 fun ThinkingDots(label: String = tr("Thinking", "생각 중")) {
     val t = rememberInfiniteTransition(label = "thinking")
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(label, fontSize = 13.5.sp, color = pu.textSub)
-        Spacer(Modifier.width(6.dp))
+    Row(
+        Modifier.height(24.dp).semantics { contentDescription = label },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
         repeat(3) { i ->
-            val a by t.animateFloat(
-                initialValue = 0.2f,
-                targetValue = 1f,
-                animationSpec = infiniteRepeatable(tween(500), RepeatMode.Reverse, StartOffset(i * 160)),
-                label = "dot$i",
+            val a by t.animateFloat(0f, 1f, infiniteRepeatable(tween(460), RepeatMode.Reverse, StartOffset(i * 150)), label = "dot$i")
+            Box(
+                Modifier.graphicsLayer {
+                    translationY = -3.dp.toPx() * a
+                    alpha = 0.35f + 0.65f * a
+                }.size(8.dp).clip(CircleShape).background(pu.textSub),
             )
-            Box(Modifier.padding(horizontal = 2.dp).size(5.dp).alpha(a).clip(CircleShape).background(pu.textSub))
         }
     }
 }

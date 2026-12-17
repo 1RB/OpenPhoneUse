@@ -1,7 +1,5 @@
 package com.phoneuse.ui.connectors
 
-import com.phoneuse.phone.Declared
-import com.phoneuse.i18n.tr
 import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Context
@@ -12,16 +10,15 @@ import android.os.Build
 import android.provider.Settings
 import android.widget.Toast
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -32,14 +29,13 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -54,7 +50,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -64,21 +62,26 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.phoneuse.connectors.Connectors
 import com.phoneuse.connectors.GoogleOAuth
+import com.phoneuse.i18n.tr
 import com.phoneuse.mcp.McpException
 import com.phoneuse.mcp.McpPreset
 import com.phoneuse.mcp.McpServer
+import com.phoneuse.phone.Declared
 import com.phoneuse.ui.theme.ButtonKind
-import com.phoneuse.ui.theme.IconBtn
-import com.phoneuse.ui.theme.PlexSans
+import com.phoneuse.ui.theme.Panel
+import com.phoneuse.ui.theme.PanelDivider
 import com.phoneuse.ui.theme.PuButton
+import com.phoneuse.ui.theme.PuDialog
 import com.phoneuse.ui.theme.PuIcons
+import com.phoneuse.ui.theme.PuSans
 import com.phoneuse.ui.theme.PuSwitch
+import com.phoneuse.ui.theme.ScreenBar
+import com.phoneuse.ui.theme.SectionLabel
 import com.phoneuse.ui.theme.pu
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -227,40 +230,33 @@ fun ConnectorsScreen(connectors: Connectors, resumeTick: Int, onBack: () -> Unit
             .background(c.bg)
             .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars).only(WindowInsetsSides.Bottom)),
     ) {
-        Row(
-            Modifier.fillMaxWidth().height(56.dp).padding(start = 6.dp, end = 6.dp, top = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconBtn(PuIcons.Back, tr("Back", "뒤로"), onBack)
-            Text(tr("Connectors", "커넥터"), Modifier.weight(1f), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.text, textAlign = TextAlign.Center)
-            Spacer(Modifier.width(44.dp))
-        }
+        ScreenBar(tr("Connectors", "커넥터"), onBack)
         Column(
             Modifier
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
                 .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             Text(
                 tr("The more you connect, the more it answers directly without operating the screen. Sending and deleting are always confirmed, even when connected.", "연결할수록 화면을 조작하지 않고 바로 답해요. 보내기·삭제는 연결해도 항상 확인받아요."),
-                Modifier.padding(horizontal = 4.dp),
-                fontSize = 13.5.sp,
-                lineHeight = 21.sp,
+                Modifier.padding(horizontal = 8.dp),
+                fontSize = 15.sp,
+                lineHeight = 22.sp,
                 color = c.textSub,
             )
 
             SectionLabel(tr("On your phone", "폰 안"))
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 sources.chunked(2).forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        row.forEach { s -> PhoneTile(s, Modifier.weight(1f)) { s.open(context) } }
+                    Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        row.forEach { s -> PhoneTile(s, Modifier.weight(1f).fillMaxHeight()) { s.open(context) } }
                     }
                 }
             }
 
-            SectionLabel(tr("Accounts", "계정"), top = 8)
-            Card {
+            SectionLabel(tr("Accounts", "계정"))
+            Panel {
                 AccountRow(
                     letter = "G",
                     title = "Google",
@@ -298,10 +294,10 @@ fun ConnectorsScreen(connectors: Connectors, resumeTick: Int, onBack: () -> Unit
                 }
             }
 
-            SectionLabel(tr("Add your own", "직접 추가"), top = 8)
+            SectionLabel(tr("Add your own", "직접 추가"))
             val custom = servers.filter { it.preset == null }
             if (custom.isNotEmpty()) {
-                Card {
+                Panel {
                     custom.forEachIndexed { i, s ->
                         AccountRow(
                             letter = s.name.take(1).uppercase(),
@@ -314,14 +310,11 @@ fun ConnectorsScreen(connectors: Connectors, resumeTick: Int, onBack: () -> Unit
                     }
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Field(url, { url = it.trim() }, tr("MCP server address https://…", "MCP 서버 주소 https://…"), tr("MCP server address", "MCP 서버 주소"), Modifier.weight(1f), keyboard = KeyboardType.Uri)
+            Row(Modifier.padding(top = if (custom.isEmpty()) 0.dp else 10.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Field(url, { url = it.trim() }, tr("MCP server address https://…", "MCP 서버 주소 https://…"), tr("MCP server address", "MCP 서버 주소"), Modifier.weight(1f), keyboard = KeyboardType.Uri, fill = c.surface)
                 PuButton(
                     tr("Add", "추가"),
                     { act("add") { add(url, null).also { url = "" } } },
-                    height = 46.dp,
-                    radius = 12.dp,
-                    fontSize = 14,
                     enabled = Connectors.isAllowedUrl(url),
                     loading = busy == "add",
                 )
@@ -329,13 +322,13 @@ fun ConnectorsScreen(connectors: Connectors, resumeTick: Int, onBack: () -> Unit
             Text(
                 tr("Use an MCP server's tools right in chat. If the server asks you to sign in, a browser opens. Tools that send, delete or pay are confirmed every time.", "MCP 서버의 도구를 대화에서 바로 써요. 서버가 로그인을 요구하면 브라우저가 열려요. 보내기·삭제·결제 도구는 쓸 때마다 확인받아요."),
                 Modifier.padding(horizontal = 4.dp),
-                fontSize = 12.5.sp,
-                lineHeight = 18.sp,
+                fontSize = 13.5.sp,
+                lineHeight = 20.sp,
                 color = c.textSub,
             )
             if (job != null && busy != null) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 4.dp)) {
-                    Text(tr("When the browser opens, finish signing in", "브라우저가 열리면 로그인을 마쳐 주세요"), Modifier.weight(1f), fontSize = 12.5.sp, color = c.text2)
+                    Text(tr("When the browser opens, finish signing in", "브라우저가 열리면 로그인을 마쳐 주세요"), Modifier.weight(1f), fontSize = 14.sp, color = c.text2)
                     TextButton(onClick = { job?.cancel() }) { Text(tr("Cancel", "취소"), color = c.text, fontSize = 13.sp) }
                 }
             }
@@ -410,47 +403,31 @@ fun ConnectorsScreen(connectors: Connectors, resumeTick: Int, onBack: () -> Unit
     }
 }
 
-@Composable
-private fun SectionLabel(title: String, top: Int = 6) {
-    Text(
-        title,
-        Modifier.padding(start = 6.dp, end = 6.dp, top = top.dp),
-        fontSize = 12.5.sp,
-        fontWeight = FontWeight.Bold,
-        color = pu.textSub,
-    )
-}
-
-@Composable
-private fun Card(content: @Composable ColumnScope.() -> Unit) {
-    val shape = RoundedCornerShape(18.dp)
-    Column(Modifier.fillMaxWidth().clip(shape).background(pu.surface).border(1.dp, pu.line, shape), content = content)
+private fun sourceIcon(title: String): ImageVector = when (title) {
+    tr("Contacts", "연락처") -> PuIcons.Person
+    tr("Calendar", "캘린더") -> PuIcons.Calendar
+    tr("SMS", "문자") -> PuIcons.Chat
+    tr("Notifications", "알림") -> PuIcons.Bell
+    tr("Photos", "사진") -> PuIcons.Photo
+    else -> PuIcons.Pin
 }
 
 @Composable
 private fun PhoneTile(s: PhoneSource, modifier: Modifier, onClick: () -> Unit) {
     val c = pu
-    val shape = RoundedCornerShape(12.dp)
-    Row(
+    Column(
         modifier
-            .height(46.dp)
-            .clip(shape)
+            .clip(RoundedCornerShape(22.dp))
             .background(c.surface)
-            .border(1.dp, c.line, shape)
             .clickable(role = Role.Button, onClickLabel = tr("${s.title} permissions", "${s.title} 권한 설정"), onClick = onClick)
-            .padding(horizontal = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(16.dp),
     ) {
-        Text(s.title, Modifier.weight(1f), fontSize = 14.sp, color = c.text)
-        when {
-            s.state != null -> Text(s.state, fontSize = 12.sp, color = c.textSub)
-            s.granted -> {
-                Box(Modifier.size(7.dp).clip(RoundedCornerShape(4.dp)).background(c.success))
-                Spacer(Modifier.width(5.dp))
-                Text(tr("Allowed", "허용"), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = c.success)
-            }
-            else -> Text(tr("Asks when needed", "쓸 때 물어봐요"), fontSize = 12.sp, color = c.textSub)
-        }
+        Icon(sourceIcon(s.title), null, tint = if (s.granted) c.accentText else c.text2, modifier = Modifier.size(24.dp))
+        Text(s.title, Modifier.padding(top = 14.dp), fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold, color = c.text)
+        Text(
+            s.state ?: if (s.granted) tr("Allowed", "허용") else tr("Asks when needed", "쓸 때 물어봐요"),
+            fontSize = 13.5.sp, lineHeight = 19.sp, color = if (s.granted) c.success else c.textSub,
+        )
     }
 }
 
@@ -468,26 +445,25 @@ private fun AccountRow(
     onClick: () -> Unit,
 ) {
     val c = pu
-    if (!first) Box(Modifier.fillMaxWidth().height(1.dp).background(c.lineSoft))
+    if (!first) PanelDivider(start = 74.dp)
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+        Modifier.fillMaxWidth().padding(start = 18.dp, end = 14.dp, top = 14.dp, bottom = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Box(Modifier.size(38.dp).clip(RoundedCornerShape(10.dp)).background(c.bg), contentAlignment = Alignment.Center) {
-            Text(letter, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = if (dim) c.textSub else c.text)
+        Box(Modifier.size(42.dp).clip(RoundedCornerShape(14.dp)).background(c.chip), contentAlignment = Alignment.Center) {
+            Text(letter, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = if (dim) c.textSub else c.text)
         }
         Column(Modifier.weight(1f)) {
-            Text(title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.text)
-            Text(sub, fontSize = 12.5.sp, color = c.textSub, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(title, fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold, color = c.text)
+            Text(sub, fontSize = 13.5.sp, lineHeight = 19.sp, color = c.textSub, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         PuButton(
             button,
             onClick,
             kind = if (primary) ButtonKind.PRIMARY else ButtonKind.OUTLINE,
-            height = 36.dp,
-            radius = 10.dp,
-            fontSize = 13,
+            height = 48.dp,
+            fontSize = 15,
             enabled = enabled,
             loading = loading,
         )
@@ -503,24 +479,23 @@ private fun Field(
     modifier: Modifier = Modifier.fillMaxWidth(),
     secret: Boolean = false,
     keyboard: KeyboardType = KeyboardType.Text,
+    fill: Color = pu.sunken,
 ) {
     val c = pu
-    val shape = RoundedCornerShape(12.dp)
     Box(
         modifier
-            .heightIn(min = 46.dp)
-            .clip(shape)
-            .background(c.surface)
-            .border(1.dp, c.inputBorder, shape)
-            .padding(horizontal = 12.dp, vertical = 12.dp),
+            .heightIn(min = 52.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .background(fill)
+            .padding(horizontal = 18.dp, vertical = 14.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
-        if (value.isEmpty()) Text(placeholder, fontSize = 14.5.sp, color = c.textSub, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (value.isEmpty()) Text(placeholder, fontSize = 16.sp, color = c.textSub, maxLines = 1, overflow = TextOverflow.Ellipsis)
         BasicTextField(
             value,
             onChange,
             singleLine = true,
-            textStyle = TextStyle(fontFamily = PlexSans, fontSize = 14.5.sp, color = c.text),
+            textStyle = TextStyle(fontFamily = PuSans, fontSize = 16.sp, color = c.text),
             cursorBrush = SolidColor(c.accent),
             visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
             keyboardOptions = KeyboardOptions(keyboardType = if (secret) KeyboardType.Password else keyboard),
@@ -543,22 +518,17 @@ private fun GoogleDialog(
     val c = pu
     var clientId by remember { mutableStateOf(savedClientId) }
     var secret by remember { mutableStateOf("") }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = c.surface,
-        shape = RoundedCornerShape(22.dp),
-        title = { Text(tr("Connect Google", "Google 연결"), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = c.text) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    PuDialog(tr("Connect Google", "Google 연결"), onDismiss, tr("Close", "닫기"), onDismiss, dismiss = null) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (connected) {
                     Text(tr("Connected", "연결됨") + (email?.let { " · $it" } ?: ""), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = c.success)
-                    Text(tr("Uses Gmail reading and drafts, and Drive search. Sending mail is always confirmed.", "Gmail 읽기·초안, 드라이브 검색을 써요. 메일 보내기는 항상 확인받아요."), fontSize = 12.5.sp, lineHeight = 18.sp, color = c.textSub)
+                    Text(tr("Uses Gmail reading and drafts, and Drive search. Sending mail is always confirmed.", "Gmail 읽기·초안, 드라이브 검색을 써요. 메일 보내기는 항상 확인받아요."), fontSize = 14.sp, lineHeight = 20.sp, color = c.textSub)
                 }
                 Text(
                     GoogleOAuth.GUIDE,
-                    Modifier.clip(RoundedCornerShape(10.dp)).background(c.sunken).padding(horizontal = 10.dp, vertical = 8.dp),
-                    fontSize = 12.5.sp,
-                    lineHeight = 18.sp,
+                    Modifier.clip(RoundedCornerShape(18.dp)).background(c.sunken).padding(horizontal = 16.dp, vertical = 13.dp),
+                    fontSize = 14.sp,
+                    lineHeight = 20.sp,
                     color = c.text2,
                 )
                 Field(clientId, { clientId = it.trim() }, tr("Client ID (…apps.googleusercontent.com)", "클라이언트 ID (…apps.googleusercontent.com)"), tr("Google client ID", "Google 클라이언트 ID"))
@@ -578,9 +548,7 @@ private fun GoogleDialog(
                 )
                 if (connected) PuButton(tr("Disconnect", "연결 끊기"), onDisconnect, Modifier.fillMaxWidth(), kind = ButtonKind.OUTLINE, enabled = !busy)
             }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(tr("Close", "닫기"), color = c.text, fontSize = 15.sp) } },
-    )
+    }
 }
 
 @Composable
@@ -597,14 +565,9 @@ private fun ServerDialog(
 ) {
     val c = pu
     var token by remember { mutableStateOf("") }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = c.surface,
-        shape = RoundedCornerShape(22.dp),
-        title = { Text(server.name, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = c.text) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(server.url, fontSize = 12.5.sp, color = c.textSub)
+    PuDialog(server.name, onDismiss, tr("Close", "닫기"), onDismiss, dismiss = null) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(server.url, fontSize = 14.sp, color = c.textSub)
                 val auth = when {
                     server.oauth != null -> tr("Signed in", "로그인됨")
                     server.token != null -> tr("Using token", "토큰 사용 중")
@@ -616,7 +579,7 @@ private fun ServerDialog(
                     PuSwitch(server.enabled, onEnabled, tr("Enable ${server.name}", "${server.name} 사용"))
                 }
                 PuButton(tr("Sign in with browser", "브라우저로 로그인"), onLogin, Modifier.fillMaxWidth(), loading = busy)
-                Text(tr("For servers that can't sign in, paste an access token to connect.", "로그인이 안 되는 서버는 발급받은 토큰을 붙여 넣어 연결해요."), fontSize = 12.5.sp, lineHeight = 18.sp, color = c.textSub)
+                Text(tr("For servers that can't sign in, paste an access token to connect.", "로그인이 안 되는 서버는 발급받은 토큰을 붙여 넣어 연결해요."), fontSize = 14.sp, lineHeight = 20.sp, color = c.textSub)
                 Field(token, { token = it.trim() }, tr("Bearer token", "Bearer 토큰"), tr("${server.name} token", "${server.name} 토큰"), secret = true)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     PuButton(tr("Connect with token", "토큰으로 연결"), { onToken(token) }, Modifier.weight(1f), kind = ButtonKind.OUTLINE, enabled = token.isNotEmpty() && !busy)
@@ -624,7 +587,5 @@ private fun ServerDialog(
                 }
                 PuButton(tr("Delete", "삭제"), onRemove, Modifier.fillMaxWidth(), kind = ButtonKind.DANGER, enabled = !busy)
             }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(tr("Close", "닫기"), color = c.text, fontSize = 15.sp) } },
-    )
+    }
 }

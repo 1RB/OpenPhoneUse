@@ -27,9 +27,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -37,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import com.phoneuse.i18n.tr
 import com.phoneuse.ui.theme.IconBtn
 import com.phoneuse.ui.theme.PuIcons
+import com.phoneuse.ui.theme.floating
 import com.phoneuse.ui.theme.pu
 
 /**
@@ -65,27 +65,27 @@ fun VoiceSheet(voice: VoiceInput, autoStart: Boolean, onDismiss: () -> Unit) {
             enter = fadeIn(tween(200)) + slideInVertically(tween(260)) { it / 3 },
             exit = fadeOut(tween(150)) + slideOutVertically(tween(150)) { it / 3 },
         ) {
-            val shape = RoundedCornerShape(28.dp)
+            val shape = RoundedCornerShape(36.dp)
             Column(
                 Modifier
                     .padding(8.dp)
                     .widthIn(max = 560.dp)
                     .fillMaxWidth()
-                    // Like the side-button sheet: a neutral shadow, never a coloured glow.
-                    .shadow(16.dp, shape, ambientColor = Color(0x2E14161A), spotColor = Color(0x2E14161A))
+                    .floating(shape, strong = true)
                     .clip(shape)
                     .background(c.surface)
+                    .background(Brush.verticalGradient(0.35f to c.skyTop.copy(alpha = 0f), 1f to c.skyTop))
                     // Taps inside the card must not reach the scrim.
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
                     .semantics { paneTitle = tr("Voice input", "음성 입력") }
-                    .padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 22.dp),
+                    .padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 32.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(14.dp),
+                verticalArrangement = Arrangement.spacedBy(18.dp),
             ) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    IconBtn(PuIcons.Close, tr("Cancel voice input", "음성 입력 취소"), onDismiss, tint = pu.textSub, iconSize = 20.dp)
+                    IconBtn(PuIcons.Close, tr("Cancel voice input", "음성 입력 취소"), onDismiss, tint = pu.textSub)
                 }
-                VoiceOrb(voice.state, voice::toggle, size = 76.dp)
+                VoiceOrb(voice.state, voice::toggle, size = 128.dp)
                 VoiceCaption(
                     voice.state,
                     idleTitle = tr("Tap to speak", "눌러서 말하기"),

@@ -1,16 +1,16 @@
 package com.phoneuse.ui
 
-import com.phoneuse.i18n.tr
 import android.Manifest
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.graphics.Color as AndroidColor
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.View
 import android.view.ViewTreeObserver
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
@@ -21,14 +21,19 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
@@ -40,72 +45,82 @@ import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.movableContentOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import com.phoneuse.agent.Personalization
 import com.phoneuse.app.AppGraph
 import com.phoneuse.app.ModelProviders
 import com.phoneuse.app.ReasoningEffort
 import com.phoneuse.app.SettingsStore
 import com.phoneuse.app.ThemeMode
-import com.phoneuse.ui.chat.ChatPaneLayout
-import com.phoneuse.ui.chat.ChatPaneState
-import com.phoneuse.ui.cards.CardStateStore
-import com.phoneuse.ui.cards.CardUiState
-import com.phoneuse.ui.cards.LocalCardStates
-import androidx.compose.runtime.CompositionLocalProvider
-import com.phoneuse.ui.chat.ChatScreen
-import com.phoneuse.ui.chat.ChatViewModel
-import com.phoneuse.ui.chat.ConversationDraft
-import com.phoneuse.ui.chat.ConversationDrafts
-import com.phoneuse.ui.chat.appendSpeech
-import com.phoneuse.ui.chat.rememberAttachActions
-import com.phoneuse.ui.chat.rememberConversationDraft
-import com.phoneuse.ui.chat.DrawerContent
-import com.phoneuse.ui.chat.ModelChoices
-import com.phoneuse.ui.chat.ModelSheet
-import com.phoneuse.ui.settings.AccountInfo
-import com.phoneuse.ui.settings.SettingsScreen
-import com.phoneuse.ui.connectors.ConnectorsScreen
-import com.phoneuse.ui.settings.MemorySettings
-import com.phoneuse.ui.memory.MemoryScreen
+import com.phoneuse.i18n.tr
 import com.phoneuse.memory.Confidence
 import com.phoneuse.memory.Memory
 import com.phoneuse.memory.MemoryKind
 import com.phoneuse.notify.AppScreen
-import android.widget.Toast
-import androidx.compose.ui.platform.LocalContext
-import com.phoneuse.agent.Personalization
-import com.phoneuse.ui.usage.UsageScreen
+import com.phoneuse.service.PhoneUseAccessibilityService
+import com.phoneuse.skydive.SkydiveRuntime
+import com.phoneuse.ui.cards.CardStateStore
+import com.phoneuse.ui.cards.CardUiState
+import com.phoneuse.ui.cards.LocalCardStates
 import com.phoneuse.ui.cards.rememberCardActionRunner
+import com.phoneuse.ui.chat.ChatPaneLayout
+import com.phoneuse.ui.chat.ChatPaneState
+import com.phoneuse.ui.chat.ChatScreen
+import com.phoneuse.ui.chat.ChatViewModel
+import com.phoneuse.ui.chat.ConversationDraft
+import com.phoneuse.ui.chat.ConversationDrafts
+import com.phoneuse.ui.chat.DrawerContent
+import com.phoneuse.ui.chat.ModelChoices
+import com.phoneuse.ui.chat.ModelSheet
+import com.phoneuse.ui.chat.SetupNeeds
+import com.phoneuse.ui.chat.appendSpeech
+import com.phoneuse.ui.chat.rememberAttachActions
+import com.phoneuse.ui.chat.rememberConversationDraft
+import com.phoneuse.ui.connectors.ConnectorsScreen
 import com.phoneuse.ui.fold.FlexScreen
 import com.phoneuse.ui.fold.FoldLayoutPolicy
 import com.phoneuse.ui.fold.FoldMode
 import com.phoneuse.ui.fold.ResultPane
 import com.phoneuse.ui.fold.rememberMultiWindow
 import com.phoneuse.ui.fold.rememberPosture
+import com.phoneuse.ui.memory.MemoryScreen
 import com.phoneuse.ui.routines.RoutinesScreen
-import com.phoneuse.skydive.SkydiveRuntime
+import com.phoneuse.ui.settings.AccountInfo
+import com.phoneuse.ui.settings.MemorySettings
+import com.phoneuse.ui.settings.PermissionKey
+import com.phoneuse.ui.settings.Permissions
+import com.phoneuse.ui.settings.SettingsScreen
 import com.phoneuse.ui.skydive.SkydiveSheet
 import com.phoneuse.ui.theme.PhoneUseTheme
+import com.phoneuse.ui.theme.PuIcons
+import com.phoneuse.ui.theme.PuTab
+import com.phoneuse.ui.theme.TabBar
 import com.phoneuse.ui.theme.isDark
 import com.phoneuse.ui.theme.pu
+import com.phoneuse.ui.usage.UsageScreen
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 private enum class Screen { CHAT, SETTINGS, USAGE, MEMORY, CONNECTORS, ROUTINES }
@@ -436,9 +451,11 @@ private fun AppRoot(
     val memoryTexts = remember(memories) { memories?.mapTo(HashSet()) { it.text } }
     // Settings "펼친 화면에서: 대화만" keeps the result pane (and flex mode's card) away.
     val unfoldedLayout by settings.unfoldedLayout.collectAsState(com.phoneuse.app.UnfoldedLayout.SIDE_BY_SIDE)
-    val account by produceState(AccountInfo(), accountVersion, resumeTick, authMode) {
+    var accountRead by remember { mutableStateOf(false) }
+    val account by produceState(AccountInfo(), accountVersion, resumeTick, authMode, model) {
         // Off the main thread: reading the sign-in decrypts with the Keystore.
         value = runCatching { withContext(Dispatchers.Default) { loadAccount(settings) } }.getOrDefault(value)
+        accountRead = true
     }
     val conversations by vm.conversations.collectAsState()
     val current by vm.current.collectAsState()
@@ -469,13 +486,21 @@ private fun AppRoot(
     }
 
     val drawerState = rememberDrawerState(DrawerValue.Closed)
+    val accessibilityOn by PhoneUseAccessibilityService.connected.collectAsState()
+    // Until the account has been read, nothing is asked for.
+    val setup = SetupNeeds(
+        account = accountRead && !account.ready,
+        accessibility = !accessibilityOn && remember(resumeTick) { !Permissions.status(context, PermissionKey.ACCESSIBILITY).granted },
+    )
     BackHandler(enabled = screen == Screen.SETTINGS) { screen = Screen.CHAT }
     BackHandler(enabled = screen == Screen.USAGE) { screen = Screen.SETTINGS }
-    BackHandler(enabled = screen == Screen.MEMORY) { screen = memoryFrom }
+    BackHandler(enabled = screen == Screen.MEMORY) { screen = if (memoryFrom == Screen.MEMORY) Screen.CHAT else memoryFrom }
     BackHandler(enabled = screen == Screen.CONNECTORS) { screen = Screen.SETTINGS }
     BackHandler(enabled = screen == Screen.ROUTINES) { screen = Screen.CHAT }
     val routineList by remember { com.phoneuse.routine.RoutineSystem.get(context).store.routines }.collectAsState()
 
+    // Read inside the movable chat pane, which keeps the first lambda it was given.
+    val setupState = rememberUpdatedState(setup)
     val draftState = rememberConversationDraft(current)
     // The picker and import scope survive even when a fold layout temporarily has no chat pane.
     val attach = rememberAttachActions(vm, chatPaneState)
@@ -521,11 +546,16 @@ private fun AppRoot(
                 layout = layout,
                 paneState = chatPaneState,
                 onSkydive = { scope.launch { SkydiveRuntime.openOrSetUp(context) } },
+                setup = setupState.value,
+                onSetupAccount = { screen = Screen.SETTINGS },
+                onSetupAccessibility = { Permissions.open(context, PermissionKey.ACCESSIBILITY) },
             )
         }
     }
 
     val topInsets = WindowInsets.statusBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+    // The chat draws under the status bar itself.
+    val sideInsets = WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)
 
     BoxWithConstraints(Modifier.fillMaxSize().background(c.bg)) {
         val wide = maxWidth >= WIDE
@@ -550,6 +580,9 @@ private fun AppRoot(
             if (!hasDrawer && drawerState.isOpen) drawerState.snapTo(DrawerValue.Closed)
         }
 
+        // Phones get the four places as tabs; wide screens have the list rail or the drawer.
+        val tabs = !wide && fold.mode == FoldMode.PHONE
+
         @Composable
         fun drawer(modifier: Modifier) = DrawerContent(
             conversations = conversations,
@@ -564,16 +597,36 @@ private fun AppRoot(
                 scope.launch { drawerState.close() }
             },
             onDelete = { vm.delete(it) },
-            onSettings = {
+            // With the tabs on screen the drawer is only the conversations.
+            onSettings = if (tabs) null else ({
                 screen = Screen.SETTINGS
                 scope.launch { drawerState.close() }
-            },
+            }),
             modifier = modifier,
-            onRoutines = {
+            onRoutines = if (tabs) null else ({
                 screen = Screen.ROUTINES
                 scope.launch { drawerState.close() }
-            },
+            }),
             routinesOn = routineList.count { it.enabled },
+        )
+
+        @Composable
+        fun withDrawer(content: @Composable () -> Unit) = ModalNavigationDrawer(
+            drawerState = drawerState,
+            gesturesEnabled = drawerState.isOpen,
+            scrimColor = c.scrim,
+            drawerContent = {
+                ModalDrawerSheet(
+                    drawerState = drawerState,
+                    modifier = Modifier.width(318.dp),
+                    drawerShape = RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp),
+                    drawerContainerColor = c.surface,
+                    windowInsets = WindowInsets(0, 0, 0, 0),
+                ) {
+                    drawer(Modifier.fillMaxWidth())
+                }
+            },
+            content = content,
         )
 
         @Composable
@@ -599,7 +652,7 @@ private fun AppRoot(
                 vm.newChat()
                 com.phoneuse.app.FullWipe.resultText(AppGraph.wipeAll(context))
             },
-            onBack = { screen = Screen.CHAT },
+            onBack = if (tabs) null else ({ screen = Screen.CHAT }),
             modifier = modifier,
             onOpenConnectors = { screen = Screen.CONNECTORS },
             onOpenSkydive = { liveSheetOpen = true },
@@ -608,145 +661,164 @@ private fun AppRoot(
             countExpired = { days -> AppGraph.expiredConversations(days) },
         )
 
-        when (screen) {
-            Screen.ROUTINES -> Box(Modifier.fillMaxSize().windowInsetsPadding(topInsets), contentAlignment = Alignment.TopCenter) {
-                RoutinesScreen(
-                    onBack = { screen = Screen.CHAT },
-                    // The sentence goes to a new chat, where make_routine shows the preview card to save.
-                    onMakeFromSentence = { text ->
-                        val started = vm.startTyped(tr("Make a routine: $text", "루틴 만들어줘: $text"))
-                        if (started) {
+        @Composable
+        fun page() {
+            when (screen) {
+                Screen.ROUTINES -> Box(Modifier.fillMaxSize().windowInsetsPadding(topInsets), contentAlignment = Alignment.TopCenter) {
+                    RoutinesScreen(
+                        onBack = if (tabs) null else ({ screen = Screen.CHAT }),
+                        // The sentence goes to a new chat, where make_routine shows the preview card to save.
+                        onMakeFromSentence = { text ->
+                            val started = vm.startTyped(tr("Make a routine: $text", "루틴 만들어줘: $text"))
+                            if (started) {
+                                screen = Screen.CHAT
+                            } else {
+                                Toast.makeText(context, tr("You can do that when the current task finishes", "지금 작업이 끝나면 할 수 있어요"), Toast.LENGTH_SHORT).show()
+                            }
+                            started
+                        },
+                        onOpenConversation = { id ->
+                            vm.select(id)
                             screen = Screen.CHAT
-                        } else {
-                            Toast.makeText(context, tr("You can do that when the current task finishes", "지금 작업이 끝나면 할 수 있어요"), Toast.LENGTH_SHORT).show()
-                        }
-                        started
-                    },
-                    onOpenConversation = { id ->
-                        vm.select(id)
-                        screen = Screen.CHAT
-                    },
-                    resumeTick = resumeTick,
-                    modifier = Modifier.widthIn(max = 640.dp),
-                )
-            }
-            Screen.CONNECTORS -> Box(Modifier.fillMaxSize().windowInsetsPadding(topInsets), contentAlignment = Alignment.TopCenter) {
-                ConnectorsScreen(
-                    connectors = AppGraph.connectors,
-                    resumeTick = resumeTick,
-                    onBack = { screen = Screen.SETTINGS },
-                    modifier = Modifier.widthIn(max = 640.dp),
-                )
-            }
-            Screen.SETTINGS -> Box(Modifier.fillMaxSize().windowInsetsPadding(topInsets), contentAlignment = Alignment.TopCenter) {
-                settingsPane(Modifier.widthIn(max = 640.dp))
-            }
-            // Board UnfoldedSettings: wide screens keep the settings list beside the memory pane.
-            Screen.MEMORY -> if (wide) {
-                Row(Modifier.fillMaxSize().windowInsetsPadding(topInsets)) {
-                    Box(Modifier.width(360.dp).fillMaxHeight()) { settingsPane(Modifier.fillMaxWidth()) }
-                    Box(Modifier.width(1.dp).fillMaxHeight().background(c.line))
-                    MemoryScreen(
-                        store = AppGraph.memories,
-                        memoryOn = memoryOn,
-                        onMemoryOn = { v -> scope.launch { settings.setMemoryEnabled(v) } },
-                        onBack = null,
-                        modifier = Modifier.weight(1f).fillMaxHeight(),
-                        wide = true,
-                    )
-                }
-            } else {
-                Box(Modifier.fillMaxSize().windowInsetsPadding(topInsets), contentAlignment = Alignment.TopCenter) {
-                    MemoryScreen(
-                        store = AppGraph.memories,
-                        memoryOn = memoryOn,
-                        onMemoryOn = { v -> scope.launch { settings.setMemoryEnabled(v) } },
-                        onBack = { screen = memoryFrom },
+                        },
+                        resumeTick = resumeTick,
                         modifier = Modifier.widthIn(max = 640.dp),
                     )
                 }
-            }
-            Screen.USAGE -> Box(Modifier.fillMaxSize().windowInsetsPadding(topInsets), contentAlignment = Alignment.TopCenter) {
-                UsageScreen(
-                    settings = settings,
-                    usage = AppGraph.usage,
-                    onBack = { screen = Screen.SETTINGS },
-                    modifier = Modifier.widthIn(max = 640.dp),
-                )
-            }
-            Screen.CHAT -> {
-                val card = resultCard
-                @Composable
-                fun withDrawer(content: @Composable () -> Unit) = ModalNavigationDrawer(
-                    drawerState = drawerState,
-                    gesturesEnabled = drawerState.isOpen,
-                    scrimColor = c.scrim,
-                    drawerContent = {
-                        ModalDrawerSheet(
-                            drawerState = drawerState,
-                            modifier = Modifier.width(318.dp),
-                            drawerShape = RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp),
-                            drawerContainerColor = c.surface,
-                            windowInsets = WindowInsets(0, 0, 0, 0),
-                        ) {
-                            drawer(Modifier.fillMaxWidth())
-                        }
-                    },
-                    content = content,
-                )
-                when {
-                    fold.mode == FoldMode.TWO_PANE -> Row(Modifier.fillMaxSize()) {
-                        Box(Modifier.width(LIST_RAIL).fillMaxHeight().background(c.surface)) {
-                            drawer(Modifier.fillMaxWidth())
-                        }
-                        Box(Modifier.width(1.dp).fillMaxHeight().background(c.line))
-                        Box(Modifier.weight(1f).fillMaxHeight().windowInsetsPadding(topInsets), contentAlignment = Alignment.TopCenter) {
-                            chatPane(false, Modifier.widthIn(max = 560.dp), ChatPaneLayout.NORMAL, current to draftState)
-                        }
-                    }
-                    // Board UnfoldedFlex: the whole screen; opening the device flat again returns to the chat.
-                    fold.mode == FoldMode.FLEX && card != null -> FlexScreen(
-                        pane = card,
-                        // While the agent answers here, its live text; otherwise the newest reply.
-                        reply = FoldLayoutPolicy.flexReply(messages, runningHere, streaming),
-                        outdated = FoldLayoutPolicy.cardIsOutdated(messages, card),
-                        onAction = onResultAction,
-                        runningHere = runningHere,
-                        liveSteps = liveSteps,
-                        onVoice = { spoken ->
-                            if (!vm.send(spoken)) Toast.makeText(context, tr("You can speak when the task in the other chat finishes", "다른 대화의 작업이 끝나면 말할 수 있어요"), Toast.LENGTH_SHORT).show()
-                        },
-                        onStop = { vm.stop() },
-                        modifier = Modifier.fillMaxSize().windowInsetsPadding(topInsets),
+                Screen.CONNECTORS -> Box(Modifier.fillMaxSize().windowInsetsPadding(topInsets), contentAlignment = Alignment.TopCenter) {
+                    ConnectorsScreen(
+                        connectors = AppGraph.connectors,
+                        resumeTick = resumeTick,
+                        onBack = { screen = Screen.SETTINGS },
+                        modifier = Modifier.widthIn(max = 640.dp),
                     )
-                    // Board Unfolded / UnfoldedPhotos: the chat, then the conversation's last card large.
-                    fold.mode == FoldMode.RESULT_PANE && card != null -> {
-                        @Composable
-                        fun panes() = Row(Modifier.fillMaxSize()) {
-                            if (fold.listRail) {
-                                Box(Modifier.width(LIST_RAIL).fillMaxHeight().background(c.surface)) {
-                                    drawer(Modifier.fillMaxWidth())
-                                }
-                                Box(Modifier.width(1.dp).fillMaxHeight().background(c.line))
-                            }
-                            Box(Modifier.width(chatColumn).fillMaxHeight().windowInsetsPadding(topInsets)) {
-                                chatPane(!fold.listRail, Modifier.fillMaxSize(), ChatPaneLayout.BESIDE_RESULT, current to draftState)
+                }
+                Screen.SETTINGS -> Box(Modifier.fillMaxSize().windowInsetsPadding(topInsets), contentAlignment = Alignment.TopCenter) {
+                    settingsPane(Modifier.widthIn(max = 640.dp))
+                }
+                // Board UnfoldedSettings: wide screens keep the settings list beside the memory pane.
+                Screen.MEMORY -> if (wide) {
+                    Row(Modifier.fillMaxSize().windowInsetsPadding(topInsets)) {
+                        Box(Modifier.width(360.dp).fillMaxHeight()) { settingsPane(Modifier.fillMaxWidth()) }
+                        Box(Modifier.width(1.dp).fillMaxHeight().background(c.line))
+                        MemoryScreen(
+                            store = AppGraph.memories,
+                            memoryOn = memoryOn,
+                            onMemoryOn = { v -> scope.launch { settings.setMemoryEnabled(v) } },
+                            onBack = null,
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                            wide = true,
+                        )
+                    }
+                } else {
+                    Box(Modifier.fillMaxSize().windowInsetsPadding(topInsets), contentAlignment = Alignment.TopCenter) {
+                        MemoryScreen(
+                            store = AppGraph.memories,
+                            memoryOn = memoryOn,
+                            onMemoryOn = { v -> scope.launch { settings.setMemoryEnabled(v) } },
+                            // Opened from its tab it has nowhere to go back to.
+                            onBack = if (tabs && memoryFrom == Screen.MEMORY) null else ({ screen = memoryFrom }),
+                            modifier = Modifier.widthIn(max = 640.dp),
+                        )
+                    }
+                }
+                Screen.USAGE -> Box(Modifier.fillMaxSize().windowInsetsPadding(topInsets), contentAlignment = Alignment.TopCenter) {
+                    UsageScreen(
+                        settings = settings,
+                        usage = AppGraph.usage,
+                        onBack = { screen = Screen.SETTINGS },
+                        modifier = Modifier.widthIn(max = 640.dp),
+                    )
+                }
+                Screen.CHAT -> {
+                    val card = resultCard
+                    when {
+                        fold.mode == FoldMode.TWO_PANE -> Row(Modifier.fillMaxSize()) {
+                            Box(Modifier.width(LIST_RAIL).fillMaxHeight().background(c.surface)) {
+                                drawer(Modifier.fillMaxWidth())
                             }
                             Box(Modifier.width(1.dp).fillMaxHeight().background(c.line))
-                            ResultPane(card, onResultAction, Modifier.weight(1f).fillMaxHeight().windowInsetsPadding(topInsets))
+                            Box(Modifier.weight(1f).fillMaxHeight().windowInsetsPadding(sideInsets), contentAlignment = Alignment.TopCenter) {
+                                chatPane(false, Modifier.widthIn(max = 560.dp), ChatPaneLayout.NORMAL, current to draftState)
+                            }
                         }
-                        if (fold.listRail) panes() else withDrawer { panes() }
-                    }
-                    else -> withDrawer {
-                        Box(Modifier.fillMaxSize().background(c.bg).windowInsetsPadding(topInsets)) {
-                            // Board UnfoldedSplit: a small window beside the app being operated shows the progress only.
-                            val layout = if (fold.mode == FoldMode.SPLIT_PROGRESS) ChatPaneLayout.PROGRESS else ChatPaneLayout.NORMAL
-                            chatPane(true, Modifier.fillMaxSize(), layout, current to draftState)
+                        // Board UnfoldedFlex: the whole screen; opening the device flat again returns to the chat.
+                        fold.mode == FoldMode.FLEX && card != null -> FlexScreen(
+                            pane = card,
+                            // While the agent answers here, its live text; otherwise the newest reply.
+                            reply = FoldLayoutPolicy.flexReply(messages, runningHere, streaming),
+                            outdated = FoldLayoutPolicy.cardIsOutdated(messages, card),
+                            onAction = onResultAction,
+                            runningHere = runningHere,
+                            liveSteps = liveSteps,
+                            onVoice = { spoken ->
+                                if (!vm.send(spoken)) Toast.makeText(context, tr("You can speak when the task in the other chat finishes", "다른 대화의 작업이 끝나면 말할 수 있어요"), Toast.LENGTH_SHORT).show()
+                            },
+                            onStop = { vm.stop() },
+                            modifier = Modifier.fillMaxSize().windowInsetsPadding(topInsets),
+                        )
+                        // Board Unfolded / UnfoldedPhotos: the chat, then the conversation's last card large.
+                        fold.mode == FoldMode.RESULT_PANE && card != null -> {
+                            @Composable
+                            fun panes() = Row(Modifier.fillMaxSize()) {
+                                if (fold.listRail) {
+                                    Box(Modifier.width(LIST_RAIL).fillMaxHeight().background(c.surface)) {
+                                        drawer(Modifier.fillMaxWidth())
+                                    }
+                                    Box(Modifier.width(1.dp).fillMaxHeight().background(c.line))
+                                }
+                                Box(Modifier.width(chatColumn).fillMaxHeight().windowInsetsPadding(sideInsets)) {
+                                    chatPane(!fold.listRail, Modifier.fillMaxSize(), ChatPaneLayout.BESIDE_RESULT, current to draftState)
+                                }
+                                Box(Modifier.width(1.dp).fillMaxHeight().background(c.line))
+                                ResultPane(card, onResultAction, Modifier.weight(1f).fillMaxHeight().windowInsetsPadding(topInsets))
+                            }
+                            if (fold.listRail) panes() else withDrawer { panes() }
+                        }
+                        else -> {
+                            @Composable
+                            fun chat() {
+                                Box(Modifier.fillMaxSize().background(c.bg).windowInsetsPadding(sideInsets)) {
+                                    // Board UnfoldedSplit: a small window beside the app being operated shows the progress only.
+                                    val layout = if (fold.mode == FoldMode.SPLIT_PROGRESS) ChatPaneLayout.PROGRESS else ChatPaneLayout.NORMAL
+                                    chatPane(true, Modifier.fillMaxSize(), layout, current to draftState)
+                                }
+                            }
+                            // With the tabs, the drawer covers them too (below).
+                            if (tabs) chat() else withDrawer { chat() }
                         }
                     }
                 }
             }
         }
+
+        val onTab = screen == Screen.CHAT || screen == Screen.ROUTINES || screen == Screen.SETTINGS || (screen == Screen.MEMORY && memoryFrom == Screen.MEMORY)
+        var barHeight by remember { mutableStateOf(0.dp) }
+        val density = LocalDensity.current
+        val barShown = tabs && onTab
+        // The bar stays where it is and the keyboard covers it, so the page above has that much less to avoid.
+        val covered = if (barShown) barHeight else 0.dp
+        @Composable
+        fun place() = Column(Modifier.fillMaxSize()) {
+            Box(Modifier.weight(1f).fillMaxWidth().consumeWindowInsets(PaddingValues(bottom = covered))) { page() }
+            if (barShown) {
+                TabBar(
+                    listOf(
+                        PuTab(Screen.CHAT, tr("Chat", "대화"), PuIcons.Chat, PuIcons.ChatFilled, badge = screen != Screen.CHAT && asking != null),
+                        PuTab(Screen.ROUTINES, tr("Routines", "루틴"), PuIcons.Clock, PuIcons.ClockFilled),
+                        PuTab(Screen.MEMORY, tr("Memory", "메모리"), PuIcons.Spark, PuIcons.SparkFilled),
+                        PuTab(Screen.SETTINGS, tr("Settings", "설정"), PuIcons.Person, PuIcons.PersonFilled),
+                    ),
+                    selected = screen,
+                    onSelect = { if (it == Screen.MEMORY) openMemory(Screen.MEMORY) else screen = it },
+                    Modifier
+                        .onSizeChanged { barHeight = with(density) { it.height.toDp() } }
+                        .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
+                        .padding(bottom = 4.dp),
+                )
+            }
+        }
+        if (tabs) withDrawer { place() } else place()
     }
 
     if (liveSheetOpen) {

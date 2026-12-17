@@ -3,14 +3,16 @@ package com.phoneuse.skydive
 import android.accessibilityservice.AccessibilityService
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.res.ColorStateList
+import android.content.res.Configuration
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.PixelFormat
-import android.graphics.RadialGradient
 import android.graphics.Rect
-import android.graphics.Shader
+import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
 import android.text.InputType
 import android.text.TextUtils
 import android.view.Gravity
@@ -23,15 +25,31 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.EditText
+import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
+import com.phoneuse.R
+import com.phoneuse.app.AppGraph
+import com.phoneuse.app.ThemeMode
 import com.phoneuse.i18n.tr
 import com.phoneuse.overlay.AgentUiState
 import com.phoneuse.overlay.CardSink
 import com.phoneuse.overlay.DockCard
 import com.phoneuse.overlay.OverlayUserGate
-import com.phoneuse.skydive.overlay.OverlayPalette
+import com.phoneuse.ui.theme.BuddyMood
+import com.phoneuse.ui.theme.BuddyTone
+import com.phoneuse.ui.theme.DarkPu
+import com.phoneuse.ui.theme.LightPu
+import com.phoneuse.ui.theme.buddyFrame
+import com.phoneuse.ui.theme.drawBuddy
+import kotlin.math.abs
+import kotlin.math.sin
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -40,8 +58,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import kotlin.math.abs
-import kotlin.math.sin
 
 /**
  * Skydive over the other apps: a floating orb that stays between sessions. A tap opens the panel (type, talk, stop),
@@ -89,26 +105,35 @@ internal class SkydiveBubble(
     /** The user is writing in the panel: it holds the keyboard, so Skydive waits with its own input. */
     val typing: StateFlow<Boolean> = _typing.asStateFlow()
 
+    /** The app's own colours, for the theme in use when the bubble opens. */
+    private val pal = if (dark()) DarkPu else LightPu
+    private val ink = pal.text.toArgb()
+    private val quiet = pal.textSub.toArgb()
+
     private val orb = OrbView(service)
-    private val status = text(14f, OverlayPalette.TEXT, lines = 2).apply { setPadding(dp(10), 0, dp(6), 0) }
-    private val stop = button(tr("Stop", "중지"), OverlayPalette.ERROR_BORDER) { actions.stop() }
-    private val close = button("✕", OverlayPalette.MUTED) { actions.close() }.apply { contentDescription = tr("Close Skydive", "Skydive 닫기") }
+    private val status = text(17f, ink, lines = 2, bold = true).apply { setPadding(dp(10), 0, dp(6), 0) }
+    private val stop = button(tr("Stop", "중지"), pal.danger.toArgb(), pal.dangerSoft.toArgb(), R.drawable.ic_panel_stop) { actions.stop() }
+    private val close = iconButton(R.drawable.ic_panel_close, tr("Close Skydive", "Skydive 닫기"), quiet) { actions.close() }
     private val header = LinearLayout(service).apply {
         gravity = Gravity.CENTER_VERTICAL
         addView(orb, LinearLayout.LayoutParams(dp(ORB), dp(ORB)))
         addView(status, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         addView(stop)
-        addView(close)
+        addView(close, LinearLayout.LayoutParams(dp(48), dp(48)))
     }
-    private val reply = text(15f, OverlayPalette.REPLY, lines = Int.MAX_VALUE)
-    private val replyScroll = ScrollView(service).apply { addView(reply) }
+    private val reply = text(16f, ink, lines = Int.MAX_VALUE)
+    private val replyScroll = ScrollView(service).apply {
+        addView(reply)
+        background = rounded(pal.sunken.toArgb(), 20)
+        setPadding(dp(4), dp(6), dp(4), dp(6))
+    }
     private val field = EditText(service).apply {
         hint = tr("What should I do?", "무엇을 할까요?")
         textSize = 16f
-        setTextColor(OverlayPalette.TEXT)
-        setHintTextColor(OverlayPalette.MUTED)
-        background = rounded(OverlayPalette.RAISED, 22)
-        setPadding(dp(16), dp(10), dp(12), dp(10))
+        setTextColor(ink)
+        setHintTextColor(quiet)
+        background = null
+        setPadding(dp(16), dp(10), dp(8), dp(10))
         minHeight = dp(48)
         inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
         imeOptions = EditorInfo.IME_ACTION_SEND or EditorInfo.IME_FLAG_NO_FULLSCREEN
@@ -120,35 +145,36 @@ internal class SkydiveBubble(
         }
         setOnFocusChangeListener { _, focused -> if (!focused) releaseKeyboard() }
     }
-    private val send = button("➤", OverlayPalette.BLUE) { submit() }.apply { contentDescription = tr("Send", "보내기") }
-    private val talk = button("", OverlayPalette.TEXT) { actions.toggleVoice() }
+    private val send = iconButton(R.drawable.ic_panel_send, tr("Send", "보내기"), pal.onPrimary.toArgb(), pal.primary.toArgb()) { submit() }
+    private val talk = button("", pal.accentText.toArgb(), pal.accentSoft.toArgb(), R.drawable.ic_panel_mic) { actions.toggleVoice() }
     private val links = LinearLayout(service).apply {
-        addView(button(tr("Show chat", "대화 보기"), OverlayPalette.MUTED) { actions.openChat() })
-        addView(button(tr("Settings", "설정"), OverlayPalette.MUTED) { actions.openSettings() })
+        addView(button(tr("Show chat", "대화 보기"), quiet) { actions.openChat() }, half())
+        addView(button(tr("Settings", "설정"), quiet) { actions.openSettings() }, half())
     }
     private val panel = LinearLayout(service).apply {
         orientation = LinearLayout.VERTICAL
         val row = LinearLayout(service).apply {
-            gravity = Gravity.CENTER_VERTICAL
+            gravity = Gravity.BOTTOM
+            background = rounded(pal.sunken.toArgb(), 28)
+            setPadding(dp(4), dp(4), dp(4), dp(4))
             addView(field, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-            addView(send)
+            addView(send, LinearLayout.LayoutParams(dp(48), dp(48)))
         }
         addView(row, wide().apply { topMargin = dp(8) })
         addView(talk, wide().apply { topMargin = dp(8) })
-        addView(links)
+        addView(links, wide().apply { topMargin = dp(4) })
     }
-    private val question = text(16f, OverlayPalette.TEXT, lines = Int.MAX_VALUE)
+    private val question = text(18f, ink, lines = Int.MAX_VALUE, bold = true)
     private val questionScroll = ScrollView(service).apply { addView(question) }
     private val card = LinearLayout(service).apply {
         orientation = LinearLayout.VERTICAL
         addView(questionScroll, wide())
         addView(
             LinearLayout(service).apply {
-                gravity = Gravity.END
-                addView(button(tr("Cancel", "취소"), OverlayPalette.BLUE) { answer(OverlayUserGate.CONFIRM_NO) })
-                addView(button(tr("Do it", "실행"), OverlayPalette.BLUE) { answer(OverlayUserGate.CONFIRM_YES) })
+                addView(button(tr("Cancel", "취소"), ink, pal.bubble.toArgb()) { answer(OverlayUserGate.CONFIRM_NO) }, half())
+                addView(button(tr("Do it", "실행"), pal.onPrimary.toArgb(), pal.primary.toArgb()) { answer(OverlayUserGate.CONFIRM_YES) }, half().apply { marginStart = dp(8) })
             },
-            wide(),
+            wide().apply { topMargin = dp(10) },
         )
     }
     private val root = object : LinearLayout(service) {
@@ -332,11 +358,11 @@ internal class SkydiveBubble(
         // Long text scrolls, so the buttons never leave the screen.
         limit(questionScroll, question.text, 300)
         limit(replyScroll, reply.text, 220)
-        talk.text = if (voice) tr("■  Stop listening", "■  듣기 끝내기") else tr("🎤  Talk", "🎤  말하기")
-        talk.background = rounded(if (voice) OverlayPalette.TOGGLE_ON_FILL else OverlayPalette.RAISED, 22)
+        talk.text = if (voice) tr("Stop listening", "듣기 끝내기") else tr("Talk", "말하기")
+        tint(talk, (if (voice) pal.onAccent else pal.accentText).toArgb(), (if (voice) pal.accent else pal.accentSoft).toArgb(), if (voice) R.drawable.ic_panel_stop else R.drawable.ic_panel_mic)
         if (!running && open) status.text = tr("Type or talk", "쓰거나 말해 주세요")
-        root.background = if (filled) rounded(OverlayPalette.SURFACE, 28, OverlayPalette.BORDER) else null
-        val pad = if (filled) dp(8) else 0
+        root.background = if (filled) rounded(pal.surface.toArgb(), 34, pal.line.toArgb()) else null
+        val pad = if (filled) dp(12) else 0
         root.setPadding(pad, pad, pad, pad)
         val side = if (onRight) Gravity.RIGHT else Gravity.LEFT
         root.gravity = side
@@ -423,45 +449,61 @@ internal class SkydiveBubble(
         }
     }
 
-    /** Calm blue when idle, a ring that follows the voice while listening, a turning arc while Skydive works. */
+    /** The agent in Skydive's lighter body. Its face says what it is doing; a ring follows the voice, an arc turns while it works. */
     private inner class OrbView(context: Context) : View(context) {
         var running = false
-            set(value) { field = value; invalidate() }
+            set(value) { if (field != value) { field = value; invalidate() } }
         var voice = false
-            set(value) { field = value; invalidate() }
+            set(value) { if (field != value) { field = value; invalidate() } }
         var busy = false
-            set(value) { field = value; invalidate() }
-        private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+            set(value) { if (field != value) { field = value; invalidate() } }
+        private val disc = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = pal.surface.toArgb() }
+        private val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = dp(1).toFloat()
+            color = pal.line.toArgb()
+        }
         private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
             strokeCap = Paint.Cap.ROUND
+            color = pal.accent.toArgb()
         }
-
-        override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
-            fill.shader = RadialGradient(
-                w * 0.38f, h * 0.32f, w * 0.6f,
-                intArrayOf(0xFFD3E9FF.toInt(), OverlayPalette.BLUE, OverlayPalette.BRAND_COBALT), floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP,
-            )
-        }
+        private val scope = CanvasDrawScope()
 
         override fun onDraw(canvas: Canvas) {
             val c = width / 2f
             val t = System.currentTimeMillis()
             val loud = if (voice) level() else 0f
-            val breath = if (voice) 0.5f + 0.5f * sin(t / 400.0).toFloat() else 0f
+            val working = running && busy
+            canvas.drawCircle(c, c, c - dp(2), disc)
+            canvas.drawCircle(c, c, c - dp(2), edge)
             if (voice) {
-                ring.strokeWidth = dp(2) + loud * dp(5)
-                ring.color = Color.argb((110 + 100 * maxOf(loud, breath * 0.4f)).toInt(), 0x73, 0xB4, 0xFF)
-                canvas.drawCircle(c, c, c - ring.strokeWidth / 2, ring)
-            }
-            canvas.drawCircle(c, c, c - dp(8), fill)
-            if (running && busy) {
+                val breath = 0.5f + 0.5f * sin(t / 400.0).toFloat()
+                ring.strokeWidth = dp(2) + loud * dp(4)
+                ring.alpha = (120 + 135 * maxOf(loud, breath * 0.4f)).toInt().coerceAtMost(255)
+                canvas.drawCircle(c, c, c - dp(1) - ring.strokeWidth / 2, ring)
+            } else if (working) {
                 ring.strokeWidth = dp(3).toFloat()
-                ring.color = OverlayPalette.ORANGE
-                val inset = dp(5).toFloat()
+                ring.alpha = 255
+                val inset = dp(3).toFloat()
                 canvas.drawArc(inset, inset, width - inset, height - inset, (t / 3 % 360).toFloat(), 90f, false, ring)
             }
-            if (voice || (running && busy)) postInvalidateDelayed(FRAME_MS)
+            val mood = when {
+                state.value.card != null -> BuddyMood.ASKING
+                voice -> BuddyMood.LISTENING
+                working -> BuddyMood.WORKING
+                else -> BuddyMood.IDLE
+            }
+            // Still while it has nothing to do: no frames are drawn over the app underneath.
+            val sway = if (working) sin(t / 300.0).toFloat() else 0f
+            val side = width * 0.66f
+            canvas.save()
+            canvas.translate((width - side) / 2, (height - side) / 2)
+            scope.draw(Density(resources.displayMetrics.density), LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(canvas), Size(side, side)) {
+                drawBuddy(buddyFrame(mood, 1f, sway, loud), BuddyTone.SKY)
+            }
+            canvas.restore()
+            if (voice || working) postInvalidateDelayed(FRAME_MS)
         }
     }
 
@@ -475,22 +517,59 @@ internal class SkydiveBubble(
         stroke?.let { setStroke(dp(1), it) }
     }
 
-    private fun text(size: Float, color: Int, lines: Int) = TextView(service).apply {
+    private fun half() = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+
+    private fun text(size: Float, color: Int, lines: Int, bold: Boolean = false) = TextView(service).apply {
         textSize = size
         setTextColor(color)
         maxLines = lines
+        if (bold) typeface = Typeface.DEFAULT_BOLD
+        setLineSpacing(0f, 1.12f)
         ellipsize = if (lines == Int.MAX_VALUE) null else TextUtils.TruncateAt.END
         setPadding(dp(10), dp(6), dp(10), dp(6))
     }
 
-    private fun button(label: String, color: Int, action: () -> Unit) = Button(service, null, android.R.attr.borderlessButtonStyle).apply {
+    private fun button(label: String, color: Int, fill: Int? = null, icon: Int? = null, action: () -> Unit) = Button(service, null, android.R.attr.borderlessButtonStyle).apply {
         text = label
+        textSize = 15.5f
         isAllCaps = false
+        letterSpacing = 0f
         minWidth = dp(48)
         minimumWidth = dp(48)
         minHeight = dp(48)
-        setTextColor(color)
+        compoundDrawablePadding = dp(8)
+        setPadding(dp(16), dp(6), dp(16), dp(6))
+        tint(this, color, fill, icon)
         setOnClickListener { action() }
+    }
+
+    /** A pill of [fill] with its words and [icon] in [color]. */
+    private fun tint(view: Button, color: Int, fill: Int?, icon: Int?) {
+        view.setTextColor(color)
+        view.background = pressable(color, fill)
+        val drawable = icon?.let { service.getDrawable(it)?.mutate()?.apply { setTint(color); setBounds(0, 0, dp(20), dp(20)) } }
+        view.setCompoundDrawablesRelative(drawable, null, null, null)
+        if (drawable != null) view.gravity = Gravity.CENTER
+    }
+
+    private fun iconButton(icon: Int, label: String, color: Int, fill: Int? = null, action: () -> Unit) = ImageButton(service).apply {
+        setImageResource(icon)
+        setColorFilter(color)
+        contentDescription = label
+        background = pressable(color, fill)
+        setOnClickListener { action() }
+    }
+
+    private fun pressable(color: Int, fill: Int?) = RippleDrawable(
+        ColorStateList.valueOf((color and 0xFFFFFF) or 0x29000000),
+        fill?.let { rounded(it, 24) },
+        rounded(Color.WHITE, 24),
+    )
+
+    private fun dark(): Boolean = when (AppGraph.themeMode.value) {
+        ThemeMode.LIGHT -> false
+        ThemeMode.DARK -> true
+        else -> service.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
     }
 
     private fun dp(v: Int) = (v * service.resources.displayMetrics.density).toInt()

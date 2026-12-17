@@ -1,6 +1,5 @@
 package com.phoneuse.ui.cards
 
-import com.phoneuse.i18n.tr
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -9,7 +8,6 @@ import android.graphics.Path
 import android.graphics.Typeface
 import android.graphics.drawable.BitmapDrawable
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -58,9 +56,11 @@ import com.phoneuse.cards.CardActions
 import com.phoneuse.cards.LatLng
 import com.phoneuse.cards.Place
 import com.phoneuse.cards.PlacesCard
-import com.phoneuse.ui.theme.IconBtn
+import com.phoneuse.i18n.tr
 import com.phoneuse.ui.theme.MonoStyle
 import com.phoneuse.ui.theme.PuIcons
+import com.phoneuse.ui.theme.RoundBtn
+import com.phoneuse.ui.theme.floating
 import com.phoneuse.ui.theme.pu
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.util.BoundingBox
@@ -70,7 +70,7 @@ import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Marker
 import org.osmdroid.views.overlay.TilesOverlay
 
-/** Board "Map": a 200dp map with numbered pins above the list; the selected place (first by default) is orange. */
+/** Board "Map": a map with numbered pins above the list; the selected place (first by default) is blue. */
 private val PANE_MAP_HEIGHT = 380.dp
 
 @Composable
@@ -81,7 +81,7 @@ fun PlacesCardView(card: PlacesCard, onAction: (CardAction) -> Unit, modifier: M
     val sel = selected.coerceIn(card.items.indices)
     CardBox(modifier, padding = PaddingValues(0.dp), label = card.title) {
         // MapView draws past its bounds unless clipped. The unfolded result pane gives the map most of its height (board Unfolded).
-        val mapHeight = if (LocalCardStage.current == CardStage.PANE) PANE_MAP_HEIGHT else 200.dp
+        val mapHeight = if (LocalCardStage.current == CardStage.PANE) PANE_MAP_HEIGHT else 212.dp
         Box(Modifier.fillMaxWidth().height(mapHeight).clipToBounds()) {
             PinMap(card.items, card.center, sel, interactive = false, Modifier.fillMaxSize().clipToBounds())
             // Covers the map so the list keeps scrolling over it; a tap opens the large map.
@@ -96,15 +96,14 @@ fun PlacesCardView(card: PlacesCard, onAction: (CardAction) -> Unit, modifier: M
                 Modifier
                     .align(Alignment.TopEnd)
                     .padding(10.dp)
-                    .size(40.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .size(48.dp)
+                    .clip(CircleShape)
                     .background(pu.surface)
-                    .border(1.dp, pu.inputBorder, RoundedCornerShape(12.dp))
                     .clickable(role = Role.Button) { full = true }
                     .semantics { contentDescription = tr("Enlarge map", "지도 크게 보기") },
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(PuIcons.Expand, null, tint = pu.text, modifier = Modifier.size(18.dp))
+                Icon(PuIcons.Expand, null, tint = pu.text, modifier = Modifier.size(20.dp))
             }
         }
         card.items.forEachIndexed { i, place ->
@@ -119,13 +118,12 @@ fun PlacesCardView(card: PlacesCard, onAction: (CardAction) -> Unit, modifier: M
 @Composable
 private fun PlaceRow(index: Int, place: Place, selected: Boolean, onSelect: () -> Unit, onAction: (CardAction) -> Unit) {
     Column {
-        Box(Modifier.fillMaxWidth().height(1.dp).background(pu.lineSoft))
         Row(
             Modifier
                 .fillMaxWidth()
-                .background(if (selected) pu.accentSoft.copy(alpha = 0.45f).compositeOver(pu.surface) else pu.surface)
+                .background(if (selected) pu.accentSoft.copy(alpha = 0.6f).compositeOver(pu.surface) else pu.surface)
                 .clickable(onClickLabel = tr("Select ${place.name}", "${place.name} 선택"), onClick = onSelect)
-                .padding(horizontal = 14.dp, vertical = 11.dp),
+                .padding(horizontal = 16.dp, vertical = 13.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -133,15 +131,16 @@ private fun PlaceRow(index: Int, place: Place, selected: Boolean, onSelect: () -
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     place.name,
-                    fontSize = 15.sp,
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                    fontSize = 16.sp,
+                    lineHeight = 22.sp,
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
                     color = pu.text,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 PlaceMeta(place, selected)
                 if (selected && !place.address.isNullOrBlank()) {
-                    Text(place.address, fontSize = 12.5.sp, color = pu.textSub, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(place.address, fontSize = 14.sp, lineHeight = 20.sp, color = pu.textSub, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
             if (selected) {
@@ -149,10 +148,9 @@ private fun PlaceRow(index: Int, place: Place, selected: Boolean, onSelect: () -
                     when (action) {
                         is CardAction.Dial -> Box(
                             Modifier
-                                .size(44.dp)
-                                .clip(RoundedCornerShape(12.dp))
+                                .size(48.dp)
+                                .clip(CircleShape)
                                 .background(pu.surface)
-                                .border(1.dp, pu.inputBorder, RoundedCornerShape(12.dp))
                                 .clickable(role = Role.Button) { onAction(action) }
                                 .semantics { contentDescription = tr("Call ${place.name}", "${place.name}에 전화") },
                             contentAlignment = Alignment.Center,
@@ -193,7 +191,8 @@ private fun PlaceMeta(place: Place, selected: Boolean) {
                 }
             }
         },
-        fontSize = 13.sp,
+        fontSize = 14.5.sp,
+        lineHeight = 20.sp,
         color = c.textSub,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
@@ -205,10 +204,10 @@ private val OPEN_WORDS = listOf("영업 중", "영업중", "24시간", "open", "
 @Composable
 private fun NumberBadge(n: Int, highlighted: Boolean) {
     Box(
-        Modifier.size(24.dp).clip(CircleShape).background(if (highlighted) pu.accent else pu.primary),
+        Modifier.size(28.dp).clip(CircleShape).background(if (highlighted) pu.accent else pu.bubble),
         contentAlignment = Alignment.Center,
     ) {
-        Text("$n", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = if (highlighted) androidx.compose.ui.graphics.Color.White else pu.onPrimary)
+        Text("$n", fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.Bold, color = if (highlighted) pu.onAccent else pu.text)
     }
 }
 
@@ -245,14 +244,13 @@ private fun FullMap(
                 Modifier.statusBarsPadding().padding(8.dp).fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(Modifier.clip(CircleShape).background(pu.surface)) {
-                    IconBtn(PuIcons.Close, tr("Close map", "지도 닫기"), onDismiss)
-                }
+                RoundBtn(PuIcons.Close, tr("Close map", "지도 닫기"), onDismiss)
                 Spacer(Modifier.width(8.dp))
                 Text(
                     card.title,
-                    Modifier.clip(RoundedCornerShape(12.dp)).background(pu.surface).padding(horizontal = 12.dp, vertical = 8.dp),
-                    fontSize = 15.sp,
+                    Modifier.floating(RoundedCornerShape(24.dp)).clip(RoundedCornerShape(24.dp)).background(pu.surface).padding(horizontal = 18.dp, vertical = 12.dp),
+                    fontSize = 16.sp,
+                    lineHeight = 22.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = pu.text,
                     maxLines = 1,
@@ -270,7 +268,7 @@ private fun FullMap(
 }
 
 /**
- * osmdroid map with numbered pins (the selected one orange, drawn on top) and, when [me] is given, the blue
+ * osmdroid map with numbered pins (the selected one in the accent, drawn on top) and, when [me] is given, the blue
  * "my location" dot. Not interactive in the card; the dialog version pans and zooms.
  */
 @Composable
@@ -286,6 +284,7 @@ fun PinMap(
     val accent = pu.accent.toArgb()
     val ink = pu.primary.toArgb()
     val onInk = pu.onPrimary.toArgb()
+    val onAccent = pu.onAccent.toArgb()
     val dot = pu.agentDot.toArgb()
     AndroidView(
         factory = { ctx ->
@@ -325,7 +324,7 @@ fun PinMap(
                 if (!valid(p.lat, p.lng)) continue
                 map.overlays += Marker(map).apply {
                     position = GeoPoint(p.lat, p.lng)
-                    icon = BitmapDrawable(ctx.resources, pin(ctx, i + 1, if (i == selected) accent else ink, if (i == selected) android.graphics.Color.WHITE else onInk))
+                    icon = BitmapDrawable(ctx.resources, pin(ctx, i + 1, if (i == selected) accent else ink, if (i == selected) onAccent else onInk))
                     setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
                     setInfoWindow(null)
                     title = p.name

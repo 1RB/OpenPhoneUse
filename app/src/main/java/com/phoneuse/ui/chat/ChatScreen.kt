@@ -1,33 +1,42 @@
 package com.phoneuse.ui.chat
 
-import com.phoneuse.i18n.tr
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -41,12 +50,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -54,22 +65,26 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.runtime.withFrameNanos
-import com.phoneuse.chat.MessageRole
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 import com.phoneuse.app.ChatCard
-import com.phoneuse.chat.Attachment
+import com.phoneuse.chat.MessageRole
 import com.phoneuse.files.AttachmentStore
+import com.phoneuse.i18n.tr
 import com.phoneuse.skydive.SkydiveRuntime
-import com.phoneuse.ui.theme.FastTag
+import com.phoneuse.ui.fold.FoldLayoutPolicy
+import com.phoneuse.ui.theme.Buddy
+import com.phoneuse.ui.theme.BuddyMood
+import com.phoneuse.ui.theme.BuddyTone
 import com.phoneuse.ui.theme.IconBtn
 import com.phoneuse.ui.theme.PuIcons
+import com.phoneuse.ui.theme.RoundBtn
+import com.phoneuse.ui.theme.floating
 import com.phoneuse.ui.theme.pu
-import com.phoneuse.ui.fold.FoldLayoutPolicy
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 /** Where the chat pane sits in the fold layouts (FoldLayoutPolicy). */
 enum class ChatPaneLayout {
@@ -112,7 +127,13 @@ fun ChatScreen(
     onSkydive: (() -> Unit)? = null,
     /** Scroll position and attach sheet; held by the caller so they survive flex mode, where no chat is drawn. */
     paneState: ChatPaneState = remember { ChatPaneState() },
+    /** What the home screen asks the user to set up first. */
+    setup: SetupNeeds = SetupNeeds(),
+    onSetupAccount: () -> Unit = {},
+    onSetupAccessibility: () -> Unit = {},
 ) {
+    // A tab bar below has already consumed its own height.
+    val bottomInsets = WindowInsets.ime.union(WindowInsets.navigationBars).only(WindowInsetsSides.Bottom)
     val c = pu
     val messages by vm.messages.collectAsState()
     val conversations by vm.conversations.collectAsState()
@@ -178,102 +199,178 @@ fun ChatScreen(
     }
 
     val progress = layout == ChatPaneLayout.PROGRESS
-    Column(modifier.fillMaxSize().background(c.bg)) {
-        if (progress) {
-            ProgressHeader(onStop = { vm.stop() })
-        } else {
-            TopBar(model, fast, showMenuButton, onMenu, onModelChip, onSkydive, onNewChat = onNewChat)
-        }
+    val mood = agentMood(asking = card != null, running = runningHere, acting = liveSteps.isNotEmpty())
+    Box(modifier.fillMaxSize().background(c.bg)) {
+        if (!progress) HomeLight(visible = home)
+        Column(Modifier.fillMaxSize()) {
+            if (progress) {
+                Box(Modifier.windowInsetsPadding(TopInsets)) { ProgressHeader(mood, onStop = { vm.stop() }) }
+            }
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                val inset = if (progress) 0.dp else TopInsets.asPaddingValues().calculateTopPadding()
+                // The agent stands in the middle of an empty chat and moves up to the bar once there is one.
+                val large = minOf(156.dp, (maxHeight - inset) * 0.34f).coerceAtLeast(72.dp)
+                val largeTop = inset + maxOf(64.dp, (maxHeight - inset) * 0.40f - large)
+                if (home) {
+                    HomeContent(
+                        setup, onSetupAccount, onSetupAccessibility,
+                        below = largeTop + large,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else {
+                    MessageList(
+                        if (progress) FoldLayoutPolicy.latestExchange(messages) else messages,
+                        live, streaming, liveSteps, listState, Modifier.fillMaxSize(),
+                        liveWebSearch = liveWebSearch,
+                        memoryIds = memoryIds,
+                        onForgetMemory = onForgetMemory,
+                        memoryTexts = memoryTexts,
+                        onRestoreMemory = onRestoreMemory,
+                        onOpenMemory = onOpenMemory,
+                        paneCardKey = if (layout == ChatPaneLayout.BESIDE_RESULT) FoldLayoutPolicy.resultCard(messages)?.key else null,
+                        // A card button that needs the agent sends its text as the next message here.
+                        onCardPrompt = { text ->
+                            if (!vm.sendCardPrompt(text)) Toast.makeText(context, tr("You can do that when the current task finishes", "지금 작업이 끝나면 할 수 있어요"), Toast.LENGTH_SHORT).show()
+                        },
+                        topPadding = if (progress) 12.dp else inset + BAR_HEIGHT + 12.dp,
+                    )
+                }
+                if (!progress) {
+                    // Messages fade out under the bar.
+                    Box(
+                        Modifier.fillMaxWidth().height(inset + BAR_HEIGHT).graphicsLayer { alpha = if (home) 0f else 1f }
+                            .background(Brush.verticalGradient(0f to c.bg, 0.9f to c.bg, 1f to c.bg.copy(alpha = 0f))),
+                    )
+                    AgentPresence(home, mood, large, largeTop, inset)
+                    TopBar(home, model, fast, showMenuButton, onMenu, onModelChip, onSkydive, onNewChat, Modifier.padding(top = inset))
+                }
+            }
 
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            if (home) {
-                HomeContent(Modifier.fillMaxSize())
-            } else {
-                MessageList(
-                    if (progress) FoldLayoutPolicy.latestExchange(messages) else messages,
-                    live, streaming, liveSteps, listState, Modifier.fillMaxSize(),
-                    liveWebSearch = liveWebSearch,
-                    memoryIds = memoryIds,
-                    onForgetMemory = onForgetMemory,
-                    memoryTexts = memoryTexts,
-                    onRestoreMemory = onRestoreMemory,
-                    onOpenMemory = onOpenMemory,
-                    paneCardKey = if (layout == ChatPaneLayout.BESIDE_RESULT) FoldLayoutPolicy.resultCard(messages)?.key else null,
-                    // A card button that needs the agent sends its text as the next message here.
-                    onCardPrompt = { text ->
-                        if (!vm.sendCardPrompt(text)) Toast.makeText(context, tr("You can do that when the current task finishes", "지금 작업이 끝나면 할 수 있어요"), Toast.LENGTH_SHORT).show()
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .windowInsetsPadding(bottomInsets)
+                    .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                AnimatedVisibility(
+                    visible = card != null,
+                    enter = fadeIn(tween(180)) + slideInVertically(spring(dampingRatio = 0.8f, stiffness = 380f)) { it / 3 },
+                    exit = fadeOut(tween(120)) + slideOutVertically { it / 4 },
+                ) {
+                    // Keep showing the last card while it animates out.
+                    var shown by remember { mutableStateOf<ChatCard?>(null) }
+                    card?.let { shown = it }
+                    shown?.let { ChatCardView(it, onAnswer = { id, text -> vm.answer(id, text) }) }
+                }
+                if (running && !runningHere) {
+                    OtherRunBanner(asking = anyCard != null && card == null, onShow = { active?.let { vm.select(it) } })
+                }
+                if (pending.isNotEmpty() || attach.busy()) {
+                    PendingAttachments(
+                        pending,
+                        busy = attach.busy(),
+                        onRemove = { a ->
+                            vm.detach(a)
+                            scope.launch { store.discard(listOf(a)) }
+                        },
+                    )
+                }
+                AnimatedVisibility(
+                    visible = attachOpen,
+                    enter = fadeIn(tween(160)) + slideInVertically(spring(dampingRatio = 0.8f, stiffness = 420f)) { it / 3 },
+                    exit = fadeOut(tween(120)) + slideOutVertically { it / 4 },
+                ) {
+                    AttachSheet(attach)
+                }
+                Composer(
+                    conversationId = current,
+                    value = input,
+                    onValueChange = onInput,
+                    onAppendSpeech = onAppendSpeech,
+                    placeholder = when {
+                        card is ChatCard.Confirm -> tr("Say here if you want it different", "다르게 하려면 여기에 말해요")
+                        card is ChatCard.Ask -> tr("You can type another answer", "다른 답을 써도 돼요")
+                        progress && runningHere -> tr("Instruct differently", "다르게 지시")
+                        runningHere -> tr("You can instruct while I work", "작업 중에도 지시할 수 있어요")
+                        attachOpen || pending.isNotEmpty() -> tr("Ask with the photo", "사진과 함께 물어보기")
+                        home -> tr("Ask me anything", "무엇이든 말해 주세요")
+                        else -> tr("Message or task", "메시지 또는 할 일")
                     },
+                    // Stop and steering belong to the run shown here; another conversation's run has the banner.
+                    running = runningHere,
+                    showMic = card !is ChatCard.Confirm,
+                    onSend = { submit() },
+                    onStop = { vm.stop() },
+                    focusRequester = focus,
+                    attachOpen = attachOpen,
+                    onAttach = { attachOpen = !attachOpen },
+                    hasAttachments = pending.isNotEmpty(),
                 )
             }
         }
+    }
+}
 
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars).only(WindowInsetsSides.Bottom))
-                .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            AnimatedVisibility(
-                visible = card != null,
-                enter = fadeIn() + slideInVertically { it / 3 },
-                exit = fadeOut() + slideOutVertically { it / 3 },
-            ) {
-                // Keep showing the last card while it animates out.
-                var shown by remember { mutableStateOf<ChatCard?>(null) }
-                card?.let { shown = it }
-                shown?.let { ChatCardView(it, onAnswer = { id, text -> vm.answer(id, text) }) }
-            }
-            if (running && !runningHere) {
-                OtherRunBanner(asking = anyCard != null && card == null, onShow = { active?.let { vm.select(it) } })
-            }
-            if (pending.isNotEmpty() || attach.busy()) {
-                PendingAttachments(
-                    pending,
-                    busy = attach.busy(),
-                    onRemove = { a ->
-                        vm.detach(a)
-                        scope.launch { store.discard(listOf(a)) }
-                    },
-                )
-            }
-            AnimatedVisibility(
-                visible = attachOpen,
-                enter = fadeIn() + slideInVertically { it / 3 },
-                exit = fadeOut() + slideOutVertically { it / 3 },
-            ) {
-                AttachSheet(attach)
-            }
-            Composer(
-                conversationId = current,
-                value = input,
-                onValueChange = onInput,
-                onAppendSpeech = onAppendSpeech,
-                placeholder = when {
-                    card is ChatCard.Confirm -> tr("Say here if you want it different", "다르게 하려면 여기에 말해요")
-                    card is ChatCard.Ask -> tr("You can type another answer", "다른 답을 써도 돼요")
-                    progress && runningHere -> tr("Instruct differently", "다르게 지시")
-                    runningHere -> tr("You can instruct while I work", "작업 중에도 지시할 수 있어요")
-                    attachOpen || pending.isNotEmpty() -> tr("Ask with the photo", "사진과 함께 물어보기")
-                    home -> tr("Ask me anything", "무엇이든 말해 주세요")
-                    else -> tr("Message or task", "메시지 또는 할 일")
-                },
-                // Stop and steering belong to the run shown here; another conversation's run has the banner.
-                running = runningHere,
-                showMic = card !is ChatCard.Confirm,
-                onSend = { submit() },
-                onStop = { vm.stop() },
-                focusRequester = focus,
-                attachOpen = attachOpen,
-                onAttach = { attachOpen = !attachOpen },
-                hasAttachments = pending.isNotEmpty(),
-            )
+/** Height of the floating top bar, under the status bar. */
+private val BAR_HEIGHT = 104.dp
+
+private val SMALL_AGENT = 56.dp
+
+private val TopInsets: WindowInsets
+    @Composable get() = WindowInsets.statusBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Top)
+
+/** The face for what the run here is doing; a run that just ended leaves a smile for a moment. */
+@Composable
+private fun agentMood(asking: Boolean, running: Boolean, acting: Boolean): BuddyMood {
+    var smiling by remember { mutableStateOf(false) }
+    var wasRunning by remember { mutableStateOf(running) }
+    LaunchedEffect(running) {
+        if (wasRunning && !running) {
+            smiling = true
+            wasRunning = false
+            delay(2_400)
+            smiling = false
         }
+        wasRunning = running
+    }
+    return when {
+        asking -> BuddyMood.ASKING
+        running && acting -> BuddyMood.WORKING
+        running -> BuddyMood.THINKING
+        smiling -> BuddyMood.HAPPY
+        else -> BuddyMood.IDLE
+    }
+}
+
+/** Soft daylight behind the agent while the chat is empty. */
+@Composable
+private fun HomeLight(visible: Boolean) {
+    val c = pu
+    val shown by animateFloatAsState(if (visible) 1f else 0f, tween(420), label = "homeLight")
+    if (shown == 0f) return
+    Canvas(Modifier.fillMaxSize().graphicsLayer { alpha = shown }) {
+        val w = size.width
+        val r = maxOf(w * 0.95f, size.height * 0.46f)
+        drawRect(Brush.radialGradient(listOf(c.skyTop, c.skyTop.copy(alpha = 0f)), Offset(w * 0.28f, size.height * 0.10f), r))
+        drawRect(Brush.radialGradient(listOf(c.skyMid, c.skyMid.copy(alpha = 0f)), Offset(w * 0.92f, size.height * 0.36f), r * 0.82f))
+    }
+}
+
+/** The agent itself: large in an empty chat, small at the top of a conversation, moving between the two. */
+@Composable
+private fun AgentPresence(home: Boolean, mood: BuddyMood, large: Dp, largeTop: Dp, inset: Dp) {
+    val p by animateFloatAsState(if (home) 0f else 1f, spring(dampingRatio = 0.78f, stiffness = 170f), label = "agentPlace")
+    val size = large + (SMALL_AGENT - large) * p
+    val top = largeTop + (inset + 4.dp - largeTop) * p
+    Box(Modifier.fillMaxWidth().padding(top = top.coerceAtLeast(0.dp)), contentAlignment = Alignment.TopCenter) {
+        Buddy(size.coerceAtLeast(24.dp), mood = mood)
     }
 }
 
 @Composable
 private fun TopBar(
+    home: Boolean,
     model: String,
     fast: Boolean,
     showMenuButton: Boolean,
@@ -281,39 +378,43 @@ private fun TopBar(
     onModelChip: () -> Unit,
     onSkydive: (() -> Unit)?,
     onNewChat: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val c = pu
-    Row(
-        Modifier.fillMaxWidth().height(56.dp).padding(start = 6.dp, end = 6.dp, top = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (showMenuButton) IconBtn(PuIcons.Menu, tr("Conversations", "대화 목록"), onMenu) else Spacer(Modifier.width(44.dp))
-        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+    Box(modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp)) {
+        if (showMenuButton) RoundBtn(PuIcons.Menu, tr("Conversations", "대화 목록"), onMenu, Modifier.align(Alignment.TopStart))
+        // The model under the agent's face; alone at the top while the face is down on the page.
+        val drop by animateDpAsState(if (home) 4.dp else 47.dp, spring(dampingRatio = 0.8f, stiffness = 260f), label = "modelDrop")
+        Box(Modifier.align(Alignment.TopCenter).padding(horizontal = 104.dp).offset(y = drop)) {
             Row(
                 Modifier
-                    .height(34.dp)
-                    .clip(RoundedCornerShape(17.dp))
+                    .heightIn(min = 40.dp)
+                    .clip(RoundedCornerShape(20.dp))
                     .clickable(role = Role.Button, onClick = onModelChip)
                     .semantics { contentDescription = tr("Model: ${modelDisplayName(model)}${if (fast) ", fast mode" else ""}. Change", "모델: ${modelDisplayName(model)}${if (fast) ", 빠른 모드" else ""}. 바꾸기") }
                     .padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
             ) {
+                if (fast) Icon(PuIcons.Bolt, null, tint = c.accentText, modifier = Modifier.size(13.dp))
                 Text(
                     modelChipName(model),
                     fontSize = 14.sp,
+                    lineHeight = 18.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = c.text,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false),
                 )
-                if (fast) FastTag()
-                Icon(PuIcons.ChevronDown, null, tint = c.textSub, modifier = Modifier.size(14.dp))
+                Icon(PuIcons.ChevronDown, null, tint = c.textSub, modifier = Modifier.size(13.dp))
             }
         }
-        if (onSkydive != null) SkydiveButton(onSkydive)
-        IconBtn(PuIcons.Plus, tr("New chat", "새 대화"), onNewChat)
+        val shape = RoundedCornerShape(24.dp)
+        Row(Modifier.align(Alignment.TopEnd).floating(shape).clip(shape).background(c.surface)) {
+            if (onSkydive != null) SkydiveButton(onSkydive)
+            IconBtn(PuIcons.Compose, tr("New chat", "새 대화"), onNewChat)
+        }
     }
 }
 
@@ -321,43 +422,49 @@ private fun TopBar(
 private fun SkydiveButton(onClick: () -> Unit) {
     Box(
         Modifier
-            .size(44.dp)
+            .size(48.dp)
             .clip(CircleShape)
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = tr("Float Skydive", "Skydive 띄우기") },
         contentAlignment = Alignment.Center,
     ) {
-        Box(
-            Modifier.size(22.dp).clip(CircleShape)
-                .background(Brush.linearGradient(listOf(Color(0xFFD3E9FF), Color(0xFF73B4FF), Color(0xFF096BFA)))),
-        )
+        Buddy(30.dp, tone = BuddyTone.SKY)
     }
 }
 
-/** Board UnfoldedSplit: "● 다른 앱 조작 중 [■ 중단]" in place of the top bar. */
+/** In a small window beside the app being operated: who is working and the way to stop it, in place of the top bar. */
 @Composable
-private fun ProgressHeader(onStop: () -> Unit) {
+private fun ProgressHeader(mood: BuddyMood, onStop: () -> Unit) {
     val c = pu
     Row(
-        Modifier.fillMaxWidth().height(56.dp).padding(start = 18.dp, end = 12.dp, top = 8.dp),
+        Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        AgentDot()
-        Spacer(Modifier.width(10.dp))
-        Text(tr("Operating another app", "다른 앱 조작 중"), Modifier.weight(1f), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.text, maxLines = 1)
-        Row(
-            Modifier
-                .heightIn(min = 48.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(c.dangerSoft)
-                .clickable(role = Role.Button, onClickLabel = tr("Stop task", "작업 중단"), onClick = onStop)
-                .padding(horizontal = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Box(Modifier.size(10.dp).clip(RoundedCornerShape(2.dp)).background(c.danger))
-            Text(tr("Stop", "중단"), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = c.danger)
-        }
+        Buddy(36.dp, mood = mood)
+        Text(
+            tr("Operating another app", "다른 앱 조작 중"), Modifier.weight(1f).padding(horizontal = 10.dp),
+            fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis,
+        )
+        StopPill(onStop)
+    }
+}
+
+/** Stop, spelled out: wherever a run can be ended without looking for it. */
+@Composable
+fun StopPill(onStop: () -> Unit, modifier: Modifier = Modifier) {
+    val c = pu
+    Row(
+        modifier
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(24.dp))
+            .background(c.dangerSoft)
+            .clickable(role = Role.Button, onClickLabel = tr("Stop task", "작업 중단"), onClick = onStop)
+            .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(7.dp),
+    ) {
+        Box(Modifier.size(11.dp).clip(RoundedCornerShape(3.dp)).background(c.danger))
+        Text(tr("Stop", "중단"), fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, color = c.danger)
     }
 }
 
@@ -365,25 +472,28 @@ private fun ProgressHeader(onStop: () -> Unit) {
 @Composable
 private fun OtherRunBanner(asking: Boolean, onShow: () -> Unit) {
     val c = pu
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(24.dp)
     Row(
         Modifier
             .fillMaxWidth()
+            .floating(shape)
             .clip(shape)
-            .background(c.liveBg)
+            .background(c.surface)
             .clickable(role = Role.Button, onClick = onShow)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .heightIn(min = 60.dp)
+            .padding(start = 14.dp, end = 18.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        AgentDot()
-        Spacer(Modifier.width(10.dp))
+        Buddy(36.dp, mood = if (asking) BuddyMood.ASKING else BuddyMood.WORKING)
         Text(
             if (asking) tr("A question is waiting in another chat", "다른 대화에서 답을 기다리고 있어요") else tr("Working in another chat", "다른 대화에서 작업 중이에요"),
-            Modifier.weight(1f),
-            fontSize = 13.5.sp,
-            color = c.liveText,
+            Modifier.weight(1f).padding(horizontal = 12.dp),
+            fontSize = 15.sp,
+            lineHeight = 21.sp,
+            fontWeight = FontWeight.Medium,
+            color = c.text,
         )
-        Text(tr("View", "보기"), fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = c.liveText)
+        Text(tr("View", "보기"), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.accentText)
     }
 }
 

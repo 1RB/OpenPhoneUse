@@ -36,6 +36,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -61,7 +62,7 @@ internal fun HandoffBar(
     onStop: () -> Unit,
 ) {
     val c = pu
-    val shape = RoundedCornerShape(12.dp)
+    val shape = RoundedCornerShape(28.dp)
     var expanded by remember(card.id) { mutableStateOf(false) }
     // TalkBack repeats a live region whenever it changes, so the reason stops being one once the user opens it.
     var opened by remember(card.id) { mutableStateOf(false) }
@@ -82,7 +83,7 @@ internal fun HandoffBar(
             .heightIn(max = maxOf(maxHeight, collapsedHeight))
             .clip(shape)
             .background(c.surface)
-            .border(1.dp, c.line, shape)
+            .border(1.5.dp, c.secureBorder, shape)
             .padding(4.dp)
             .verticalScroll(panelScroll),
     ) {
@@ -103,9 +104,9 @@ internal fun HandoffBar(
                         contentDescription = card.reason
                         if (!opened) liveRegion = LiveRegionMode.Polite
                     }
-                    .padding(horizontal = 6.dp),
+                    .padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Icon(PuIcons.Lock, null, Modifier.size(20.dp), tint = c.secure)
                 // Where both rows fit, only the reason scrolls. Otherwise the whole bar can scroll.
@@ -117,9 +118,9 @@ internal fun HandoffBar(
                     Modifier.weight(1f, fill = false).then(instructions).clearAndSetSemantics {},
                     maxLines = if (expanded) Int.MAX_VALUE else 1,
                     overflow = TextOverflow.Ellipsis,
-                    color = c.text2, fontSize = 14.sp, lineHeight = 20.sp,
+                    color = c.text, fontSize = 15.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold,
                 )
-                Icon(if (expanded) PuIcons.ChevronUp else PuIcons.ChevronDown, null, Modifier.size(14.dp), tint = c.textSub)
+                Icon(if (expanded) PuIcons.ChevronUp else PuIcons.ChevronDown, null, Modifier.size(18.dp), tint = c.textSub)
             }
         }
         FlowRow(

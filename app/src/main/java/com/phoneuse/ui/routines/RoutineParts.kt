@@ -1,12 +1,10 @@
 package com.phoneuse.ui.routines
 
-import com.phoneuse.i18n.tr
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.drawable.BitmapDrawable
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -26,23 +25,27 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.phoneuse.i18n.tr
 import com.phoneuse.routine.RoutineStep
-import com.phoneuse.ui.theme.MonoStyle
-import com.phoneuse.ui.theme.PlexSans
 import com.phoneuse.ui.cards.OsmAttribution
+import com.phoneuse.ui.theme.MonoStyle
+import com.phoneuse.ui.theme.PuSans
 import com.phoneuse.ui.theme.pu
+import kotlin.math.ln
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.CustomZoomButtonsController
@@ -50,9 +53,8 @@ import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Marker
 import org.osmdroid.views.overlay.Polygon
 import org.osmdroid.views.overlay.TilesOverlay
-import kotlin.math.ln
 
-/** Board RoutineBuilder's place map: the point and its radius as a dashed-edge orange circle. Not interactive. */
+/** The place map: the point and its radius. Not interactive. */
 @Composable
 fun RadiusMap(lat: Double, lng: Double, radiusM: Int, modifier: Modifier = Modifier) {
     val dark = pu.dark
@@ -116,27 +118,29 @@ private fun dot(density: Float, color: Int): Bitmap {
     return bmp
 }
 
-/** The boards' `.cap`: a small bold grey section label. */
+/** The heading of a part of the builder. */
 @Composable
 internal fun Cap(text: String, modifier: Modifier = Modifier) {
-    Text(text, modifier.padding(start = 2.dp, top = 4.dp), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = pu.textSub)
+    Text(text, modifier.semantics { heading() }.padding(start = 8.dp, top = 14.dp), fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, color = pu.textSub)
 }
 
-/** The boards' `.chip` (34dp, filled when on). */
+/** One of a few choices, filled when on. */
 @Composable
 internal fun Chip(text: String, on: Boolean, onClick: () -> Unit, enabled: Boolean = true) {
     com.phoneuse.ui.cards.Pill(text, on, if (enabled) onClick else ({}))
 }
 
-/** The boards' `.act`: a small grey step tag on a routine row. */
+/** A small tag: a step or a condition. */
 @Composable
 internal fun ActTag(text: String) {
     Text(
         text,
-        Modifier.clip(RoundedCornerShape(6.dp)).background(pu.bubble).padding(horizontal = 8.dp, vertical = 3.dp),
-        fontSize = 12.sp,
+        Modifier.clip(CircleShape).background(pu.chip).padding(horizontal = 11.dp, vertical = 5.dp),
+        fontSize = 13.sp,
+        lineHeight = 18.sp,
         color = pu.text2,
         maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
     )
 }
 
@@ -144,7 +148,7 @@ internal fun ActTag(text: String) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ActTags(tags: List<String>) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         for (t in tags) ActTag(t)
     }
 }
@@ -155,11 +159,11 @@ internal fun Steps(steps: List<RoutineStep>) {
     Column {
         steps.forEachIndexed { i, s ->
             Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(22.dp).clip(CircleShape).background(pu.bubble), contentAlignment = Alignment.Center) {
-                    Text("${i + 1}", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = pu.text)
+                Box(Modifier.size(26.dp).clip(CircleShape).background(pu.chip), contentAlignment = Alignment.Center) {
+                    Text("${i + 1}", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = pu.text)
                 }
-                Text(s.text, Modifier.padding(start = 10.dp).weight(1f), fontSize = 14.sp, color = pu.text)
-                if (s.device) Text(tr("Phone action", "폰 조작"), fontSize = 12.sp, color = pu.textSub)
+                Text(s.text, Modifier.padding(start = 10.dp).weight(1f), fontSize = 15.sp, color = pu.text)
+                if (s.device) Text(tr("Phone action", "폰 조작"), fontSize = 13.sp, color = pu.textSub)
             }
         }
     }
@@ -170,20 +174,20 @@ internal fun Steps(steps: List<RoutineStep>) {
 internal fun InfoRow(label: String, value: String, note: String? = null, mono: Boolean = false, top: Boolean = true) {
     Column {
         if (top) Box(Modifier.fillMaxWidth().height(1.dp).background(pu.lineSoft))
-        Row(Modifier.fillMaxWidth().padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             // The label and note keep their natural width; the value takes the rest and ends in "…",
             // so a long place name or a longer English note can't squeeze the label to one letter a line.
-            Text(label, fontSize = 14.sp, color = pu.text, maxLines = 1, softWrap = false)
+            Text(label, fontSize = 15.sp, color = pu.text, maxLines = 1, softWrap = false)
             Text(
-                value, Modifier.weight(1f).padding(start = 12.dp), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = pu.text,
+                value, Modifier.weight(1f).padding(start = 12.dp), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = pu.text,
                 style = if (mono) MonoStyle else TextStyle.Default, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.End,
             )
-            if (note != null) Text(" $note", fontSize = 12.sp, color = pu.textSub, maxLines = 1, softWrap = false)
+            if (note != null) Text(" $note", fontSize = 13.sp, color = pu.textSub, maxLines = 1, softWrap = false)
         }
     }
 }
 
-/** A single-line input in the boards' style (white, 1dp border, 12dp corners). */
+/** A text input: a soft well, no outline. */
 @Composable
 internal fun Field(
     value: String,
@@ -194,21 +198,21 @@ internal fun Field(
     singleLine: Boolean = true,
 ) {
     val c = pu
-    val shape = RoundedCornerShape(12.dp)
+    val shape = RoundedCornerShape(18.dp)
     Box(
         modifier
             .clip(shape)
-            .background(c.surface)
-            .border(1.dp, c.inputBorder, shape)
-            .padding(horizontal = 12.dp, vertical = 11.dp),
+            .background(c.segmentBg)
+            .heightIn(min = 52.dp)
+            .padding(horizontal = 18.dp, vertical = 14.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
-        if (value.isEmpty()) Text(placeholder, fontSize = 14.5.sp, color = c.textSub)
+        if (value.isEmpty()) Text(placeholder, fontSize = 16.sp, color = c.textSub)
         BasicTextField(
             value,
             onChange,
             singleLine = singleLine,
-            textStyle = TextStyle(fontFamily = PlexSans, fontSize = 14.5.sp, color = c.text),
+            textStyle = TextStyle(fontFamily = PuSans, fontSize = 16.sp, color = c.text),
             cursorBrush = SolidColor(c.accent),
             keyboardOptions = if (number) KeyboardOptions(keyboardType = KeyboardType.Number) else KeyboardOptions.Default,
             modifier = Modifier.fillMaxWidth(),
