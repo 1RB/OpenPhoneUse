@@ -164,8 +164,8 @@ class Helper(private val model: ModelClient, private val executor: ToolExecutor)
          */
         internal fun withoutClaim(spec: ToolSpec): ToolSpec {
             val props = spec.parameters["properties"] as? JsonObject ?: return spec
-            if ("user_authorized" !in props) return spec
-            return spec.copy(parameters = JsonObject(spec.parameters + ("properties" to JsonObject(props - "user_authorized"))))
+            if (RiskDeclaration.REQUESTED !in props) return spec
+            return spec.copy(parameters = JsonObject(spec.parameters + ("properties" to JsonObject(props - RiskDeclaration.REQUESTED))))
         }
 
         /** The main model's delegate result, with the screen the helper ended on. */
@@ -173,12 +173,12 @@ class Helper(private val model: ModelClient, private val executor: ToolExecutor)
             append(if (r.ok) "DELEGATE DONE" else "DELEGATE INCOMPLETE")
             append(" (helper steps: ").append(r.steps).append(", scrolls: ").append(r.scrolls).append(")\n")
             append(r.report)
-            r.screen?.let { append("\n\n# Screen\n").append(it.text) }
+            r.screen?.let { append("\n\n# Screen\n").append(it.shownText) }
         }
 
         /** [item] with [screen]'s tree replaced by its one-line digest. */
         private fun digested(item: InputItem, screen: CompressedScreen): InputItem {
-            fun cut(text: String) = if (text.endsWith(screen.text)) text.dropLast(screen.text.length) + ScreenJournal.digest(screen) else text
+            fun cut(text: String) = if (text.endsWith(screen.shownText)) text.dropLast(screen.shownText.length) + ScreenJournal.digest(screen) else text
             return when (item) {
                 is InputItem.FunctionOutput -> item.copy(output = cut(item.output))
                 is InputItem.UserText -> item.copy(text = cut(item.text))
@@ -193,13 +193,14 @@ class Helper(private val model: ModelClient, private val executor: ToolExecutor)
 
         val INSTRUCTIONS = """
             You are the fast helper of a phone assistant. The main assistant gave you one concrete, mechanical task on the app that is open now. Do exactly that task, quickly, then call report.
-            - You read the screen as a text tree; act on elements by their [n] index. A list with more-below has more items: scroll on.
+            - You read the screen as a text list, with no picture; act on elements by their [n] index. A list with more-below has more items: scroll on.
             - Only the first call of each response runs. Do several predictable steps per call with batch (elements on screens you have not seen can be named by args.target, their visible label).
             - Collect facts exactly as shown (names, prices, dates, counts). Do not judge, choose or recommend: the main assistant decides.
             - Stay in this app. Do not send, pay, delete, log in or change settings; if the task needs that, report and say so.
-            ${RiskJudge.PROMPT}
+            {risk}
+            - You have no user_authorized argument: you did not see what the user asked.
             - You keep your earlier reasoning, and earlier screens stay as one-line digests; a result that says "Seen before" means you are back on a screen you already saw. If you are not making progress, report ok=false with what you saw rather than repeating yourself. Keep reports compact: one line per item.
-        """.trimIndent()
+        """.trimIndent().replace("{risk}", RiskDeclaration.PROMPT)
 
         private val REPORT = ToolSpec(
             "report",

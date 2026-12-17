@@ -1,6 +1,5 @@
 package com.phoneuse.skydive
 
-import com.phoneuse.agent.PointRisk
 import com.phoneuse.i18n.tr
 import com.phoneuse.risk.RiskCategory
 import com.phoneuse.screen.CompressedScreen
@@ -13,7 +12,7 @@ import kotlin.math.hypot
 
 /**
  * What a Skydive command may do on the live screen. Skydive sends bare coordinates and never declares a risk as our
- * own model does, so every keyword match asks, weak ones too.
+ * own model does, so here alone keywords decide, and every match asks (see [SkydiveKeywords]).
  */
 internal object SkydiveSafety {
     sealed interface Check {

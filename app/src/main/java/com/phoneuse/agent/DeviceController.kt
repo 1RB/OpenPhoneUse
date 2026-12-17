@@ -1,6 +1,7 @@
 package com.phoneuse.agent
 
-import com.phoneuse.screen.Bounds
+import com.phoneuse.screen.ImageLimits
+import com.phoneuse.screen.ImageSize
 import com.phoneuse.screen.ScreenSnapshot
 import com.phoneuse.screen.UiNode
 
@@ -13,8 +14,8 @@ enum class GlobalAction { BACK, HOME, RECENTS, NOTIFICATIONS, QUICK_SETTINGS }
  */
 enum class SettleKind { ACTION, APP, LINK }
 
-/** Element [index] of the screen list, drawn at [bounds] (display pixels) on a marked screenshot. */
-data class ScreenMark(val index: Int, val bounds: Bounds)
+/** A JPEG and its own size in pixels: what the model's coordinates refer to (see CoordinateSpace). */
+class Screenshot(val jpeg: ByteArray, val size: ImageSize)
 
 data class AppInfo(val packageName: String, val label: String)
 
@@ -25,15 +26,11 @@ class ScreenInterruptedException : Exception("screen changed during voice input"
 
 interface DeviceController {
     suspend fun snapshot(): ScreenSnapshot
-    suspend fun screenshot(): ByteArray? // JPEG. null on a secure screen
+    /** The screen scaled to fit [limits]; null on a secure screen. */
+    suspend fun screenshot(limits: ImageLimits = ImageLimits()): Screenshot?
     /** Whether Android permits a capture now. A probe needs no copy of the image. */
     suspend fun canCaptureScreen(): Boolean = screenshot() != null
 
-    /**
-     * A screenshot with each of [marks] outlined and labelled with its element number (Set-of-Mark), so the model
-     * can match what it sees to the numbered screen list. JPEG; null on a secure screen.
-     */
-    suspend fun markedScreenshot(marks: List<ScreenMark>): ByteArray? = screenshot()
     suspend fun tap(x: Int, y: Int): Boolean
     suspend fun longPress(x: Int, y: Int): Boolean
 

@@ -22,7 +22,8 @@ import com.phoneuse.agent.QuickSettle
 import com.phoneuse.agent.AppInfo
 import com.phoneuse.agent.DeviceController
 import com.phoneuse.agent.GlobalAction
-import com.phoneuse.agent.ScreenMark
+import com.phoneuse.agent.Screenshot
+import com.phoneuse.screen.ImageLimits
 import com.phoneuse.agent.TwoFingerGesture
 import com.phoneuse.agent.ServiceUnavailableException
 import com.phoneuse.overlay.HandoffControls
@@ -203,30 +204,17 @@ class AccessibilityDeviceController(
         return InFlight(start, budget, result)
     }
 
-    override suspend fun screenshot(): ByteArray? = markedScreenshot(emptyList())
-
     override suspend fun canCaptureScreen(): Boolean = capture(copyPixels = false) == ShotResult.Allowed
 
-    override suspend fun markedScreenshot(marks: List<ScreenMark>): ByteArray? {
+    override suspend fun screenshot(limits: ImageLimits): Screenshot? {
         val bitmap = (capture(copyPixels = true) as? ShotResult.Ok)?.bitmap ?: return null
-        val longest = maxOf(bitmap.width, bitmap.height)
-        val scaled = if (longest > MAX_EDGE) {
-            val f = MAX_EDGE.toFloat() / longest
-            Bitmap.createScaledBitmap(
-                bitmap,
-                (bitmap.width * f).toInt().coerceAtLeast(1),
-                (bitmap.height * f).toInt().coerceAtLeast(1),
-                true,
-            )
-        } else {
-            bitmap
-        }
-        if (marks.isNotEmpty()) MarkPainter.paint(scaled, marks, scaled.width.toFloat() / bitmap.width)
+        val size = limits.fit(bitmap.width, bitmap.height)
+        val scaled = Bitmap.createScaledBitmap(bitmap, size.width, size.height, true)
         val out = ByteArrayOutputStream()
         scaled.compress(Bitmap.CompressFormat.JPEG, 70, out)
         if (scaled !== bitmap) scaled.recycle()
         bitmap.recycle()
-        return out.toByteArray()
+        return Screenshot(out.toByteArray(), size)
     }
 
     private sealed interface ShotResult {
@@ -703,7 +691,6 @@ class AccessibilityDeviceController(
         /** How long a window with nothing in it is waited for (a page not laid out yet). */
         const val BLANK_WAIT_MS = 1000L
         const val LONG_PRESS_MS = 600L
-        const val MAX_EDGE = 1280
         const val MIN_GESTURE_MS = 1L
         const val MAX_GESTURE_MS = 10_000L
         /** A swipe starting this close to an edge reads as 뒤로가기 / 알림창 / 홈 (Samsung's back strip can be wide). */

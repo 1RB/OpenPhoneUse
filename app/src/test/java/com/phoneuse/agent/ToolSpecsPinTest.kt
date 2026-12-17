@@ -51,7 +51,7 @@ class ToolSpecsPinTest {
     private val connector = object : ConnectorTools {
         override val specs = listOf(ToolSpec("mcp__notion__search", "Search", JsonObject(emptyMap())))
         override fun handles(name: String) = name == "mcp__notion__search"
-        override suspend fun call(name: String, args: JsonObject, gate: UserGate) = ToolResult("", null, null, null)
+        override suspend fun call(name: String, args: JsonObject, gate: UserGate, claimCounts: Boolean) = ToolResult("", null, null, null)
     }
 
     /** Every optional part present: the longest tool list a run can have. */
@@ -117,7 +117,7 @@ class ToolSpecsPinTest {
             "note_outcome",
             "mcp__notion__search",
         )
-        const val BARE_HASH = "3ea7c2151ba99916aad21db49559cc3795a5a99e401cecc8f89c4a4e5aae0c25"
-        const val FULL_HASH = "dc9506507b0a62eba22052f0e110a3a9abf18a5f53117afa602a34a02ff29121"
+        const val BARE_HASH = "523aa6b97103364f52948485d4fe03bac9bb84c54764ebed54f38293aff76e03"
+        const val FULL_HASH = "60b42e2fc6d6f9734e526d83b5fcdcae407c207727cd256bc73d4d40275ae7b8"
     }
 }

@@ -7,7 +7,8 @@ import com.phoneuse.agent.DeviceController
 import com.phoneuse.agent.GlobalAction
 import com.phoneuse.agent.QuickSettle
 import com.phoneuse.agent.ScreenInterruptedException
-import com.phoneuse.agent.ScreenMark
+import com.phoneuse.agent.Screenshot
+import com.phoneuse.screen.ImageLimits
 import com.phoneuse.agent.ServiceUnavailableException
 import com.phoneuse.agent.SettleKind
 import com.phoneuse.agent.TwoFingerGesture
@@ -190,9 +191,8 @@ internal object LiveDeviceController : DeviceController {
 
     override fun interruptions(): Int = VoiceBridge.sessions
     override suspend fun snapshot(): ScreenSnapshot = ready().snapshot()
-    override suspend fun screenshot(): ByteArray? = ready().screenshot()
+    override suspend fun screenshot(limits: ImageLimits): Screenshot? = ready().screenshot(limits)
     override suspend fun canCaptureScreen(): Boolean = ready().canCaptureScreen()
-    override suspend fun markedScreenshot(marks: List<ScreenMark>): ByteArray? = ready().markedScreenshot(marks)
     override suspend fun tap(x: Int, y: Int): Boolean = readyToAct().tap(x, y)
     override suspend fun longPress(x: Int, y: Int): Boolean = readyToAct().longPress(x, y)
     override suspend fun swipe(x1: Int, y1: Int, x2: Int, y2: Int, durationMs: Long): Boolean =

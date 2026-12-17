@@ -438,7 +438,7 @@ class AgentLoop(
                 // The same step on the same screen that already went round twice is not run a third time.
                 // A link's row shows its label and host, which different links share and one link can vary. The
                 // loop check and the journal name the link itself.
-                val journalAction = if (call.name == "open_uri") describe(call, current, chatLabel = false) else description
+                val journalAction = if (call.name == "open_uri" || call.name in POINT_TAPS) describe(call, current, chatLabel = false) else description
                 if (call.name in LOOP_GUARDED) {
                     journal.loopRefusal(journalAction, current)?.let { refusal ->
                         recorder.loopSeen()
@@ -470,7 +470,7 @@ class AgentLoop(
                     withActionFacts(onFact) { record -> RouteReplay.run(call, current, routes, executor, recorder, record) }
                 } else {
                     executor.execute(call, current, onFact = onFact)
-                        .also { recorder.step(call, screenBefore, it.output) }
+                        .also { recorder.step(call, screenBefore, it.output, executor.namedControls) }
                 }
                 progress.complete(actionId, call.name, result, observations)
                 result.plan?.let { emit(AgentEvent.PlanUpdated(it)) }
@@ -585,7 +585,7 @@ class AgentLoop(
     /** [item] with [screen]'s tree replaced by its one-line digest; the result line before it stays. */
     private fun elideScreen(item: InputItem, screen: CompressedScreen): InputItem {
         val text = screenText(item) ?: return item
-        val tree = screen.text
+        val tree = screen.shownText
         if (tree.isEmpty() || !text.endsWith(tree)) return item
         val cut = text.dropLast(tree.length) + ScreenJournal.digest(screen)
         return when (item) {
@@ -743,7 +743,7 @@ class AgentLoop(
         for (i in input.indices) {
             if (input[i] is InputItem.UserImage) input[i] = InputItem.UserText(OMITTED_SCREENSHOT)
         }
-        input += InputItem.UserImage(Base64.getEncoder().encodeToString(bytes), "image/jpeg")
+        input += InputItem.UserImage(Base64.getEncoder().encodeToString(bytes), "image/jpeg", executor.imageDetail)
     }
 
     /**
@@ -803,7 +803,7 @@ class AgentLoop(
         }
     }
 
-    /** [chatLabel] false names a link by its URI, as the model wrote it, instead of by the row's label and host. */
+    /** [chatLabel] false names a link by its URI and a tap by its point, as the model wrote them, not as the chat row shows them. */
     private fun describe(
         call: InputItem.FunctionCall, current: CompressedScreen?, korean: Boolean = Lang.korean, chatLabel: Boolean = true,
     ): String {
@@ -819,14 +819,26 @@ class AgentLoop(
             return openLinkHost(uri)?.let { "$label · $it" } ?: label
         }
         if (call.name == "set_volume") return ControlsModule.volumeLabel(args, korean)
+        val point = if (call.name in POINT_TAPS) args?.let(::pointOf) else null
+        // The loop check tells two points on the same unlabeled picture apart.
+        if (point != null && !chatLabel) return "$verb: (${point.first}, ${point.second})"
         val target = args?.let { a ->
-            (a["index"] as? JsonPrimitive)?.intOrNull?.let { current?.labels?.get(it) }
+            ((a["index"] as? JsonPrimitive)?.intOrNull ?: point?.let { current?.elementAtShown(it.first, it.second) })
+                ?.let { current?.labels?.get(it)?.ifBlank { null } }
                 ?: TARGET_KEYS.firstNotNullOfOrNull { k -> (a[k] as? JsonPrimitive)?.content?.takeIf { it.isNotBlank() } }
         }
         return if (target != null) "$verb: ${target.removePrefix("/storage/emulated/0/")}" else verb
     }
 
+    private fun pointOf(args: JsonObject): Pair<Int, Int>? {
+        if ("index" in args) return null
+        fun at(key: String) = (args[key] as? JsonPrimitive)?.intOrNull
+        return at("x")?.let { x -> at("y")?.let { y -> x to y } }
+    }
+
     private companion object {
+        val POINT_TAPS = setOf("tap", "long_press")
+
         private val LINK_IN_LABEL = Regex("""(?i)(?:^[a-z][a-z\d+.-]*:\S*$|\b[a-z][a-z\d+.-]*://|\bandroid\.settings\.)""")
 
         const val ONE_ACTION = "NOT RUN: one phone action per turn (update_plan and data tools may go along with it). Call it again if it is still needed on the screen above."

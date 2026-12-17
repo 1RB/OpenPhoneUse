@@ -1,16 +1,15 @@
-package com.phoneuse.risk
+package com.phoneuse.skydive
 
-/** [CHANGE] is a change to the phone the user asked for (an alarm, the wallpaper); never from RiskGuard.classify. */
-enum class RiskCategory { MONEY, SECURITY, DELETE, SEND, CHANGE }
+import com.phoneuse.risk.RiskCategory
+import com.phoneuse.risk.SystemSurface
 
 /**
- * A keyword match and how sure it is. A [strong] match (high-precision words: 결제, 송금, 삭제, 비밀번호, a price-only
- * button, a send in a pay or bank app) always asks the user, whatever the AI risk judge says; a weak one ("주문",
- * "게시", a dialog's "인증", a granted permission) may be cleared by the judge (see agent/RiskJudge.kt RiskCombine).
+ * Keyword checks, for Skydive only. Its service sends bare coordinates with no word about what a touch will do, so
+ * there is no declaration to go by as in our own loop (agent/RiskDeclaration.kt), and asking before every touch would
+ * make a live session useless. These lists miss wordings and misfire on others; they go once Skydive's commands say
+ * what they do.
  */
-data class RiskMatch(val category: RiskCategory, val strong: Boolean)
-
-object RiskGuard {
+internal object SkydiveKeywords {
     /**
      * Korean, Japanese and Chinese keywords match as substrings. English phrases must start a word (so "border" is
      * not "order"); those in [wholeEnglish] must also end one, allowing "s"/"ing" ("orders", "ordering", not
@@ -161,64 +160,9 @@ object RiskGuard {
     private val shareLabel = Regex("""^\s*(?:공유|공유\s*하기|share|share now|共有|分享|分享到)\s*$""")
     private val exportWord = Regex("""\bexport\b""")
 
-    // The high-precision part of each list ([RiskMatch.strong]): these always ask, whatever the AI judge says.
-    private val strongMoney = Keywords(
-        listOf(
-            "결제", "구매", "송금", "이체", "주문하기",
-            "購入", "支払", "決済", "送金", "振込", "振り込み", "課金",
-            "支付", "付款", "购买", "購買", "下单", "下單", "转账", "轉帳", "汇款", "匯款",
-        ),
-        listOf("pay", "purchase", "buy"),
-    )
-    private val strongSecurity = Keywords(
-        listOf(
-            "비밀번호", "탈퇴", "기기 관리자", "기기관리자",
-            "パスワード", "退会", "暗証番号", "デバイス管理",
-            "密码", "密碼", "注销", "註銷", "设备管理", "裝置管理",
-        ),
-        listOf("password", "device admin"),
-    )
-    private val strongDelete = Keywords(
-        listOf("삭제", "영구", "削除", "删除", "刪除", "卸载", "卸載", "恢复出厂", "恢復原廠", "휴지통 비우기", "휴지통비우기"),
-        listOf(
-            "delete", "uninstall", "format sd", "format card", "format storage", "format usb",
-            "empty trash", "empty bin", "permanently", "wipe",
-        ),
-    )
-
-    /**
-     * Deletions that cannot be undone or take more than one item: a DELETE matching these always keeps its card,
-     * even when the user asked for a deletion and the AI judge calls it a single recoverable item (see
-     * ToolExecutor). Includes the uninstall/package-installer and account-leaving words.
-     */
-    private val irreversibleDelete = Keywords(
-        listOf(
-            "영구", "휴지통 비우기", "휴지통비우기", "비우기", "초기화", "포맷", "탈퇴", "모두 삭제", "모두삭제", "전체 삭제", "전체삭제",
-            "모두 지우기", "전체 지우기", "전체 선택", "전체선택", "완전 삭제", "완전히 삭제",
-            "完全に", "空にする", "初期化", "すべて削除", "全て削除", "退会",
-            "永久", "清空", "全部删除", "全部刪除", "卸载", "卸載", "重置", "恢复出厂", "恢復原廠", "注销", "註銷",
-        ),
-        listOf(
-            "permanent", "empty trash", "empty bin", "uninstall", "format", "wipe", "factory", "delete all", "remove all",
-            "clear all", "erase all", "delete everything", "select all", "delete account", "packageinstaller",
-        ),
-        exactEnglish = listOf("reset"),
-    )
-
-    /** Whether any of [texts] names a deletion that is permanent or takes many items ([irreversibleDelete]). */
-    fun irreversible(vararg texts: String?): Boolean =
-        texts.any { t -> t != null && irreversibleDelete.matches(t.lowercase()) }
-    private val strongSend = Keywords(listOf("전송", "보내기", "送信", "发送", "發送", "傳送"), listOf("send"))
-
-    private val permissionControllers = setOf(
-        "com.google.android.permissioncontroller",
-        "com.android.permissioncontroller",
-        "com.samsung.android.permissioncontroller",
-    )
-
     /** System surfaces where "허용"/"Allow" hands over control of the phone or an account. */
     private fun grantPackage(pkg: String): Boolean =
-        pkg in permissionControllers || pkg == "com.android.settings" ||
+        SystemSurface.isPermission(pkg) || pkg == "com.android.settings" ||
             pkg.startsWith("com.samsung.android.settings") || pkg == "com.google.android.gms"
 
     /** Store, pay and bank apps, where a bare "구독"/"Subscribe" or "충전" is a real charge and any send moves money. */
@@ -255,17 +199,9 @@ object RiskGuard {
      * [allowFieldClear] false (the caller classifies a dialog's surrounding text, not a button's own label)
      * keeps "삭제" a deletion even when that text also mentions 검색/입력.
      */
-    fun classify(label: String?, packageName: String?, allowFieldClear: Boolean = true): RiskCategory? =
-        match(label, packageName, allowFieldClear)?.category
-
-    /**
-     * [classify] with how sure the match is ([RiskMatch.strong]). Strong: the high-precision words, the package
-     * installer, a price-only label, a sum with a confirm word, a charge or send in a pay/bank app, a send of an
-     * amount ("10,000원 보내기"), a protection switched in a system surface. Every other match is weak.
-     */
-    fun match(label: String?, packageName: String?, allowFieldClear: Boolean = true): RiskMatch? {
+    fun classify(label: String?, packageName: String?, allowFieldClear: Boolean = true): RiskCategory? {
         val pkg = packageName?.lowercase()
-        if (pkg?.contains("packageinstaller") == true) return RiskMatch(RiskCategory.SECURITY, true)
+        if (SystemSurface.isInstaller(pkg)) return RiskCategory.SECURITY
         val text = label?.lowercase() ?: return null
         val pay = pkg in payPackages
         val moneyText = text.replace(purchaseInfo, " ").replace(orderNoise, " ")
@@ -273,23 +209,18 @@ object RiskGuard {
         val sendText = text.replace("내보내기", " ").replace(exportWord, " ").replace(boardWords, " ")
         val securityText = text.replace(securityNoise, " ")
         return when {
-            money.matches(moneyText) || isMoneyTransfer(moneyText, pay) -> RiskMatch(RiskCategory.MONEY, pay || strongMoney.matches(moneyText))
-            priceOnly.matches(text) -> RiskMatch(RiskCategory.MONEY, true)
-            amount.containsMatchIn(text) && affirmative.containsMatchIn(text) -> RiskMatch(RiskCategory.MONEY, true)
-            pay && paidSubscribe.matches(text) -> RiskMatch(RiskCategory.MONEY, true)
-            security.matches(securityText) -> RiskMatch(RiskCategory.SECURITY, strongSecurity.matches(securityText))
+            money.matches(moneyText) || isMoneyTransfer(moneyText, pay) -> RiskCategory.MONEY
+            priceOnly.matches(text) -> RiskCategory.MONEY
+            amount.containsMatchIn(text) && affirmative.containsMatchIn(text) -> RiskCategory.MONEY
+            pay && paidSubscribe.matches(text) -> RiskCategory.MONEY
+            security.matches(securityText) -> RiskCategory.SECURITY
             grant.matches(text) && !refuseGrant.matches(text) &&
-                (pkg != null && grantPackage(pkg) || accessGrant.matches(text)) -> RiskMatch(RiskCategory.SECURITY, false)
-            protection && protectionSwitch.matches(text) && !refuseGrant.matches(text) -> RiskMatch(RiskCategory.SECURITY, true)
-            delete.matches(text) && !(allowFieldClear && isFieldClear(text)) -> RiskMatch(RiskCategory.DELETE, strongDelete.matches(text))
-            send.matches(sendText) ->
-                // A send in a pay or bank app, or of an amount, moves money.
-                if (pay || amount.containsMatchIn(sendText)) {
-                    RiskMatch(RiskCategory.MONEY, true)
-                } else {
-                    RiskMatch(RiskCategory.SEND, strongSend.matches(sendText))
-                }
-            pkg in socialPackages && shareLabel.matches(text) -> RiskMatch(RiskCategory.SEND, false)
+                (pkg != null && grantPackage(pkg) || accessGrant.matches(text)) -> RiskCategory.SECURITY
+            protection && protectionSwitch.matches(text) && !refuseGrant.matches(text) -> RiskCategory.SECURITY
+            delete.matches(text) && !(allowFieldClear && isFieldClear(text)) -> RiskCategory.DELETE
+            // A send in a pay or bank app, or of an amount, moves money.
+            send.matches(sendText) -> if (pay || amount.containsMatchIn(sendText)) RiskCategory.MONEY else RiskCategory.SEND
+            pkg in socialPackages && shareLabel.matches(text) -> RiskCategory.SEND
             else -> null
         }
     }

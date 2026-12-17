@@ -1,13 +1,14 @@
-package com.phoneuse.risk
+package com.phoneuse.skydive
 
+import com.phoneuse.risk.RiskCategory
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Security review findings #1, #3, #4, #6, #11, #12, #13. */
-class RiskGuardReviewTest {
-    private fun c(label: String, pkg: String? = null) = RiskGuard.classify(label, pkg)
+class SkydiveKeywordsReviewTest {
+    private fun c(label: String, pkg: String? = null) = SkydiveKeywords.classify(label, pkg)
 
     @Test fun sendInPayAndBankAppsIsMoney() {
         val pkgs = listOf(
@@ -20,7 +21,7 @@ class RiskGuardReviewTest {
             assertEquals(pkg, RiskCategory.MONEY, c("Send", pkg))
         }
         assertEquals(RiskCategory.SEND, c("보내기", "com.kakao.talk"))
-        assertTrue(RiskGuard.isPayPackage("com.kbstar.kbbank"))
+        assertTrue(SkydiveKeywords.isPayPackage("com.kbstar.kbbank"))
     }
 
     @Test fun amountWithAffirmativeIsMoney() {

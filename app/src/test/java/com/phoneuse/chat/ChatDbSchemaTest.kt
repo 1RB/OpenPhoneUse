@@ -203,6 +203,21 @@ class ChatDbSchemaTest {
     }
 
     @Test
+    fun migratesV10ToV11DropsOnlyTheRoutesSavedWithoutARisk() {
+        db().use { c ->
+            c.exec(*v2.toTypedArray())
+            c.exec(*ChatDbSchema.migrations(2, 10).toTypedArray())
+            c.exec(
+                "INSERT INTO conversations (id, title, updated_at) VALUES (1, 't', 1)",
+                "INSERT INTO app_routes (task, actions, slots, outline, created_at) VALUES ('t', '[]', 0, 'o', 1)",
+            )
+            c.exec(*ChatDbSchema.migrations(10, 11).toTypedArray())
+            assertEquals(listOf(0L), c.longs("SELECT COUNT(*) FROM app_routes"))
+            assertEquals(listOf(1L), c.longs("SELECT COUNT(*) FROM conversations"))
+        }
+    }
+
+    @Test
     fun compactingAfterAWipeLeavesNoIndexedText() {
         // Deleted text must not linger in FTS segments or free pages after "모든 데이터 지우기".
         db().use { c ->
@@ -223,7 +238,7 @@ class ChatDbSchemaTest {
 
     @Test
     fun freshSchemaMatchesMigratedOne() {
-        assertEquals(10, ChatDbSchema.VERSION)
+        assertEquals(11, ChatDbSchema.VERSION)
         val messages = ChatDbSchema.create.single { it.startsWith("CREATE TABLE messages") }
         assertTrue(messages, "cards_json TEXT" in messages)
         assertTrue(messages, "steps_json TEXT NOT NULL" in messages)
@@ -234,7 +249,7 @@ class ChatDbSchemaTest {
         }
         val migrated = db().use { c ->
             c.exec(*v2.toTypedArray())
-            c.exec(*ChatDbSchema.migrations(2, 10).toTypedArray())
+            c.exec(*ChatDbSchema.migrations(2, 11).toTypedArray())
             c.schema()
         }
         assertEquals(fresh, migrated)

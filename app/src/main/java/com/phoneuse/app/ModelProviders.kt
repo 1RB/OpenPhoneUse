@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import com.phoneuse.i18n.tr
 import com.phoneuse.model.ChatCompletionsClient
 import com.phoneuse.model.ClaudeClient
+import com.phoneuse.model.VisionProfile
 
 /** What each [AuthMode] (the model provider) brings: where its key and chosen model are kept, its model ids. */
 object ModelProviders {
@@ -86,6 +87,9 @@ object ModelProviders {
         // A server listing a single model (a local Ollama or LM Studio with one loaded) needs no picking.
         if (mode == AuthMode.COMPATIBLE) listed.singleOrNull() to null
         else ModelUpgrade.newest(defaultModel(mode), listed) to lightModel(mode)?.let { ModelUpgrade.newest(it, listed) }
+
+    /** How [model] takes screenshots and names points: by its id, else as [mode]'s own family does. */
+    fun vision(mode: AuthMode, model: String): VisionProfile = VisionProfile.of(model, defaultModel(mode))
 
     /** Ids offered before (and beside) the provider's own list. */
     fun presets(mode: AuthMode): List<String> = when (mode) {

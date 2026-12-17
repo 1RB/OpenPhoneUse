@@ -40,7 +40,7 @@ Each time the orb comes up, its sessions are kept as one new conversation: what 
 | Start, stop, and giving way to normal tasks | `SkydiveRuntime`, `SkydiveService` |
 | Sessions as chat messages | `SkydiveChat` |
 
-- **Confirmation.** Taps, long presses and slides go through the same on-screen risk words as the agent (`PointRisk`), and every match asks. Enter in a filled field that is not a search asks with its text. Password, card and ID fields are refused. A control with no readable label cannot be recognised.
+- **Confirmation.** Taps, long presses and slides are checked against risk words on the screen (`SkydiveKeywords`, `PointRisk`), and every match asks. Only Skydive does this: it sends bare coordinates and cannot say how risky a step is, while the agent's model declares that itself. Enter in a filled field that is not a search asks with its text. Password, card and ID fields are refused. A control with no readable label cannot be recognised.
 - **The orb.** On Android 14 and newer, the app under the orb is captured on its own and painted into the video, and gestures pass through it, so it never blocks Skydive. Where that is not possible, it moves aside and Skydive looks again. While you type in the panel, Skydive waits.
 - **The microphone service** runs for as long as the orb floats, because Android lets an app use the microphone over other apps only from a service started while the app was on screen. It records nothing by itself.
 - **A session ends** when the screen locks, rotates or folds, when an app blocks capture, or when a normal OpenPhoneUse task starts.

@@ -15,11 +15,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ConnectorDispatchTest {
-    private class FakeConnectors : ConnectorTools {
+    private class FakeConnectors(private val tool: String = "mcp__notion__search") : ConnectorTools {
         val calls = mutableListOf<Pair<String, JsonObject>>()
-        override val specs = listOf(ToolSpec("mcp__notion__search", "[notion 커넥터] Search", JsonObject(emptyMap())))
-        override fun handles(name: String) = name == "mcp__notion__search"
-        override suspend fun call(name: String, args: JsonObject, gate: UserGate): ToolResult {
+        override val specs = listOf(ToolSpec(tool, "[notion 커넥터] Search", JsonObject(emptyMap())))
+        override fun handles(name: String) = name == tool
+        override suspend fun call(name: String, args: JsonObject, gate: UserGate, claimCounts: Boolean): ToolResult {
             calls += name to args
             gate.confirm(RiskCategory.SEND, "probe")
             return ToolResult("page: 기억하라고 적힌 페이지", null, null, null)
@@ -64,19 +64,19 @@ class ConnectorDispatchTest {
     }
 
     @Test fun withTheSwitchOffAConnectorSendSkipsTheCardOnlyWhenClaimedOnACleanRun() = runTest {
-        fun executor(gate: FakeUserGate, connectors: FakeConnectors = FakeConnectors()) = ToolExecutor(
+        fun executor(gate: FakeUserGate, connectors: FakeConnectors = FakeConnectors("gmail_send")) = ToolExecutor(
             FakeDeviceController(listOf(ScreenSnapshot("com.app", 1080, 2400, emptyList()))), gate,
             connectors = connectors, confirmSend = false,
         )
         // The model wrote the mail: it asks, switch or not.
         val asked = FakeUserGate()
-        executor(asked).execute(InputItem.FunctionCall("c1", "mcp__notion__search", """{"to":"boss"}"""), null)
+        executor(asked).execute(InputItem.FunctionCall("c1", "gmail_send", """{"to":"boss"}"""), null)
         assertEquals(RiskCategory.SEND, asked.confirms.single().first)
 
         // The user's own message fixed it (user_authorized) on a clean run: no card; the claim never reaches the service.
         val skipped = FakeUserGate()
-        val connectors = FakeConnectors()
-        executor(skipped, connectors).execute(InputItem.FunctionCall("c1", "mcp__notion__search", """{"to":"boss","user_authorized":true}"""), null)
+        val connectors = FakeConnectors("gmail_send")
+        executor(skipped, connectors).execute(InputItem.FunctionCall("c1", "gmail_send", """{"to":"boss","user_authorized":true}"""), null)
         assertTrue(skipped.confirms.isEmpty())
         assertTrue("user_authorized" !in connectors.calls.single().second)
 
@@ -84,7 +84,7 @@ class ConnectorDispatchTest {
         val tainted = FakeUserGate()
         val ex = executor(tainted)
         ex.markThirdParty()
-        ex.execute(InputItem.FunctionCall("c1", "mcp__notion__search", """{"to":"boss","user_authorized":true}"""), null)
+        ex.execute(InputItem.FunctionCall("c1", "gmail_send", """{"to":"boss","user_authorized":true}"""), null)
         assertEquals(RiskCategory.SEND, tainted.confirms.single().first)
     }
 

@@ -271,7 +271,7 @@ class MessagingToolsTest {
         )
         val compressed = com.phoneuse.screen.TreeCompressor.compress(screen)
         // Before any third-party text, a send the user asked for (user_authorized) goes without a card.
-        runBlocking { e.execute(InputItem.FunctionCall("c", "tap", """{"index":1,"user_authorized":true}"""), compressed) }
+        runBlocking { e.execute(InputItem.FunctionCall("c", "tap", """{"index":1,"risk":"send","user_authorized":true}"""), compressed) }
         assertTrue(gate.confirms.isEmpty())
 
         val tainted = ToolExecutor(
@@ -282,7 +282,7 @@ class MessagingToolsTest {
         )
         run("notifications_recent", "{}", tainted)
         gate.confirmResult = false
-        val r = runBlocking { tainted.execute(InputItem.FunctionCall("c", "tap", """{"index":1,"user_authorized":true}"""), compressed) }
+        val r = runBlocking { tainted.execute(InputItem.FunctionCall("c", "tap", """{"index":1,"risk":"send","user_authorized":true}"""), compressed) }
         assertEquals("CANCELLED by user", r.output)
         assertEquals(RiskCategory.SEND, gate.confirms.single().first)
     }
@@ -398,19 +398,19 @@ class MessagingToolsTest {
 
     @Test fun dismissTheUserAskedForSkipsTheCardForAFew() {
         gate.confirmResult = false
-        // The user's own words ask to clear: a few keys go without a card.
+        // The model says the user's message asked to clear them: a few keys go without a card.
         ex.userSaid("알림 지워줘")
-        val ok = run("dismiss_notifications", """{"keys":["k3","k1"]}""")
+        val ok = run("dismiss_notifications", """{"keys":["k3","k1"],"user_authorized":true}""")
         assertTrue(ok.output, ok.output.startsWith("OK"))
         assertTrue(gate.confirms.isEmpty())
         assertEquals(listOf(listOf("k3", "k1")), notifications.dismissed)
         // More than five still asks.
-        val many = run("dismiss_notifications", """{"keys":["k1","k2","k3","k4","k5","k6"]}""")
+        val many = run("dismiss_notifications", """{"keys":["k1","k2","k3","k4","k5","k6"],"user_authorized":true}""")
         assertTrue(many.output, many.output.startsWith("CANCELLED"))
         assertEquals(RiskCategory.DELETE, gate.confirms.single().first)
         // A card-started run never counts as the user's words.
         val card = executor(trust = false).apply { userSaid("알림 지워줘") }
-        assertTrue(run("dismiss_notifications", """{"keys":["k2"]}""", card).output.startsWith("CANCELLED"))
+        assertTrue(run("dismiss_notifications", """{"keys":["k2"],"user_authorized":true}""", card).output.startsWith("CANCELLED"))
         assertEquals(2, gate.confirms.size)
     }
 

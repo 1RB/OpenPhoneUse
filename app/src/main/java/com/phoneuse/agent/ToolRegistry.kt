@@ -10,7 +10,7 @@ internal object ToolRegistry {
     fun modules(d: ToolDeps): List<ToolModule> {
         val phone = PhoneModule(
             d.phone, d.device, d.confirming, d.runTainted, d.historyTainted,
-            asks = d.gate, userAskedCall = d.userAskedCall, userAskedAlarm = d.userAskedAlarm, userAskedTimer = d.userAskedTimer,
+            asks = d.gate, userAsked = d.userAsked, userNamed = d.userNamed,
         )
         return listOfNotNull(
             d.screen,
@@ -21,12 +21,12 @@ internal object ToolRegistry {
             RoutineModule(d.routines),
             // show_card measures a places card from this run's get_location fix.
             ReplyModule { phone.lastLocation },
-            MessagingModule(d.messaging, d.gate, d.userFixedSend, d.userAskedDelete),
+            MessagingModule(d.messaging, d.gate, d.userFixedSend, d.userAsked),
             PlanModule(),
             ControlsModule(d.phone?.controls),
             PeopleModule(d.phone?.callLog, d.phone?.contactAdder, d.gate, d.userGaveContact),
             StepNoteModule(),
-            ConnectorModule(d.connectors, d.confirming),
+            ConnectorModule(d.connectors, d.confirming, d.claimCounts),
         )
     }
 }

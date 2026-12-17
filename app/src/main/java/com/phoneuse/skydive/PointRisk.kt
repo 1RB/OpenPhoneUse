@@ -1,8 +1,7 @@
-package com.phoneuse.agent
+package com.phoneuse.skydive
 
 import com.phoneuse.i18n.tr
 import com.phoneuse.risk.RiskCategory
-import com.phoneuse.risk.RiskGuard
 import com.phoneuse.screen.Bounds
 import com.phoneuse.screen.CompressedScreen
 import com.phoneuse.screen.UiNode
@@ -17,11 +16,7 @@ import com.phoneuse.screen.UiNode
  * non-scrolling swipe start in a store/pay/bank app counts as a possible "slide to pay".
  */
 internal object PointRisk {
-    /**
-     * [strong]: see [com.phoneuse.risk.RiskMatch.strong]. The guesses for unlabeled controls (a pay app, the send icon
-     * beside a filled-in field) are strong: the AI risk judge never clears them.
-     */
-    class Verdict(val category: RiskCategory, val name: String, val context: String?, val strong: Boolean = true)
+    class Verdict(val category: RiskCategory, val name: String, val context: String?)
 
     /** A fixed physical distance, about a thumb's width around the point. */
     const val RADIUS_DP = 96.0
@@ -41,13 +36,13 @@ internal object PointRisk {
             }
         }.distinct().mapNotNull { screen.fullLabels[it]?.takeIf(String::isNotBlank) }.distinct().joinToString(" ")
 
-        RiskGuard.match(own.ifBlank { null }, screen.packageName)?.let { return Verdict(it.category, own, null, it.strong) }
+        SkydiveKeywords.classify(own.ifBlank { null }, screen.packageName)?.let { return Verdict(it, own, null) }
         if (own.isNotBlank()) return null
         if (swipe) {
             // A swipe never looks around, and a scrollable list is just scrolled; but one that starts on an
             // unlabeled, non-scrolling control in a store/pay/bank app may be a "slide to pay" slider.
             val scrolls = (container?.value ?: hit?.value)?.scrollable == true
-            return if (!scrolls && RiskGuard.isPayPackage(screen.packageName)) Verdict(RiskCategory.MONEY, UNKNOWN, null) else null
+            return if (!scrolls && SkydiveKeywords.isPayPackage(screen.packageName)) Verdict(RiskCategory.MONEY, UNKNOWN, null) else null
         }
 
         val radius = radiusPx(screen.density)
@@ -57,10 +52,10 @@ internal object PointRisk {
             .mapNotNull { (i, _) -> screen.fullLabels[i]?.takeIf(String::isNotBlank) }
             .distinct()
             .joinToString(" ")
-        RiskGuard.match(near.ifBlank { null }, screen.packageName, allowFieldClear = false)
-            ?.takeIf { it.category in ALWAYS }
-            ?.let { return Verdict(it.category, UNKNOWN, near, it.strong) }
-        if (RiskGuard.isPayPackage(screen.packageName)) return Verdict(RiskCategory.MONEY, UNKNOWN, null)
+        SkydiveKeywords.classify(near.ifBlank { null }, screen.packageName, allowFieldClear = false)
+            ?.takeIf { it in ALWAYS }
+            ?.let { return Verdict(it, UNKNOWN, near) }
+        if (SkydiveKeywords.isPayPackage(screen.packageName)) return Verdict(RiskCategory.MONEY, UNKNOWN, null)
         // An unlabeled target in the same row as an editable field holding text: the paper-plane send icon.
         val target = (container?.value ?: hit?.value)?.bounds
         if (target != null && sharesRowWithFilledField(screen, hit?.key, target, radius)) {

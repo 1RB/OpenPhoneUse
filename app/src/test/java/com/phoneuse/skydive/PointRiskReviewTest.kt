@@ -1,12 +1,13 @@
-package com.phoneuse.agent
+package com.phoneuse.skydive
 
-import com.phoneuse.model.InputItem
 import com.phoneuse.risk.RiskCategory
 import com.phoneuse.screen.Bounds
 import com.phoneuse.screen.ScreenSnapshot
 import com.phoneuse.screen.TreeCompressor
 import com.phoneuse.screen.UiNode
-import kotlinx.coroutines.test.runTest
+import com.phoneuse.skydive.control.ScreenPoint
+import com.phoneuse.skydive.control.ScreenPrimitives
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -28,12 +29,13 @@ class PointRiskReviewTest {
 
     private fun snap(pkg: String, vararg roots: UiNode) = ScreenSnapshot(pkg, 1080, 2400, roots.toList(), density = 2.75f)
 
-    private suspend fun run(s: ScreenSnapshot, name: String, args: String): Pair<FakeUserGate, FakeDeviceController> {
-        val dev = FakeDeviceController(listOf(s))
-        val gate = FakeUserGate().apply { confirmResult = false }
-        ToolExecutor(dev, gate).execute(InputItem.FunctionCall("c1", name, args), TreeCompressor.compress(s))
-        return gate to dev
-    }
+    private fun tap(s: ScreenSnapshot, x: Int, y: Int) = ask(s, ScreenPrimitives.tap(ScreenPoint(x, y)))
+
+    private fun swipe(s: ScreenSnapshot, x1: Int, y1: Int, x2: Int, y2: Int) =
+        ask(s, ScreenPrimitives.swipe(ScreenPoint(x1, y1), ScreenPoint(x2, y2), 300))
+
+    private fun ask(s: ScreenSnapshot, command: com.phoneuse.skydive.control.PortalCommand): RiskCategory? =
+        (SkydiveSafety.check(TreeCompressor.compress(s), command) as? SkydiveSafety.Check.Ask)?.category
 
     private val filler = arrayOf(
         node(listOf(0), Bounds(0, 0, 1080, 100), text = "상단", clickable = true),
@@ -46,35 +48,33 @@ class PointRiskReviewTest {
         node(listOf(3), Bounds(920, iconTop, 1060, iconTop + 100), className = "android.widget.ImageButton", clickable = true),
     )
 
-    @Test fun unlabeledIconNextToFilledFieldIsSend() = runTest {
-        val (gate, dev) = run(composer("안녕하세요 오늘 회의"), "tap", """{"x":990,"y":2050}""")
-        assertEquals(RiskCategory.SEND, gate.confirms.single().first)
-        assertTrue(dev.calls.none { it.startsWith("tap") })
+    @Test fun unlabeledIconNextToFilledFieldIsSend() {
+        val gate = tap(composer("안녕하세요 오늘 회의"), 990, 2050)
+        assertEquals(RiskCategory.SEND, gate)
     }
 
-    @Test fun unlabeledIconNextToEmptyFieldIsNotSend() = runTest {
-        val (gate, _) = run(composer(null), "tap", """{"x":990,"y":2050}""")
-        assertTrue(gate.confirms.toString(), gate.confirms.isEmpty())
+    @Test fun unlabeledIconNextToEmptyFieldIsNotSend() {
+        val gate = tap(composer(null), 990, 2050)
+        assertNull(gate)
     }
 
-    @Test fun unlabeledIconInAnotherRowIsNotSend() = runTest {
-        val (gate, _) = run(composer("안녕", iconTop = 1000), "tap", """{"x":990,"y":1050}""")
-        assertTrue(gate.confirms.toString(), gate.confirms.isEmpty())
+    @Test fun unlabeledIconInAnotherRowIsNotSend() {
+        val gate = tap(composer("안녕", iconTop = 1000), 990, 1050)
+        assertNull(gate)
     }
 
-    @Test fun unlabeledSliderSwipeInBankAppConfirms() = runTest {
+    @Test fun unlabeledSliderSwipeInBankAppConfirms() {
         val s = snap("com.kbstar.kbbank", *filler, node(listOf(2), Bounds(0, 1800, 1080, 1950), clickable = true))
-        val (gate, dev) = run(s, "swipe", """{"x1":100,"y1":1875,"x2":1000,"y2":1875}""")
-        assertEquals(RiskCategory.MONEY, gate.confirms.single().first)
-        assertTrue(dev.calls.none { it.startsWith("swipe") })
+        val gate = swipe(s, 100, 1875, 1000, 1875)
+        assertEquals(RiskCategory.MONEY, gate)
     }
 
-    @Test fun swipeInNonPayAppOrScrollableListIsFree() = runTest {
+    @Test fun swipeInNonPayAppOrScrollableListIsFree() {
         val plain = snap("com.shop", *filler, node(listOf(2), Bounds(0, 300, 1080, 2100), clickable = true))
-        val (g1, _) = run(plain, "swipe", """{"x1":540,"y1":1000,"x2":540,"y2":400}""")
-        assertTrue(g1.confirms.isEmpty())
+        val g1 = swipe(plain, 540, 1000, 540, 400)
+        assertNull(g1)
         val list = snap("viva.republica.toss", *filler, node(listOf(2), Bounds(0, 300, 1080, 2100), scrollable = true))
-        val (g2, _) = run(list, "swipe", """{"x1":540,"y1":1000,"x2":540,"y2":400}""")
-        assertTrue(g2.confirms.toString(), g2.confirms.isEmpty())
+        val g2 = swipe(list, 540, 1000, 540, 400)
+        assertNull(g2)
     }
 }

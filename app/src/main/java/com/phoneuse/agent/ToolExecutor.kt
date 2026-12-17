@@ -8,13 +8,17 @@ import com.phoneuse.chat.PlanRevision
 import com.phoneuse.files.FileTools
 import com.phoneuse.model.InputItem
 import com.phoneuse.model.ToolSpec
+import com.phoneuse.model.VisionProfile
 import com.phoneuse.phone.ContactAdder
 import com.phoneuse.phone.SmsTool
 import com.phoneuse.risk.RiskCategory
-import com.phoneuse.risk.RiskGuard
-import com.phoneuse.risk.RiskMatch
+import com.phoneuse.risk.SystemSurface
+import com.phoneuse.risk.severer
 import com.phoneuse.screen.Bounds
 import com.phoneuse.screen.CompressedScreen
+import com.phoneuse.screen.CoordinateRangeException
+import com.phoneuse.screen.CoordinateSpace
+import com.phoneuse.screen.ImageSize
 import com.phoneuse.screen.ScreenSnapshot
 import com.phoneuse.screen.TreeCompressor
 import com.phoneuse.screen.UiNode
@@ -106,7 +110,7 @@ class ToolExecutor(
     /**
      * Settings "메시지 보내기 전 확인" (see [ConfirmPolicy]): false lets SEND and CHANGE go without a card. It applies
      * only where the user wrote the request ([trustUserAuthorized]); send_sms, MONEY and SECURITY always ask, and
-     * DELETE asks unless the user asked for that deletion ([deleteSkips]).
+     * DELETE asks unless the user asked for that single, undoable deletion (see [requiredConfirmation]).
      */
     confirmSend: Boolean = true,
     /** Settings "모델에 보내는 화면 내용: 글자만": false keeps screenshots out of the run (the screen tree still goes). */
@@ -121,8 +125,8 @@ class ToolExecutor(
     val fixedSend: FixedSend? = null,
     /** The app context, for modules that read the phone themselves (see [ToolDeps.context]); null in unit tests. */
     appContext: android.content.Context? = null,
-    /** Settings "AI 안전 검사": the acting model's inline risk declaration counts (see [RiskJudge]); false = keywords only. */
-    private val inlineRisk: Boolean = false,
+    /** How this run's model takes screenshots and names points on them. */
+    private val vision: VisionProfile = VisionProfile.UNSCALED,
     /** Builds the run's tool modules; tests may add one (see [ToolRegistry] for adding a module for real). */
     registry: (ToolDeps) -> List<ToolModule> = ToolRegistry::modules,
 ) {
@@ -175,46 +179,18 @@ class ToolExecutor(
     }
 
     /**
-     * Whether the user's own words in this run ask for a deletion (a delete verb in [userWords]). Deterministic: what
-     * the run read on screens never counts. Never in a routine or card-started run, and never for the helper.
+     * Whether a step's user_authorized may count at all: the user wrote this run's request, and this is not the
+     * helper, which never saw it. It is still only the model's word, so it never spares a card for money, security, or
+     * a permanent or bulk deletion, and a send is checked further ([userAuthorized]).
      */
-    fun userAskedDelete(): Boolean {
-        if (!trustUserAuthorized || helperCall || fixedSend != null) return false
-        val words = userWords.toString()
-        return DELETE_VERBS_CJK.any { it in words } || DELETE_VERBS_EN.containsMatchIn(words)
-    }
+    private fun claimCounts(): Boolean = trustUserAuthorized && !helperCall && fixedSend == null && userWords.isNotBlank()
 
-    /**
-     * Whether the user's own words in this run ask to call this recipient: a call word, and either [number] as a
-     * number of its own or one of [names] as a word of its own ([saysNumber], [saysName]). Asking about a phone
-     * number or the call log, or not to call, is not asking to call. Deterministic like [userAskedDelete].
-     */
-    fun userAskedCall(names: List<String>, number: String): Boolean {
-        if (!trustUserAuthorized || helperCall || fixedSend != null) return false
-        var words = userWords.toString()
-        NOT_A_CALL.forEach { words = words.replace(it, " ") }
-        words = NOT_A_CALL_EN.replace(words, " ")
-        if (CALL_WORDS_CJK.none { it in words } && !CALL_WORDS_EN.containsMatchIn(words)) return false
-        return saysNumber(words, number) || names.any { saysName(words, it) }
-    }
+    /** A phone tool's user_authorized, where it may count. */
+    internal fun userAsked(args: JsonObject): Boolean = args.bool(RiskDeclaration.REQUESTED) == true && claimCounts()
 
-    /**
-     * Whether the user's own words in this run ask for a new alarm; asking to stop, remove or look at one does not
-     * count. The time and the label are the model's, so this holds only while the run has read nothing third-party
-     * that could have chosen them. Deterministic like [userAskedDelete].
-     */
-    fun userAskedAlarm(): Boolean {
-        if (!trustUserAuthorized || helperCall || fixedSend != null || runThirdParty) return false
-        val words = NOT_AN_ALARM.fold(userWords.toString()) { left, phrase -> phrase.replace(left, " ") }
-        return ALARM_WORDS_CJK.any { it in words } || ALARM_WORDS_EN.containsMatchIn(words)
-    }
-
-    /** Whether the user's own words in this run ask to start a timer; as [userAskedAlarm]. */
-    fun userAskedTimer(): Boolean {
-        if (!trustUserAuthorized || helperCall || fixedSend != null || runThirdParty) return false
-        val words = NOT_A_TIMER.fold(userWords.toString()) { left, phrase -> phrase.replace(left, " ") }
-        return TIMER_WORDS_CJK.any { it in words } || TIMER_WORDS_EN.containsMatchIn(words)
-    }
+    /** Whether the user's own words in this run name this recipient: [number], or one of [names] as a word of its own. */
+    internal fun userNamed(names: List<String>, number: String): Boolean =
+        userWords.toString().let { words -> saysNumber(words, number) || names.any { saysName(words, it) } }
 
     /**
      * Whether the user's own words in this run give this contact: [number] (6+ digits) as a number of its own, the
@@ -227,26 +203,6 @@ class ToolExecutor(
             (email == null || norm(email).let { it.isNotEmpty() && it in words })
     }
 
-    /**
-     * A DELETE that may go without a card: the user asked for a deletion ([userAskedDelete]) and the model declares
-     * this one is what they named, a single item (or exactly those named) and recoverable, and no permanent or bulk
-     * word ([RiskGuard.irreversible]) is on the control or its dialog. No judgment (off, slow, failed): the card.
-     */
-    private fun deleteSkips(judgment: RiskJudge.Judgment?, vararg texts: String?): Boolean =
-        judgment != null && judgment.category == RiskCategory.DELETE && judgment.requested && !judgment.bulk &&
-            !judgment.irreversible && userAskedDelete() && !userAskedBulkDelete() &&
-            !RiskGuard.irreversible(*texts, judgment.effect)
-
-    /**
-     * Whether the user's words ask to delete everything or many items ("전부 삭제", "delete all"). Such a request is
-     * carried out one item at a time, and each single delete may look requested and not bulk to the model, so it keeps
-     * the card on every step.
-     */
-    private fun userAskedBulkDelete(): Boolean {
-        val words = norm(userWords.toString())
-        return BULK_WORDS_CJK.any { it in words } || BULK_WORDS_EN.containsMatchIn(words)
-    }
-
     /** True while the delegate helper's call runs: the helper never saw the user's words (see [userAuthorized]). */
     private var helperCall = false
 
@@ -255,9 +211,8 @@ class ToolExecutor(
         ToolDeps(
             device, gate, confirming, files, memory, phone, messaging, routines, connectors,
             runTainted = { runThirdParty }, historyTainted = historyTainted, screen = ScreenModule(), context = appContext,
-            userFixedSend = ::userFixedSend, userAskedDelete = ::userAskedDelete,
-            userAskedCall = ::userAskedCall, userAskedAlarm = ::userAskedAlarm, userAskedTimer = ::userAskedTimer,
-            userGaveContact = ::userGaveContact,
+            userFixedSend = ::userFixedSend, userAsked = ::userAsked, userNamed = ::userNamed,
+            userGaveContact = ::userGaveContact, claimCounts = { claimCounts() && !historyTainted },
         ),
     )
 
@@ -290,6 +245,9 @@ class ToolExecutor(
     }
 
     private var lastRead: ScreenRead? = null
+
+    /** What the last batch's steps named by label turned out to be, by step number; for [RouteRecorder]. */
+    internal val namedControls = HashMap<Int, RouteRecorder.Control>()
 
     /** The pending [ScreenWatch] of the last screen read, if that read ended early; clears it. */
     fun takeWatch(): ScreenWatch? = watch.also { watch = null }
@@ -329,7 +287,7 @@ class ToolExecutor(
     ): ToolResult =
         try {
             if (current != null && call.name in SCREEN_TOOLS && interruptedSinceRead()) return interrupted(onFact)
-            val args = parseArgs(call.argumentsJson)
+            var args = parseArgs(call.argumentsJson)
             if (call.name in TWO_FINGER_TOOLS) checkGestureTarget(args)
             if (current == null && call.name in SCREEN_TOOLS) markThirdParty()
             if (current == null && call.name in SCREEN_TOOLS && namesSpot(call.name, args)) {
@@ -345,6 +303,8 @@ class ToolExecutor(
             ) {
                 throw WithheldScreen(screen)
             }
+            checkDeclared(call.name, args)
+            args = toDisplay(call.name, args, screen?.space)
             dispatch(call, args, CallContext(screen, onFact))
         } catch (e: ScreenInterruptedException) {
             interrupted(onFact)
@@ -359,11 +319,54 @@ class ToolExecutor(
             throw e
         } catch (e: ArgException) {
             error("invalid arguments: ${e.message}")
+        } catch (e: CoordinateRangeException) {
+            error("invalid arguments: ${e.message}. Nothing was done")
         } catch (e: StepFail) {
             error(e.message ?: "failed").copy(fact = e.fact)
         } catch (e: Exception) {
             error(e.message ?: e.toString())
         }
+
+    /** Every judged step says its risk before anything runs, so a batch never stops halfway over a missing one. */
+    private fun checkDeclared(tool: String, args: JsonObject) {
+        if (tool in RiskDeclaration.JUDGED_TOOLS) RiskDeclaration.parse(args, claimNeeded = !helperCall)
+        if (tool == "batch") forEachStep(args) { n, name, step ->
+            try {
+                checkDeclared(name, step)
+            } catch (e: ArgException) {
+                throw ArgException("step $n ($name): ${e.message}")
+            }
+            step
+        }
+    }
+
+    /** [args] with the model's coordinates, inside a batch too, as display pixels. The only place they are converted. */
+    private fun toDisplay(tool: String, args: JsonObject, space: CoordinateSpace?): JsonObject = when {
+        space == null -> args
+        tool == "batch" -> forEachStep(args) { _, name, step -> toDisplay(name, step, space) }
+        tool !in POINT_TOOLS -> args
+        else -> JsonObject(args.mapValues { (key, value) ->
+            when (key) {
+                "x", "x1", "x2" -> args.int(key)?.let { JsonPrimitive(space.xToDisplay(it, key)) }
+                "y", "y1", "y2" -> args.int(key)?.let { JsonPrimitive(space.yToDisplay(it, key)) }
+                "spread_px" -> (value as? JsonPrimitive)?.takeUnless { it.isString }?.let { args.int(key) }?.takeIf { it > 0 }
+                    ?.let { JsonPrimitive(space.spanToDisplay(it)) }
+                else -> null
+            } ?: value
+        })
+    }
+
+    /** A batch's [args] with each well-formed step's arguments replaced by [change]; the batch reports the others itself. */
+    private fun forEachStep(args: JsonObject, change: (n: Int, tool: String, step: JsonObject) -> JsonObject): JsonObject {
+        val actions = args["actions"] as? JsonArray ?: return args
+        val changed = actions.mapIndexed { i, action ->
+            val step = action as? JsonObject
+            val tool = (step?.get("tool") as? JsonPrimitive)?.content
+            if (step == null || tool == null || tool !in BATCH_TOOLS) action
+            else JsonObject(step + ("args" to change(i + 1, tool, step["args"] as? JsonObject ?: JsonObject(emptyMap()))))
+        }
+        return JsonObject(args + ("actions" to JsonArray(changed)))
+    }
 
     /** Routes the call to the first module that takes it (a module refuses a tool this run does not offer). */
     private suspend fun dispatch(call: InputItem.FunctionCall, args: JsonObject, context: ToolContext): ToolResult {
@@ -390,7 +393,7 @@ class ToolExecutor(
      * interruption count, the element a step acted on, the app last launched and the settle after each step.
      */
     private inner class ScreenModule : ToolModule {
-        override val specs: List<ToolSpec> get() = ScreenToolSpecs.all
+        override val specs: List<ToolSpec> = ScreenToolSpecs.all(vision.format, screenshots)
 
         override suspend fun run(name: String, args: JsonObject, context: ToolContext): ToolResult {
             val current = context.screen
@@ -503,6 +506,8 @@ class ToolExecutor(
         args: JsonObject,
         screenOrNull: CompressedScreen?,
         live: CompressedScreen? = null,
+        /** The screen the model read its coordinates from; a batch's later steps run on newer ones. */
+        aimed: CompressedScreen? = screenOrNull,
         onPartial: suspend (ActionFact) -> Unit,
     ): String? {
         actedOn = null
@@ -513,10 +518,9 @@ class ToolExecutor(
                 val seen = need(screenOrNull)
                 val before = liveScreen(live)
                 val initial = liveTarget(args, seen, before)
-                // A point, or an element with no label, is also judged by what is around it.
                 val atPoint = args.int("index") == null
-                val judgeAround = atPoint || initial.index?.let { before.fullLabels[it] }.isNullOrBlank()
-                val gate = allowed(tool, initial.index, before, args, if (judgeAround) initial.x to initial.y else null)
+                if (atPoint) checkPoint(initial.x, initial.y, need(aimed), before, harmless = RiskDeclaration.parse(args, claimNeeded = false).category == null)
+                val gate = allowed(tool, initial.index, before, args)
                 if (gate == Gate.DENIED) return null
                 // A confirmation already re-read the screen. A change while the card was up precedes the tap.
                 val now = if (gate == Gate.PASSED) before else checkNotNull(lastRead).screen
@@ -532,13 +536,14 @@ class ToolExecutor(
                     fresh
                 }
                 actedOn = now
-                // An element is clicked as itself first (works under the touch blocker); a point, or an element
-                // that cannot be clicked that way, gets a real touch.
+                // A point is touched where the model looked. An element named by number is clicked as itself first
+                // (works under the touch blocker), with a real touch when it cannot be.
                 val long = tool == "long_press"
-                val clicked = t.index?.let { now.elements[it] }?.let { device.click(it, long) } == true
+                val clicked = !atPoint && t.index?.let { now.elements[it] }?.let { device.click(it, long) } == true
+                val (x, y) = if (atPoint) offEdge(t, now) else t.x to t.y
                 // Never a second touch on something the user confirmed: that could send or pay twice.
-                if (clicked && !long && gate == Gate.PASSED) clickFallback = t.x to t.y
-                val ok = clicked || if (long) device.longPress(t.x, t.y) else device.tap(t.x, t.y)
+                if (clicked && !long && gate == Gate.PASSED) clickFallback = x to y
+                val ok = clicked || if (long) device.longPress(x, y) else device.tap(x, y)
                 if (!ok) throw StepFail("$tool failed")
                 tappedIndex = t.index
             }
@@ -552,16 +557,8 @@ class ToolExecutor(
                 if (isSensitiveField(node)) throw StepFail("card or ID number field — use hand_to_user")
                 if (!node.editable) throw StepFail("element [$asked] is not editable")
                 val text = args.requireStr("text")
-                // A field whose label reads as a send ("Send a message") asks with the text on the card, so the user
-                // never approves a send without seeing what goes.
-                val gated = allowed(tool, index, now, args, typed = text)
-                if (gated == Gate.DENIED) return null
-                if (args.bool("submit") == true && !userAuthorized(args, now, index, text) &&
-                    gated != Gate.CONFIRMED_SEND && !isSearchField(node) &&
-                    !confirmOnScreen(now, RiskCategory.SEND, tr("Type and send: ", "입력 후 전송: ") + quotedSend(text))
-                ) {
-                    return null
-                }
+                // The card shows the whole text, so the user never approves a send without seeing what goes.
+                if (allowed(tool, index, now, args, typed = text) == Gate.DENIED) return null
                 if (!device.setText(node, text)) throw StepFail("$tool failed")
                 if (args.bool("submit") == true) {
                     onPartial(ActionFact.Dispatched(tool, canObserve = false))
@@ -585,11 +582,16 @@ class ToolExecutor(
                 val y1 = args.requireInt("y1")
                 val x2 = args.requireInt("x2")
                 val y2 = args.requireInt("y2")
-                // A swipe that barely moves lands as a tap and is judged like one; a real swipe may be a slider
-                // ("밀어서 결제"), so its start element and container are judged, never the text around it.
                 val now = liveScreen(live)
+                // A swipe that barely moves lands as a tap, and one with a risk is a slider: what it starts on must
+                // still be there. Any other only scrolls, so the same app is enough.
                 val asTap = hypot((x2 - x1).toDouble(), (y2 - y1).toDouble()) < TAP_SLOP_PX
-                if (allowed(tool, pointTarget(x1, y1, now).index, now, args, x1 to y1, swipe = !asTap) == Gate.DENIED) return null
+                val harmless = RiskDeclaration.parse(args, claimNeeded = false).category == null
+                if (asTap || !harmless) checkPoint(x1, y1, need(aimed), now, harmless)
+                else if (!sameView(need(aimed), now)) throw StaleTarget(now)
+                val gate = allowed(tool, pointTarget(x1, y1, now).index, now, args, touches = asTap)
+                if (gate == Gate.DENIED) return null
+                if (gate != Gate.PASSED && !sameContact(x1, y1, now, checkNotNull(lastRead).screen)) throw StaleTarget(checkNotNull(lastRead).screen)
                 if (!device.swipe(x1, y1, x2, y2, duration)) throw StepFail("$tool failed")
             }
             "pinch" -> {
@@ -599,7 +601,8 @@ class ToolExecutor(
                     "out" -> false
                     else -> throw ArgException("zoom must be in or out")
                 }
-                liveScreen(live)
+                val now = liveScreen(live)
+                if (!sameView(need(aimed), now)) throw StaleTarget(now)
                 if (!device.pinch(args.requireInt("x"), args.requireInt("y"), zoomIn)) throw StepFail("$tool failed")
             }
             in TWO_FINGER_TOOLS -> return twoFingerStep(tool, args, need(screenOrNull), live, seenInterruptions ?: device.interruptions())
@@ -663,15 +666,13 @@ class ToolExecutor(
             // Each check needs its own capture: a past success cannot authorize a new view in the same app.
             val visible = requireVisible(fresh, freshCapture = true)
             if (visible !== fresh) throw StaleTarget(visible)
-            if (before.packageName != fresh.packageName ||
-                before.displayWidth != fresh.displayWidth || before.displayHeight != fresh.displayHeight ||
-                plan.starts.any { (x, y) -> !sameContact(x, y, before, fresh) }
+            if (!sameView(before, fresh) || plan.starts.any { (x, y) -> !sameContact(x, y, before, fresh) }
             ) throw StaleTarget(fresh)
         }
         fun confirmations(screen: CompressedScreen): List<Confirmation> {
             val contacts = plan.starts.map { (x, y) -> pointTarget(x, y, screen) }
             val checks = contacts.mapNotNull { contact ->
-                requiredConfirmation(tool, contact.index, screen, args, contact.x to contact.y, swipe = plan.travelPx >= TAP_SLOP_PX)
+                requiredConfirmation(tool, contact.index, screen, args)
             }
             // Two distinct buttons can have the same label. Show which contact lands on each.
             if (checks.size == 2 && checks[0].control == checks[1].control &&
@@ -687,7 +688,7 @@ class ToolExecutor(
         checkScreen(seen, now)
         val checks = confirmations(now)
         if (checks.isNotEmpty()) {
-            val strongest = checks.maxBy { RiskCombine.rank(it.category) }
+            val strongest = checks.minBy { it.category }
             val summary = (listOfNotNull(strongest.effect) + checks.map { it.control }.distinct()).joinToString("\n")
             if (!confirming.confirm(strongest.category, summary)) return null
             // A confirmation can remain on screen while the app or controls under the two fingers change.
@@ -699,8 +700,9 @@ class ToolExecutor(
         checkSession()
         if (!device.executeTwoFinger(plan, duration.toLong())) throw StepFail("$tool failed")
         return if (plan is TwoFingerGesture.Rotation) {
-            val (left, right) = plan.starts
-            "OK — pivot (${plan.cx}, ${plan.cy}), finger starts $left and $right"
+            fun shown(p: Pair<Int, Int>) = seen.space?.let { it.xFromDisplay(p.first) to it.yFromDisplay(p.second) } ?: p
+            val (left, right) = plan.starts.map(::shown)
+            "OK — pivot ${shown(plan.cx to plan.cy)}, finger starts $left and $right"
         } else "OK"
     }
 
@@ -747,7 +749,7 @@ class ToolExecutor(
 
     private fun need(screen: CompressedScreen?): CompressedScreen = screen ?: throw StepFail("no screen")
 
-    private enum class Gate { DENIED, PASSED, CONFIRMED_SEND, CONFIRMED_OTHER }
+    private enum class Gate { DENIED, PASSED, CONFIRMED }
 
     /**
      * A card number, CVC or resident registration number field: only the user types these. Judged by what
@@ -756,12 +758,6 @@ class ToolExecutor(
     private fun isSensitiveField(node: UiNode): Boolean {
         val hay = listOfNotNull(node.hint, node.contentDescription, node.viewId).joinToString(" ").lowercase()
         return SENSITIVE_FIELD.containsMatchIn(hay)
-    }
-
-    private fun isSearchField(node: UiNode): Boolean {
-        val hay = listOfNotNull(node.contentDescription, node.hint, node.viewId, node.className)
-            .joinToString(" ").lowercase()
-        return SEARCH_MARKERS.any { it in hay }
     }
 
     /**
@@ -868,11 +864,73 @@ class ToolExecutor(
     }
 
     /** The smallest element containing (x, y), if any. */
-    private fun pointTarget(x: Int, y: Int, screen: CompressedScreen): Target {
-        val hit = screen.elements.entries
-            .filter { (_, n) -> x >= n.bounds.left && x < n.bounds.right && y >= n.bounds.top && y < n.bounds.bottom }
-            .minByOrNull { (_, n) -> (n.bounds.right - n.bounds.left).toLong() * (n.bounds.bottom - n.bounds.top) }
-        return Target(x, y, hit?.key)
+    private fun pointTarget(x: Int, y: Int, screen: CompressedScreen): Target = Target(x, y, screen.elementAt(x, y))
+
+    /** The same app on a display of the same shape: less than that, and the model's coordinates mean nothing here. */
+    private fun sameView(seen: CompressedScreen, now: CompressedScreen): Boolean =
+        seen.packageName == now.packageName && seen.displayWidth == now.displayWidth && seen.displayHeight == now.displayHeight
+
+    /**
+     * Accessibility checks a point the model chose on [seen], it never chooses another: [StaleTarget] unless what is
+     * there on [now] is still the same. Where neither screen lists anything, the picture is all there is and it goes.
+     */
+    private fun checkPoint(x: Int, y: Int, seen: CompressedScreen, now: CompressedScreen, harmless: Boolean) {
+        if (lastRead?.tree?.ownAppInFront == true) {
+            throw StepFail("OpenPhoneUse's own screen is in front and is not operated; open the app you need")
+        }
+        if (!sameView(seen, now) || !samePoint(x, y, seen, now, harmless)) throw StaleTarget(now)
+        // A PIN or password typed key by key on the keyboard is still typing a secret.
+        val focused = now.elements.values.any { it.focused && (it.password || isPasswordField(it) || isSensitiveField(it)) }
+        if (focused && now.keyboardOpen && now.elementAt(x, y) == null) throw StepFail("password, card or ID field — use hand_to_user")
+    }
+
+    private fun samePoint(x: Int, y: Int, seen: CompressedScreen, now: CompressedScreen, harmless: Boolean): Boolean {
+        val was = seen.elementAt(x, y)
+        val here = now.elementAt(x, y)
+        if (was == null && here == null) return samePage(seen, now)
+        if (was == null || here == null) return false
+        val old = seen.elements.getValue(was)
+        val new = now.elements.getValue(here)
+        if (old.windowId != new.windowId || old.viewId != new.viewId) return false
+        // A clock or counter on a harmless control ticks; on one that pays, the number is what matters.
+        val ticked = harmless && old.path == new.path && old.className == new.className && old.bounds == new.bounds &&
+            noDigits(seen.fullLabels[was]) == noDigits(now.fullLabels[here])
+        if (!ticked && sameElement(was, seen, now) != here) return false
+        // "Delete" in every row, or an icon with no label, looks the same after a scroll: its row must match too.
+        val label = seen.fullLabels[was]
+        val named = !label.isNullOrBlank() && seen.fullLabels.values.count { it == label } == 1
+        return named || beside(y, seen) == beside(y, now)
+    }
+
+    /** With nothing listed at a point, the rest of the page must still be mostly what the model saw around it. */
+    private fun samePage(seen: CompressedScreen, now: CompressedScreen): Boolean {
+        fun names(s: CompressedScreen) = s.fullLabels.values.mapNotNullTo(HashSet()) { l -> noDigits(l).ifBlank { null } }
+        val before = names(seen)
+        return before.isEmpty() || before.count(names(now)::contains) * 2 >= before.size
+    }
+
+    /** The labels standing at height [y], digits aside; taller areas such as a whole list are not a row. */
+    private fun beside(y: Int, screen: CompressedScreen): List<String> = screen.elements.keys.mapNotNull { i ->
+        val b = screen.touchable(i)
+        screen.fullLabels[i]?.let(::noDigits)?.takeIf { y in b.top until b.bottom && b.bottom - b.top < screen.displayHeight / ROW_SHARE }
+    }
+
+    private fun noDigits(label: String?): String = label.orEmpty().replace(DIGITS, "")
+
+    /**
+     * [target]'s point pulled inside the control it hit when it landed on its very edge, where a touch is easily lost
+     * to the neighbour. It stays on that control, or where it was.
+     */
+    private fun offEdge(target: Target, screen: CompressedScreen): Pair<Int, Int> {
+        val asIs = target.x to target.y
+        val index = target.index?.takeIf { screen.elements.getValue(it).isActionable } ?: return asIs
+        val b = screen.touchable(index)
+        fun inside(v: Int, from: Int, until: Int): Int {
+            val inset = minOf((EDGE_INSET_DP * screen.density).toInt(), (until - from) / 4)
+            return v.coerceIn(from + inset, until - 1 - inset)
+        }
+        val moved = inside(target.x, b.left, b.right) to inside(target.y, b.top, b.bottom)
+        return if (screen.elementAt(moved.first, moved.second) == index) moved else asIs
     }
 
     private fun element(index: Int, screen: CompressedScreen): UiNode =
@@ -887,44 +945,36 @@ class ToolExecutor(
         index: Int?,
         screen: CompressedScreen,
         args: JsonObject,
-        /** The touched point when the label alone may not tell (see [PointRisk]). */
-        point: Pair<Int, Int>? = null,
-        /** [point] starts a swipe: only its element and container are judged. */
-        swipe: Boolean = false,
         /** type_text's text: shown on the card, and what user_authorized is checked against. */
         typed: String? = null,
+        /** False for a swipe that only moves across the screen. */
+        touches: Boolean = true,
     ): Gate {
-        val check = requiredConfirmation(tool, index, screen, args, point, swipe, typed) ?: return Gate.PASSED
-        return when {
-            !confirmOnScreen(screen, check.category, check.summary) -> Gate.DENIED
-            check.category == RiskCategory.SEND -> Gate.CONFIRMED_SEND
-            else -> Gate.CONFIRMED_OTHER
-        }
+        val check = requiredConfirmation(tool, index, screen, args, typed, touches) ?: return Gate.PASSED
+        return if (confirmOnScreen(screen, check.category, check.summary)) Gate.CONFIRMED else Gate.DENIED
     }
 
+    /**
+     * The card this step needs, or null. The model's own declaration decides what the step is ([RiskDeclaration]); no
+     * word on the screen does. Money, security, and permanent or bulk deletion always ask. The rest ask unless the user
+     * asked for exactly that step, as far as the run may take the model's word for it. Only Android's own install and
+     * permission dialogs are recognised here, by package.
+     */
     private fun requiredConfirmation(
-        tool: String, index: Int?, screen: CompressedScreen, args: JsonObject, point: Pair<Int, Int>?,
-        swipe: Boolean, typed: String? = null,
+        tool: String, index: Int?, screen: CompressedScreen, args: JsonObject, typed: String? = null, touches: Boolean = true,
     ): Confirmation? {
-        val label = index?.let { screen.fullLabels[it] }
-        var (match, context) = classify(tool, index, label, screen)
-        var name = label?.takeIf { it.isNotBlank() }?.let { preview(it, LABEL_PREVIEW_CHARS) } ?: index?.let { "[$it]" } ?: "<unlabeled>"
-        if (match == null && point != null) {
-            PointRisk.judge(screen, point.first, point.second, swipe)?.let {
-                match = RiskMatch(it.category, it.strong)
-                context = it.context
-                name = preview(it.name, LABEL_PREVIEW_CHARS)
-            }
-        }
-        // The model's own declaration may add risk or clear a weak keyword hit; without one the keywords decide alone.
-        val judgment = if (inlineRisk && !replaying && RiskJudge.judges(tool, screen.packageName)) RiskJudge.fromArgs(args) else null
-        val cat = RiskCombine.combine(match, judgment) ?: return null
-        val needsConfirm = when (cat) {
+        val declared = RiskDeclaration.parse(args, claimNeeded = false)
+        val surface = if (touches && SystemSurface.asks(screen.packageName)) RiskCategory.SECURITY else null
+        val category = severer(declared.category, surface) ?: return null
+        val claimed = declared.requested && claimCounts() && tool !in TWO_FINGER_TOOLS
+        val asks = when (category) {
+            RiskCategory.MONEY, RiskCategory.SECURITY -> true
+            RiskCategory.DELETE -> !(claimed && declared.singleUndoable)
             RiskCategory.SEND -> tool in TWO_FINGER_TOOLS || !userAuthorized(args, screen, index.takeIf { typed != null }, typed)
-            RiskCategory.DELETE -> tool in TWO_FINGER_TOOLS || !deleteSkips(judgment, label, context, name, screen.packageName)
-            else -> true
+            // Also in a routine the user saved: a setting it was made to change is not a surprise.
+            RiskCategory.CHANGE -> !declared.requested || helperCall
         }
-        return if (needsConfirm) Confirmation(cat, cardControl(tool, name, context, typed), judgment?.effect) else null
+        return if (asks) Confirmation(category, cardControl(tool, index, screen, typed), declared.effect) else null
     }
 
     private suspend fun confirmOnScreen(before: CompressedScreen, category: RiskCategory, summary: String): Boolean {
@@ -936,29 +986,15 @@ class ToolExecutor(
         return true
     }
 
-    /**
-     * A generic affirmative ("확인", "OK", ...) says nothing by itself, so for a tap on one the
-     * non-actionable text of the same window (the dialog's message) decides the category. The
-     * second value is that context text when it was what decided, else null.
-     */
-    private fun classify(tool: String, index: Int?, label: String?, screen: CompressedScreen): Pair<RiskMatch?, String?> {
-        val own = RiskGuard.match(label, screen.packageName)
-        if (tool == "type_text" || index == null || label == null) return own to null
-        if (GENERIC_AFFIRMATIVES.none { it.equals(label.trim(), ignoreCase = true) }) return own to null
-        val windowId = screen.elements[index]?.windowId ?: return own to null
-        val context = screen.elements.entries
-            .filter { (i, n) -> i != index && n.windowId == windowId && !n.isActionable }
-            .mapNotNull { (i, _) -> screen.fullLabels[i] }
-            .joinToString(" ")
-        // The button's word goes along ("Allow" + "...wants to access your account"); the field-clear exemption
-        // is for a button's own label only, never for a dialog's text.
-        val fromContext = RiskGuard.match("$label $context", screen.packageName, allowFieldClear = false) ?: return own to null
-        return fromContext to context
-    }
-
-    /** Describes one touched control under the confirmation card's effect. */
-    private fun cardControl(tool: String, name: String, context: String?, typed: String?): String {
-        val dialog = context?.let { " — \"${preview(it, CONTEXT_PREVIEW_CHARS)}\"" }.orEmpty()
+    /** Describes the touched control under the card's effect, as the screen shows it, with the message of its dialog. */
+    private fun cardControl(tool: String, index: Int?, screen: CompressedScreen, typed: String?): String {
+        val name = index?.let { i -> screen.fullLabels[i]?.takeIf(String::isNotBlank)?.let { preview(it, LABEL_PREVIEW_CHARS) } ?: "[$i]" }
+            ?: tr("a spot with no label", "이름 없는 곳")
+        val window = index?.let { screen.elements.getValue(it).windowId }?.takeIf { it in screen.dialogWindows }
+        val message = window?.let { w ->
+            screen.elements.filterValues { it.windowId == w && !it.isActionable }.keys.mapNotNull { screen.fullLabels[it] }.joinToString(" ")
+        }
+        val dialog = message?.takeIf { it.isNotBlank() }?.let { " — \"${preview(it, CONTEXT_PREVIEW_CHARS)}\"" }.orEmpty()
         val text = typed?.let { " — " + quotedSend(it) }.orEmpty()
         return "$tool: $name$dialog$text"
     }
@@ -966,16 +1002,19 @@ class ToolExecutor(
     // ---- batch --------------------------------------------------------------------------------
 
     /**
-     * Replays a saved route ([actions], batch steps naming elements by label; see RouteReplay). Labels must match
-     * exactly, and no step carries the model's risk judgment, so the keyword checks decide alone: a replay never
-     * clears a card the step would get from the keywords.
+     * Replays a saved route ([actions], batch steps naming elements by label; see RouteReplay). Each step carries the
+     * risk it was declared with and goes through the same gate; a route saved without one does not run. The label must
+     * match exactly, in the same app, and never in a dialog: there a harmless "OK" can mean something else today.
      */
     suspend fun replayRoute(actions: JsonArray, current: CompressedScreen?, onFact: suspend (ActionFact) -> Unit = {}): ToolResult {
         actionSession = device.interruptions()
         val screen = current ?: requireVisible(readNow())
         replaying = true
         try {
-            return batch(JsonObject(mapOf("actions" to actions)), screen, CallContext(screen, onFact)).copy(deviceTool = true)
+            val args = JsonObject(mapOf("actions" to actions))
+            checkDeclared("batch", args)
+            // A route keeps its swipes as shares of the display (see RouteRecorder), whatever the model's own format.
+            return batch(toDisplay("batch", args, CoordinateSpace.normalized(screen)), screen, CallContext(screen, onFact)).copy(deviceTool = true)
         } finally {
             replaying = false
         }
@@ -995,6 +1034,7 @@ class ToolExecutor(
                 checkGestureTarget(step["args"] as? JsonObject)
             }
         }
+        namedControls.clear()
         val lines = ArrayList<String>()
         var sent = 0
         var stop: ActionFact? = null
@@ -1047,6 +1087,8 @@ class ToolExecutor(
                         lines += "$n. $tool: STOPPED: $reason"
                         return batchResult(result.copy(output = lines.joinToString("\n") + "\n\n" + result.output))
                     }
+                    if (replaying && !sameControl(stepArgs, seen, found)) throw StaleTarget(seen)
+                    namedControls[n] = RouteRecorder.Control.of(seen, found)
                     stepArgs = JsonObject(stepArgs + ("index" to JsonPrimitive(found)))
                 } else if (n >= 2) {
                     val next = refresh(afterTool = acted, baseline = working)
@@ -1066,7 +1108,9 @@ class ToolExecutor(
                     }
                     working = fresh
                 }
-                val result = runStep(tool, stepArgs, working, live = if (n >= 2 || target != null) working else null) { fact ->
+                // A replay's swipes were not aimed at this screen; they only scroll (RouteRecorder keeps no other).
+                val aimed = if (replaying) working else current
+                val result = runStep(tool, stepArgs, working, live = if (n >= 2 || target != null) working else null, aimed = aimed) { fact ->
                     context.recordFact(ActionFact.Batch(sent, actions.size, fact, readable = false))
                 }
                 if (result == null) {
@@ -1108,6 +1152,12 @@ class ToolExecutor(
         }
         if (stop != null) context.recordFact(ActionFact.Batch(sent, actions.size, stop, readable = false))
         return batchResult(screenResult(lines.joinToString("\n"), finalScreen ?: refresh(afterTool = acted, baseline = working)))
+    }
+
+    /** Whether element [index] of [screen] is the control a route's step was recorded on (see RouteRecorder). */
+    private fun sameControl(step: JsonObject, screen: CompressedScreen, index: Int): Boolean {
+        val live = RouteRecorder.Control.of(screen, index)
+        return !live.inDialog && live.app == step.str(RouteRecorder.APP) && live.view == step.str(RouteRecorder.VIEW)
     }
 
     /**
@@ -1162,8 +1212,8 @@ class ToolExecutor(
 
     private suspend fun screenshotTool(): ToolResult {
         if (!screenshots) return error("screenshots are off in settings (text only); use get_screen")
-        val (screen, shot) = checkedScreen(readNow(), Capture.PLAIN)
-        return ToolResult("OK\n\n# Screen\n${screen.text}", screen, shot, null, fact = ActionFact.Read)
+        val (screen, shot) = checkedScreen(readNow(), Capture.IMAGE)
+        return shown("OK\n\n# Screen\n", screen, shot)
     }
 
     // ---- results ------------------------------------------------------------------------------
@@ -1240,44 +1290,41 @@ class ToolExecutor(
     private suspend fun screenResult(head: String, screen: CompressedScreen): ToolResult {
         val prefix = if (head.isEmpty()) "# Screen\n" else "$head\n\n# Screen\n"
         return try {
-            val (visible, image) = checkedScreen(screen, if (screenshots) Capture.MARKED else Capture.PROBE)
-            ToolResult(prefix + visible.text, visible, image, null, fact = ActionFact.Read)
+            val (visible, image) = checkedScreen(screen, if (screenshots) Capture.IMAGE else Capture.PROBE)
+            shown(prefix, visible, image)
         } catch (e: WithheldScreen) {
             withheldResult(prefix, e.screen)
         }
     }
 
-    /**
-     * The screenshot that goes with every screen read (vision first): each listed element that can be acted on is
-     * outlined and tagged with its number, so what the model sees matches the list it acts by.
-     */
-    private suspend fun markedScreenshot(screen: CompressedScreen): ByteArray? {
-        val start = System.nanoTime()
-        return device.markedScreenshot(marks(screen)).also { clock.shot(sinceMs(start)) }
+    /** [screen] as the model gets it: its text in the space of exactly [image], which later coordinates are read in. */
+    private fun shown(prefix: String, screen: CompressedScreen, image: Screenshot?): ToolResult {
+        val size = image?.size ?: vision.limits.fit(screen.displayWidth, screen.displayHeight)
+        val shown = screen.shownIn(CoordinateSpace(vision.format, size, ImageSize(screen.displayWidth, screen.displayHeight)))
+        return ToolResult(prefix + shown.shownText, shown, image?.jpeg, null, fact = ActionFact.Read)
     }
 
-    /** The elements a marked screenshot tags: the actionable ones, or every listed one on a screen with none. */
-    private fun marks(screen: CompressedScreen): List<ScreenMark> {
-        val tagged = screen.elements.filterValues { it.isActionable }.ifEmpty { screen.elements }
-        return tagged.entries.take(MAX_MARKS).map { (i, n) ->
-            ScreenMark(i, (n.uncovered ?: n.bounds).clippedTo(screen.displayWidth, screen.displayHeight))
-        }
-    }
+    /** OpenAI's image `detail` for this run's screenshots, or null. */
+    val imageDetail: String? get() = vision.detail
 
-    private enum class Capture { PROBE, MARKED, PLAIN }
+    private enum class Capture { PROBE, IMAGE }
 
     /** A past success cannot authorize a new view in the same app. Each published image doubles as its check. */
     private suspend fun checkedScreen(
-        screen: CompressedScreen, capture: Capture, retryFor: String? = null,
-    ): Pair<CompressedScreen, ByteArray?> {
+        screen: CompressedScreen, capture: Capture, retryFor: String? = null, turned: Boolean = false,
+    ): Pair<CompressedScreen, Screenshot?> {
         val pkg = screen.packageName
         val read = lastRead
         read?.captureSucceeded = false
         if (protectedApps[pkg] == true) throw WithheldScreen(screen)
         val image = when (capture) {
             Capture.PROBE -> null
-            Capture.MARKED -> markedScreenshot(screen)
-            Capture.PLAIN -> device.screenshot()
+            Capture.IMAGE -> System.nanoTime().let { start -> device.screenshot(vision.limits).also { clock.shot(sinceMs(start)) } }
+        }
+        // The phone turned between the read and the capture: the picture and the list do not belong together.
+        if (image != null && (image.size.width > image.size.height) != (screen.displayWidth > screen.displayHeight)) {
+            if (turned) throw WithheldScreen(screen)
+            return checkedScreen(readNow(), capture, retryFor, turned = true)
         }
         val visible = if (capture == Capture.PROBE) device.canCaptureScreen() else image != null
         if (visible) {
@@ -1347,9 +1394,6 @@ class ToolExecutor(
     }
 
     companion object {
-        /** At most this many tags on a marked screenshot; past it they hide the screen they label. */
-        private const val MAX_MARKS = 120
-
         private const val PROTECTED_RETRY_MS = 400L
         private const val CAPTURE_FAILED = "Screen capture failed. Call get_screen to check again before acting."
 
@@ -1371,10 +1415,6 @@ class ToolExecutor(
 
         /** Whitespace collapsed to single spaces, trimmed, lower case (comparing sent text with the user's words). */
         private fun norm(s: String) = s.replace(Regex("\\s+"), " ").trim().lowercase()
-
-        /** Delete verbs in the user's own words (normalized, see [norm]) that make a DELETE skippable ([userAskedDelete]). */
-        private val DELETE_VERBS_CJK = listOf("삭제", "지워", "지우", "제거", "없애", "빼줘", "빼 줘", "削除", "删除", "刪除")
-        private val DELETE_VERBS_EN = Regex("""(?<![a-z])(?:delete|remove|erase|clear)""")
 
         /** A phone number as people write it inside a sentence: digits with spaces, dashes, dots or brackets between them. */
         private val NUMBER_TOKEN = Regex("""\+?[0-9][0-9 ().\-]*[0-9]""")
@@ -1409,57 +1449,19 @@ class ToolExecutor(
             return false
         }
 
-        /** Phrases with a call word in them that ask about calls, or not to call, instead of asking to place one. */
-        private val NOT_A_CALL = listOf(
-            "전화번호", "전화 번호", "통화 기록", "통화기록", "통화 내역", "통화내역", "부재중", "전화 왔", "전화왔", "전화 온", "전화온",
-            "전화하지", "전화 하지", "통화하지", "통화 하지", "전화했", "전화 했", "통화했", "통화 했", "전화받", "전화 받", "통화 녹음", "통화녹음",
-            "電話番号", "着信", "电话号码", "電話號碼", "未接", "phone number", "call log", "call history", "missed call",
-        )
-        private val NOT_A_CALL_EN = Regex("""(?<![a-z])(?:don['’]?t|do not|never|did(?:n['’]?t)?)(?![a-z])[^.?!]*?(?<![a-z])call""")
-        private val CALL_WORDS_CJK = listOf(
-            "전화", "통화", "걸어줘", "걸어 줘", "걸어주", "걸어 주", "걸어봐", "걸어 봐", "電話", "かけて", "电话", "打给", "打給", "拨打", "撥打",
-        )
-        private val CALL_WORDS_EN = Regex("""(?<![a-z])(?:call|dial)(?![a-z])""")
-
-        /** Asking to stop, remove or look at an alarm is not asking for a new one; these are taken out before the alarm words are looked for. */
-        private val NOT_AN_ALARM = listOf(
-            Regex("""알람[을은이도]?\s*(?:좀\s*|다\s*|모두\s*|전부\s*)*(?:꺼|끄|삭제|지워|지우|취소|해제|없애|몇|언제|있|확인|보여|알려)"""),
-            Regex("""(?:アラーム|目覚まし)[をはが]?\s*(?:消|止|解除|キャンセル|削除|オフ)"""),
-            Regex("""(?:关闭|取消|删除|關閉|刪除|停止)[^,.。，]{0,6}(?:闹钟|鬧鐘)"""),
-            Regex("""(?<![a-z])(?:cancel|delete|remove|dismiss|turn off|disable|stop|snooze|next|what|when|which|any)(?![a-z])[a-z ]{0,20}alarm"""),
-        )
-        private val ALARM_WORDS_CJK = listOf("알람", "깨워", "모닝콜", "アラーム", "目覚まし", "起こして", "闹钟", "鬧鐘", "叫醒")
-        private val ALARM_WORDS_EN = Regex("""(?<![a-z])(?:alarms?|wake)(?![a-z])""")
-
-        /** The same for a timer. */
-        private val NOT_A_TIMER = listOf(
-            Regex("""타이머[를은이도]?\s*(?:좀\s*|다\s*|모두\s*|전부\s*)*(?:꺼|끄|취소|중지|멈|정지|삭제|지워|지우|해제|없애|얼마|몇|확인)"""),
-            Regex("""タイマー[をはが]?\s*(?:消|止|解除|キャンセル|削除|オフ)"""),
-            Regex("""(?:关闭|取消|删除|關閉|刪除|停止|暂停|暫停)[^,.。，]{0,6}(?:计时|計時|定时)"""),
-            Regex("""(?<![a-z])(?:cancel|delete|remove|dismiss|stop|pause|reset|turn off|how much|how long)(?![a-z])[a-z ]{0,20}timer"""),
-        )
-        private val TIMER_WORDS_CJK = listOf("타이머", "タイマー", "计时", "計時", "定时", "倒计时")
-        private val TIMER_WORDS_EN = Regex("""(?<![a-z])(?:timers?|countdown)(?![a-z])""")
-
-        /** Words for "all / many" in the user's request that make a delete bulk ([userAskedBulkDelete]). */
-        private val BULK_WORDS_CJK = listOf(
-            "전부", "모두", "모든", "싹 ", "싹다", "다 지", "다 삭제", "다 없애", "다 제거", "다 빼", "다지워", "다삭제",
-            "全部", "すべて", "全て", "所有",
-        )
-        private val BULK_WORDS_EN = Regex("""(?<![a-z])(?:all|every|everything|each)(?![a-z])""")
-
         private val SENSITIVE_FIELD = Regex(
             """카드\s*번호|주민\s*(등록)?\s*번호|보안\s*코드|외국인\s*등록\s*번호|(?<![a-z])(cvc|cvv|card[\s_-]*(number|no)|security[\s_-]*code|ssn)(?![a-z])""",
         )
-        private val SEARCH_MARKERS = listOf("검색", "찾기", "search", "query", "url_bar", "location_bar", "omnibox")
+        private val DIGITS = Regex("[0-9]")
+
+        /** A row is less than this share of the screen's height (see [beside]). */
+        private const val ROW_SHARE = 4
+        private const val EDGE_INSET_DP = 8
         private const val MAX_WAIT_MS = 5000
         private const val DEFAULT_SWIPE_MS = 300
 
         /** Swipes shorter than this land as taps, and the risk gate judges them as taps. */
         private const val TAP_SLOP_PX = 24.0
-        private val GENERIC_AFFIRMATIVES = listOf(
-            "확인", "예", "네", "계속", "동의", "허용", "OK", "Yes", "Continue", "Confirm", "Done", "Accept", "Allow",
-        )
         private const val INTERRUPTED = "the user used voice input, so the screen may have changed and element numbers are stale."
         private val DIRECTIONS = setOf("up", "down", "left", "right")
         private val KEYS = mapOf(
@@ -1472,6 +1474,8 @@ class ToolExecutor(
         private const val STALE = "the screen changed since you read it, so element numbers are stale; choose again on the screen below."
         private val TWO_FINGER_TOOLS = setOf("rotate", "two_finger_swipe")
         private val COORDINATE_GESTURES = setOf("swipe", "pinch") + TWO_FINGER_TOOLS
+        /** Tools whose arguments hold coordinates. */
+        private val POINT_TOOLS = COORDINATE_GESTURES + setOf("tap", "long_press")
         private val SCREEN_TOOLS = setOf("tap", "long_press", "type_text", "scroll", "batch") + COORDINATE_GESTURES
         /** Tools that act on or read the phone screen; their results carry deviceTool=true. */
         val DEVICE_TOOLS: Set<String> = setOf(

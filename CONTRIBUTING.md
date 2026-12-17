@@ -130,11 +130,11 @@ Paths are relative to `app/src/main/java/com/phoneuse/`. Tests mirror the same p
 
 | Package | What lives there |
 |---|---|
-| `agent` | `AgentLoop` (the run loop, speculation), `AgentPrompt`, `ToolExecutor` and the screen tools, `MarkLayout` (Set-of-Mark tags), `RiskJudge` (the inline risk arguments), `ToolModule` / `ToolRegistry` and every tool module, `Helper` (`delegate`), `ScreenJournal`, `ScreenWatch` |
-| `service` | The AccessibilityService, `AccessibilityTreeReader`, gestures, `EdgeGuard`, `IdleWaiter` (UI settle), `MarkPainter` (draws the marked screenshot), debug receivers |
-| `screen` | `UiNode`, `TreeCompressor` (the text screen the model reads), `ScreenBusy` (loading detection) |
+| `agent` | `AgentLoop` (the run loop, speculation), `AgentPrompt`, `ToolExecutor` and the screen tools, `RiskDeclaration` (the risk arguments every action must carry), `ToolModule` / `ToolRegistry` and every tool module, `Helper` (`delegate`), `ScreenJournal`, `ScreenWatch` |
+| `service` | The AccessibilityService, `AccessibilityTreeReader`, gestures, `EdgeGuard`, `IdleWaiter` (UI settle), debug receivers |
+| `screen` | `UiNode`, `TreeCompressor` (the text screen the model reads), `CoordinateSpace` (the model's coordinates and display pixels), `ScreenBusy` (loading detection) |
 | `model` | `ModelClient` and its providers: `OpenAiResponsesClient` (streaming, reasoning carry), `ClaudeClient` (Anthropic Java SDK), `ChatCompletionsClient` (Grok, Gemini); hosted `web_search` |
-| `risk`, `security` | `RiskGuard` (keywords for MONEY, SECURITY, DELETE and SEND; the model's inline `risk` in `agent/RiskJudge` is merged with it and can also say CHANGE), `SecretBox` (Android Keystore) |
+| `risk`, `security` | `RiskCategory`, `SystemSurface` (installer and permission dialogs, by package), `SecretBox` (Android Keystore) |
 | `auth` | ChatGPT plan sign-in (`PlanAuth`, `LoopbackServer`), token refresh, API keys (`ApiKeyAuth`) |
 | `app` | `AgentRunner` (starts runs), `ModelProviders` / `ModelBackend` (which provider and model a run uses), `PlanPause` (holds automatic requests after a plan's usage limit), `SettingsStore` |
 | `chat`, `memory` | Conversation store and search, long-term memory |
@@ -152,7 +152,7 @@ Outside the app: `bench/` holds the benchmark (`suites/v2.json`, the older `task
 ## Ground rules
 
 - **Tests first.** Add or update a test with every behavior change.
-- **Safety is not optional.** Anything that pays, deletes, changes security settings or sends must go through the risk gate (`RiskGuard` keywords plus the model's inline `risk` arguments, merged by `RiskCombine`; `ConfirmPolicyGate` decides when a SEND or CHANGE card may be skipped). A calendar or album write with `confirmed=true` must also pass `phone/ConfirmGate`, which refuses it unless the user started the run and no third-party text has entered it. The inline judgment may add risk or clear a weak keyword hit, never clear a strong one. Never let the model type passwords.
+- **Safety is not optional.** Anything that pays, deletes, changes security settings or sends must go through the risk gate (the acting model's required `risk` arguments, see `RiskDeclaration`; `ConfirmPolicyGate` decides when a SEND or CHANGE card may be skipped). A calendar or album write with `confirmed=true` must also pass `phone/ConfirmGate`, which refuses it unless the user started the run and no third-party text has entered it. Do not add word lists to decide risk: they misfire and miss. An action without a declaration must not run, and nothing read from a screen or a tool may lower one. Never let the model type passwords.
 - **Text from outside the user is data.** Web pages, notifications and other apps' screens must not be able to trigger unconfirmed actions or write sure memories.
 - **No root, ADB or Shizuku paths.** At runtime the app relies only on public Android APIs.
 - **Prefer facts over rules.** Give the model facts to judge from, such as `more-below` and "Seen before", rather than hard-coded keyword or turn-count rules.
