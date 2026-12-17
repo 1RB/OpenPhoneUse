@@ -23,6 +23,8 @@ export const buddyDefs = `<svg width="0" height="0" style="position:absolute" ar
 /** mood: idle, thinking, working, asking, happy. The pose itself is in site.css. */
 export const buddy = (mood = 'idle', cls = '', id = 'bd') => `<svg class="buddy ${cls}" data-mood="${mood}" viewBox="0 0 100 100" aria-hidden="true"><g class="tilt">${shape(id, `<g class="look"><g class="eyes">${OPEN}</g><path class="smile" d="M28.7 50.1Q37.1 30.3 45.5 50.1M54.5 50.1Q62.9 30.3 71.3 50.1"/></g>`)}</g></svg>`
 export const favicon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs>${shared}${tone('bd', BODY.bd)}</defs>${shape('bd', `<g fill="#fff">${OPEN}</g>`)}</svg>\n`
+/** The launcher icon: the middle 72 of the app's 108 x 108 adaptive icon. Rendered to docs/media/icon.png. */
+export const appIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="18 18 72 72"><defs>${shared}${tone('bd', BODY.bd)}<linearGradient id="sky" gradientUnits="userSpaceOnUse" x1="14" y1="10" x2="94" y2="100"><stop stop-color="#E3EDFF"/><stop offset=".55" stop-color="#F7F8FC"/><stop offset="1" stop-color="#FFE6D6"/></linearGradient></defs><rect width="108" height="108" fill="url(#sky)"/><g transform="translate(24.22 25) scale(.58)">${shape('bd', `<g fill="#fff">${OPEN}</g>`)}</g></svg>\n`
 export const mark = buddy('idle', 'mark')
 
 const ICONS = {
@@ -34,6 +36,14 @@ const ICONS = {
   back: '<path d="M14.5 5.5 8 12l6.5 6.5"/>',
   lock: '<rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
   replay: '<path d="M5 12a7 7 0 1 0 2.2-5.1M5 4v4h4"/>',
+  open: '<path d="m6 15 6-6 6 6"/>',
+  fold: '<path d="m6 9 6 6 6-6"/>',
+  move: '<path d="M8 19V5M4.5 8.5 8 5l3.5 3.5M16 5v14m-3.5-3.5L16 19l3.5-3.5"/>',
+  menu: '<path d="M5 9h14M5 15h9"/>',
+  pen: '<path d="M13 5H7a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6M10 14l.6-2.9L18.5 3.5l2.2 2.2-7.7 7.7z"/>',
+  pay: '<rect x="3.5" y="5.5" width="17" height="13" rx="2.5"/><path d="M3.5 10h17M7 14.5h3"/>',
+  send: '<path d="M20.5 3.5 10 14M20.5 3.5 14 20.5 10 14 3.5 10z"/>',
+  all: '<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l.8 12.5h9.400L17.5 7M10.2 11v5M13.800 11v5"/>',
   out: '<path d="M8 16 16 8m-6.5 0H16v6.5"/>',
 }
 export const icon = (n) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]}</svg>`
