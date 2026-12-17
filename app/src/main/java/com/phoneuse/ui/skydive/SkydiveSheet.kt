@@ -85,7 +85,7 @@ fun SkydiveSheet(microphone: Boolean, onMicrophone: (Boolean) -> Unit, onDismiss
                 Column(Modifier.padding(start = 16.dp)) {
                     Text("Skydive", Modifier.semantics { heading() }, fontSize = 26.sp, lineHeight = 34.sp, letterSpacing = (-0.6).sp, fontWeight = FontWeight.Bold, color = c.text)
                     if (microphone) {
-                        BodyText(tr("Tap the floating orb to type or talk; hold it to talk at once.", "떠 있는 구슬을 누르면 쓰거나 말할 수 있고, 길게 누르면 바로 말할 수 있어요."), color = c.textSub)
+                        BodyText(tr("Tap the floating orb to type or talk; hold it to talk at once.", "떠 있는 버튼을 누르면 쓰거나 말할 수 있고, 길게 누르면 바로 말할 수 있어요."), color = c.textSub)
                     }
                 }
             }
@@ -154,7 +154,7 @@ private fun Setup(text: String, action: String, onClick: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text(text, Modifier.weight(1f), fontSize = 15.sp, lineHeight = 21.sp, color = pu.text)
-        PuButton(action, onClick, kind = ButtonKind.PRIMARY)
+        PuButton(action, onClick, kind = ButtonKind.OUTLINE)
     }
 }
 

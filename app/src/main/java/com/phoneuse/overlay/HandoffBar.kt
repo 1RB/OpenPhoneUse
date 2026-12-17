@@ -49,7 +49,7 @@ import com.phoneuse.ui.theme.StopCircle
 import com.phoneuse.ui.theme.pu
 
 /** Two 48dp rows (the reason, then the actions) and the bar's padding. Placement reserves this much. */
-internal const val HANDOFF_BAR_COLLAPSED_DP = 104
+internal const val HANDOFF_BAR_COLLAPSED_DP = 108
 
 /** Shows the handoff reason in one line until the user expands it. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -73,9 +73,9 @@ internal fun HandoffBar(
     // Keep one action reachable even when the IME occupies the entire display.
     val maxWidth = with(density) { availableSize?.width?.toDp()?.coerceIn(56.dp, 400.dp) ?: 400.dp }
     val maxHeight = with(density) { availableSize?.height?.toDp()?.coerceAtLeast(56.dp) ?: 400.dp }
-    val reasonRoom = with(density) { maxHeight - actionsHeight.toDp() - 8.dp }
+    val reasonRoom = with(density) { maxHeight - actionsHeight.toDp() - 12.dp }
     // Both rows stay in view while collapsed, so Stop and Done are never cut off where the bar is given less room.
-    val collapsedHeight = with(density) { (reasonHeight + actionsHeight).toDp() } + 8.dp
+    val collapsedHeight = with(density) { (reasonHeight + actionsHeight).toDp() } + 12.dp
 
     Column(
         Modifier
@@ -84,7 +84,7 @@ internal fun HandoffBar(
             .clip(shape)
             .background(c.surface)
             .border(1.5.dp, c.secureBorder, shape)
-            .padding(4.dp)
+            .padding(6.dp)
             .verticalScroll(panelScroll),
     ) {
         key(card.id) {
@@ -125,8 +125,8 @@ internal fun HandoffBar(
         }
         FlowRow(
             modifier = Modifier.onSizeChanged { actionsHeight = it.height },
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             PuButton(
                 tr("Move", "이동"),
@@ -137,9 +137,9 @@ internal fun HandoffBar(
                 modifier = Modifier.semantics {
                     onClick(label = tr("Move panel to the opposite edge", "패널을 반대쪽 가장자리로 이동"), action = null)
                 },
-                kind = ButtonKind.OUTLINE, fontSize = 14,
+                kind = ButtonKind.OUTLINE, height = 48.dp, fontSize = 15,
             )
-            PuButton(tr("Done, continue", "완료, 이어서 해줘"), onDone, fontSize = 14, maxLines = Int.MAX_VALUE)
+            PuButton(tr("Done, continue", "완료, 이어서 해줘"), onDone, height = 48.dp, fontSize = 15, maxLines = Int.MAX_VALUE)
             StopCircle(onStop, Modifier.size(48.dp))
         }
     }

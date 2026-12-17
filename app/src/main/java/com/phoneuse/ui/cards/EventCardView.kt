@@ -23,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -152,10 +153,10 @@ private fun Timeline(start: LocalDateTime, end: LocalDateTime, title: String, cs
     val from = minOf(start, cs).truncatedTo(ChronoUnit.HOURS)
     val last = maxOf(end, ce)
     val hours = (ChronoUnit.MINUTES.between(from, last) / 60.0).let { kotlin.math.ceil(it).toInt() }.coerceIn(1, 6)
-    val hourDp = 34.dp
+    val hourDp = 34.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.6f)
     fun y(t: LocalDateTime) = hourDp * (ChronoUnit.MINUTES.between(from, t).toFloat() / 60f).coerceIn(0f, hours.toFloat())
     Row(Modifier.fillMaxWidth().height(hourDp * hours)) {
-        Column(Modifier.width(46.dp)) {
+        Column(Modifier.width(46.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.6f))) {
             repeat(hours) { h ->
                 Text(
                     "%02d:00".format((from.hour + h) % 24),

@@ -66,6 +66,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -283,7 +284,15 @@ fun DockContent(
                     MovePanel(atTop, onMovePanel)
                 }
             } else {
-                MovePanel(atTop, onMovePanel, Modifier.align(Alignment.End))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Buddy(40.dp, mood = BuddyMood.ASKING)
+                    Text(
+                        phaseLabel(AgentPhase.WAITING_USER),
+                        Modifier.weight(1f).padding(start = 12.dp),
+                        fontSize = 15.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold, color = c.textSub,
+                    )
+                    MovePanel(atTop, onMovePanel)
+                }
                 CardBody(card) { result -> onCardResult(card.id, result) }
                 input(if (card is DockCard.Ask) tr("You can type another answer", "다른 답을 써도 돼요") else tr("Tell me if you want it different", "다르게 하려면 말해 주세요"), true)
             }
@@ -506,7 +515,11 @@ private fun ColumnScope.CardBody(card: DockCard, onResult: (String) -> Unit) {
             }
         }
         is DockCard.Ask -> {
-            CardHeader(PuIcons.Question, c.accentText, c.accentSoft, null, card.question)
+            Text(
+                card.question,
+                Modifier.semantics { heading() }.padding(horizontal = 4.dp),
+                fontSize = 21.sp, lineHeight = 29.sp, letterSpacing = (-0.4).sp, fontWeight = FontWeight.Bold, color = c.text,
+            )
             OptionButtons(card.options, onResult)
         }
         is DockCard.HandOff -> Unit // Uses the compact handoff bar in place of the dock.

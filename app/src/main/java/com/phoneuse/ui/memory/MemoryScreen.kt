@@ -85,6 +85,7 @@ import com.phoneuse.ui.theme.RoundBtn
 import com.phoneuse.ui.theme.ScreenBar
 import com.phoneuse.ui.theme.TabTitle
 import com.phoneuse.ui.theme.pu
+import com.phoneuse.ui.theme.scrollFade
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -191,7 +192,7 @@ fun MemoryScreen(
         }
 
         LazyColumn(
-            Modifier.weight(1f).fillMaxWidth(),
+            Modifier.weight(1f).fillMaxWidth().scrollFade(),
             contentPadding = if (wide) PaddingValues(horizontal = 28.dp, vertical = 22.dp) else PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
         ) {
             // No list spacing: the memory rows form one card; the items above it space themselves.

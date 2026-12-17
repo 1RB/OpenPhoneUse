@@ -76,6 +76,7 @@ import com.phoneuse.ui.theme.SectionLabel
 import com.phoneuse.ui.theme.TabTitle
 import com.phoneuse.ui.theme.floating
 import com.phoneuse.ui.theme.pu
+import com.phoneuse.ui.theme.scrollFade
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.TextStyle
@@ -136,7 +137,7 @@ fun RoutinesScreen(
         val add: @Composable () -> Unit = { RoundBtn(PuIcons.Plus, tr("New routine", "새 루틴"), { editing = RoutineDraft() }) }
         if (onBack != null) ScreenBar(tr("Routines", "루틴"), onBack, action = add) else TabTitle(tr("Routines", "루틴"), action = add)
         LazyColumn(
-            Modifier.fillMaxSize(),
+            Modifier.fillMaxSize().scrollFade(),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {

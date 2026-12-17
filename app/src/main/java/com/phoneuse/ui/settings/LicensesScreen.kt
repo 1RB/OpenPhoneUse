@@ -32,6 +32,7 @@ import com.phoneuse.ui.theme.PanelDivider
 import com.phoneuse.ui.theme.ScreenBar
 import com.phoneuse.ui.theme.SectionLabel
 import com.phoneuse.ui.theme.pu
+import com.phoneuse.ui.theme.scrollFade
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -60,6 +61,7 @@ internal fun LicensesPage(onBack: () -> Unit, modifier: Modifier) {
         Column(
             Modifier
                 .weight(1f)
+                .scrollFade()
                 .verticalScroll(rememberScrollState())
                 .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 24.dp),
         ) {

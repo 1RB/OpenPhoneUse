@@ -14,7 +14,12 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.text.InputType
+import android.os.Build
+import android.graphics.text.LineBreakConfig
+import android.text.SpannableString
+import android.text.Spanned
 import android.text.TextUtils
+import android.text.style.ImageSpan
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
@@ -111,7 +116,11 @@ internal class SkydiveBubble(
     private val quiet = pal.textSub.toArgb()
 
     private val orb = OrbView(service)
-    private val status = text(17f, ink, lines = 2, bold = true).apply { setPadding(dp(10), 0, dp(6), 0) }
+    private val status = text(15.5f, ink, lines = 2, bold = true).apply {
+        setPadding(dp(10), 0, dp(6), 0)
+        // Korean breaks between words here, not inside one.
+        if (Build.VERSION.SDK_INT >= 33) lineBreakWordStyle = LineBreakConfig.LINE_BREAK_WORD_STYLE_PHRASE
+    }
     private val stop = button(tr("Stop", "중지"), pal.danger.toArgb(), pal.dangerSoft.toArgb(), R.drawable.ic_panel_stop) { actions.stop() }
     private val close = iconButton(R.drawable.ic_panel_close, tr("Close Skydive", "Skydive 닫기"), quiet) { actions.close() }
     private val header = LinearLayout(service).apply {
@@ -358,8 +367,7 @@ internal class SkydiveBubble(
         // Long text scrolls, so the buttons never leave the screen.
         limit(questionScroll, question.text, 300)
         limit(replyScroll, reply.text, 220)
-        talk.text = if (voice) tr("Stop listening", "듣기 끝내기") else tr("Talk", "말하기")
-        tint(talk, (if (voice) pal.onAccent else pal.accentText).toArgb(), (if (voice) pal.accent else pal.accentSoft).toArgb(), if (voice) R.drawable.ic_panel_stop else R.drawable.ic_panel_mic)
+        label(talk, if (voice) tr("Stop listening", "듣기 끝내기") else tr("Talk", "말하기"), (if (voice) pal.onAccent else pal.accentText).toArgb(), (if (voice) pal.accent else pal.accentSoft).toArgb(), if (voice) R.drawable.ic_panel_stop else R.drawable.ic_panel_mic)
         if (!running && open) status.text = tr("Type or talk", "쓰거나 말해 주세요")
         root.background = if (filled) rounded(pal.surface.toArgb(), 34, pal.line.toArgb()) else null
         val pad = if (filled) dp(12) else 0
@@ -529,27 +537,26 @@ internal class SkydiveBubble(
         setPadding(dp(10), dp(6), dp(10), dp(6))
     }
 
-    private fun button(label: String, color: Int, fill: Int? = null, icon: Int? = null, action: () -> Unit) = Button(service, null, android.R.attr.borderlessButtonStyle).apply {
-        text = label
+    private fun button(words: String, color: Int, fill: Int? = null, icon: Int? = null, action: () -> Unit) = Button(service, null, android.R.attr.borderlessButtonStyle).apply {
         textSize = 15.5f
+        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         isAllCaps = false
         letterSpacing = 0f
         minWidth = dp(48)
         minimumWidth = dp(48)
         minHeight = dp(48)
-        compoundDrawablePadding = dp(8)
         setPadding(dp(16), dp(6), dp(16), dp(6))
-        tint(this, color, fill, icon)
+        label(this, words, color, fill, icon)
         setOnClickListener { action() }
     }
 
-    /** A pill of [fill] with its words and [icon] in [color]. */
-    private fun tint(view: Button, color: Int, fill: Int?, icon: Int?) {
+    /** A pill of [fill] with [icon] and [words] in [color], kept together in the middle. */
+    private fun label(view: Button, words: String, color: Int, fill: Int?, icon: Int?) {
+        val drawable = icon?.let { service.getDrawable(it)?.mutate()?.apply { setTint(color); setBounds(0, 0, dp(20), dp(20)) } }
+        view.text = if (drawable == null) words else SpannableString("i  $words").apply { setSpan(ImageSpan(drawable, ImageSpan.ALIGN_CENTER), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
+        view.contentDescription = words
         view.setTextColor(color)
         view.background = pressable(color, fill)
-        val drawable = icon?.let { service.getDrawable(it)?.mutate()?.apply { setTint(color); setBounds(0, 0, dp(20), dp(20)) } }
-        view.setCompoundDrawablesRelative(drawable, null, null, null)
-        if (drawable != null) view.gravity = Gravity.CENTER
     }
 
     private fun iconButton(icon: Int, label: String, color: Int, fill: Int? = null, action: () -> Unit) = ImageButton(service).apply {

@@ -112,6 +112,7 @@ import com.phoneuse.ui.theme.SectionLabel
 import com.phoneuse.ui.theme.Segmented
 import com.phoneuse.ui.theme.TabTitle
 import com.phoneuse.ui.theme.pu
+import com.phoneuse.ui.theme.scrollFade
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -246,6 +247,7 @@ fun SettingsScreen(
             Modifier
                 .weight(1f)
                 .imePadding()
+                .scrollFade()
                 .verticalScroll(rememberScrollState())
                 .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 24.dp),
         ) {
@@ -977,6 +979,7 @@ private fun PermissionsPage(permissions: List<PermissionStatus>, onBack: () -> U
             Modifier
                 .weight(1f)
                 .imePadding()
+                .scrollFade()
                 .verticalScroll(rememberScrollState())
                 .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 24.dp),
         ) {

@@ -83,6 +83,7 @@ import com.phoneuse.ui.theme.PuSwitch
 import com.phoneuse.ui.theme.ScreenBar
 import com.phoneuse.ui.theme.SectionLabel
 import com.phoneuse.ui.theme.pu
+import com.phoneuse.ui.theme.scrollFade
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -234,6 +235,7 @@ fun ConnectorsScreen(connectors: Connectors, resumeTick: Int, onBack: () -> Unit
         Column(
             Modifier
                 .weight(1f)
+                .scrollFade()
                 .verticalScroll(rememberScrollState())
                 .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),

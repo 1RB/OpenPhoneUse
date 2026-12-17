@@ -57,6 +57,7 @@ import com.phoneuse.ui.theme.PuButton
 import com.phoneuse.ui.theme.PuSwitch
 import com.phoneuse.ui.theme.ScreenBar
 import com.phoneuse.ui.theme.pu
+import com.phoneuse.ui.theme.scrollFade
 import com.phoneuse.usage.DayUsage
 import com.phoneuse.usage.RequestKind
 import com.phoneuse.usage.UsageStore
@@ -127,6 +128,7 @@ fun UsageScreen(
         Column(
             Modifier
                 .weight(1f)
+                .scrollFade()
                 .verticalScroll(rememberScrollState())
                 .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),

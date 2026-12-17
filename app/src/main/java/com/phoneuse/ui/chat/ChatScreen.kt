@@ -82,6 +82,7 @@ import com.phoneuse.ui.theme.PuIcons
 import com.phoneuse.ui.theme.RoundBtn
 import com.phoneuse.ui.theme.floating
 import com.phoneuse.ui.theme.pu
+import com.phoneuse.voice.VoiceState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -199,7 +200,8 @@ fun ChatScreen(
     }
 
     val progress = layout == ChatPaneLayout.PROGRESS
-    val mood = agentMood(asking = card != null, running = runningHere, acting = liveSteps.isNotEmpty())
+    var hearing by remember { mutableStateOf<VoiceState?>(null) }
+    val mood = if (hearing != null) BuddyMood.LISTENING else agentMood(asking = card != null, running = runningHere, acting = liveSteps.isNotEmpty())
     Box(modifier.fillMaxSize().background(c.bg)) {
         if (!progress) HomeLight(visible = home)
         Column(Modifier.fillMaxSize()) {
@@ -241,7 +243,7 @@ fun ChatScreen(
                         Modifier.fillMaxWidth().height(inset + BAR_HEIGHT).graphicsLayer { alpha = if (home) 0f else 1f }
                             .background(Brush.verticalGradient(0f to c.bg, 0.9f to c.bg, 1f to c.bg.copy(alpha = 0f))),
                     )
-                    AgentPresence(home, mood, large, largeTop, inset)
+                    AgentPresence(home, mood, large, largeTop, inset, level = hearing?.level ?: 0f)
                     TopBar(home, model, fast, showMenuButton, onMenu, onModelChip, onSkydive, onNewChat, Modifier.padding(top = inset))
                 }
             }
@@ -306,6 +308,7 @@ fun ChatScreen(
                     attachOpen = attachOpen,
                     onAttach = { attachOpen = !attachOpen },
                     hasAttachments = pending.isNotEmpty(),
+                    onHearing = { hearing = it },
                 )
             }
         }
@@ -359,12 +362,12 @@ private fun HomeLight(visible: Boolean) {
 
 /** The agent itself: large in an empty chat, small at the top of a conversation, moving between the two. */
 @Composable
-private fun AgentPresence(home: Boolean, mood: BuddyMood, large: Dp, largeTop: Dp, inset: Dp) {
+private fun AgentPresence(home: Boolean, mood: BuddyMood, large: Dp, largeTop: Dp, inset: Dp, level: Float) {
     val p by animateFloatAsState(if (home) 0f else 1f, spring(dampingRatio = 0.78f, stiffness = 170f), label = "agentPlace")
     val size = large + (SMALL_AGENT - large) * p
     val top = largeTop + (inset + 4.dp - largeTop) * p
     Box(Modifier.fillMaxWidth().padding(top = top.coerceAtLeast(0.dp)), contentAlignment = Alignment.TopCenter) {
-        Buddy(size.coerceAtLeast(24.dp), mood = mood)
+        Buddy(size.coerceAtLeast(24.dp), mood = mood, level = level)
     }
 }
 

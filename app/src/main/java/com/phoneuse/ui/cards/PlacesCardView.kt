@@ -38,6 +38,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -117,6 +118,8 @@ fun PlacesCardView(card: PlacesCard, onAction: (CardAction) -> Unit, modifier: M
 
 @Composable
 private fun PlaceRow(index: Int, place: Place, selected: Boolean, onSelect: () -> Unit, onAction: (CardAction) -> Unit) {
+    // With large text the buttons go under the place so its hours and address stay readable.
+    val stacked = LocalDensity.current.fontScale > 1.2f
     Column {
         Row(
             Modifier
@@ -143,24 +146,34 @@ private fun PlaceRow(index: Int, place: Place, selected: Boolean, onSelect: () -
                     Text(place.address, fontSize = 14.sp, lineHeight = 20.sp, color = pu.textSub, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
-            if (selected) {
-                for (action in CardActions.forPlace(place)) {
-                    when (action) {
-                        is CardAction.Dial -> Box(
-                            Modifier
-                                .size(48.dp)
-                                .clip(CircleShape)
-                                .background(pu.surface)
-                                .clickable(role = Role.Button) { onAction(action) }
-                                .semantics { contentDescription = tr("Call ${place.name}", "${place.name}에 전화") },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(PuIcons.Phone, null, tint = pu.text, modifier = Modifier.size(19.dp))
-                        }
-                        else -> CardButton(tr("Directions", "길찾기"), { onAction(action) }, primary = true)
-                    }
-                }
+            if (selected && !stacked) PlaceActions(place, onAction)
+        }
+        if (selected && stacked) {
+            Row(
+                Modifier.fillMaxWidth().background(pu.accentSoft.copy(alpha = 0.6f).compositeOver(pu.surface)).padding(start = 16.dp, end = 16.dp, bottom = 13.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
+            ) { PlaceActions(place, onAction) }
+        }
+    }
+}
+
+@Composable
+private fun PlaceActions(place: Place, onAction: (CardAction) -> Unit) {
+    for (action in CardActions.forPlace(place)) {
+        when (action) {
+            is CardAction.Dial -> Box(
+                Modifier
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .background(pu.surface)
+                    .clickable(role = Role.Button) { onAction(action) }
+                    .semantics { contentDescription = tr("Call ${place.name}", "${place.name}에 전화") },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(PuIcons.Phone, null, tint = pu.text, modifier = Modifier.size(19.dp))
             }
+            else -> CardButton(tr("Directions", "길찾기"), { onAction(action) }, primary = true)
         }
     }
 }

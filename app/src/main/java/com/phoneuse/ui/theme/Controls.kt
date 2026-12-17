@@ -43,6 +43,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.draw.scale
@@ -77,6 +81,19 @@ fun Modifier.floating(shape: Shape, strong: Boolean = false): Modifier =
         dropShadow(shape, Shadow(radius = if (strong) 32.dp else 18.dp, color = Color(0xFF1A2233).copy(alpha = if (strong) 0.16f else 0.09f), offset = DpOffset(0.dp, if (strong) 10.dp else 4.dp)))
             .dropShadow(shape, Shadow(radius = 2.dp, color = Color(0xFF1A2233).copy(alpha = 0.06f), offset = DpOffset(0.dp, 1.dp)))
     }
+
+/** Lets scrolling content dissolve into the page under a title and above the tab bar instead of being cut off. */
+@Composable
+fun Modifier.scrollFade(top: Dp = 10.dp, bottom: Dp = 24.dp, bg: Color = pu.bg): Modifier {
+    val clear = bg.copy(alpha = 0f)
+    return drawWithContent {
+        drawContent()
+        val t = top.toPx()
+        val b = bottom.toPx()
+        drawRect(Brush.verticalGradient(listOf(bg, clear), startY = 0f, endY = t), size = Size(size.width, t))
+        drawRect(Brush.verticalGradient(listOf(clear, bg), startY = size.height - b, endY = size.height), topLeft = Offset(0f, size.height - b), size = Size(size.width, b))
+    }
+}
 
 /** A plain round icon button with a 48dp target. */
 @Composable

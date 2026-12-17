@@ -35,9 +35,9 @@ object PuIcons {
     }
 
     /** Filled shapes for the selected tab; overlapping subpaths cut holes. */
-    private fun filled(name: String, vararg paths: String, strokes: List<String> = emptyList()): ImageVector {
+    private fun filled(name: String, vararg paths: String, width: Float = 1.9f, strokes: List<String> = emptyList()): ImageVector {
         val b = ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f)
-        for (d in paths) b.addPath(addPathNodes(d), fill = SolidColor(Color.Black), pathFillType = PathFillType.EvenOdd, stroke = SolidColor(Color.Black), strokeLineWidth = 1.9f, strokeLineJoin = StrokeJoin.Round)
+        for (d in paths) b.addPath(addPathNodes(d), fill = SolidColor(Color.Black), pathFillType = PathFillType.EvenOdd, stroke = SolidColor(Color.Black).takeIf { width > 0f }, strokeLineWidth = width, strokeLineJoin = StrokeJoin.Round)
         for (d in strokes) b.addPath(addPathNodes(d), stroke = SolidColor(Color.Black), strokeLineWidth = 1.9f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round)
         return b.build()
     }
@@ -48,7 +48,7 @@ object PuIcons {
     val Chat by lazy { stroke("chat", 1.9f, CHAT) }
     val ChatFilled by lazy { filled("chatFilled", CHAT) }
     val Clock by lazy { stroke("clock", 1.9f, circle(12f, 12f, 8.5f), "M12 7.300V12l3.200 2") }
-    val ClockFilled by lazy { filled("clockFilled", circle(12f, 12f, 8.5f) + "M11.100 7h1.800v4.500l2.900 1.800-.95 1.500-3.750-2.300z") }
+    val ClockFilled by lazy { filled("clockFilled", circle(12f, 12f, 9.4f) + "M11 6.600h2v4.800l3.200 1.950-1.050 1.700-4.150-2.550z", width = 0f) }
     val Spark by lazy { stroke("spark", 1.9f, SPARK) }
     val SparkFilled by lazy { filled("sparkFilled", SPARK) }
     val Person by lazy { stroke("person", 1.9f, circle(12f, 8f, 4f), PERSON) }

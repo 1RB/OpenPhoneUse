@@ -27,6 +27,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -78,6 +84,7 @@ import com.phoneuse.ui.theme.PuIcons
 import com.phoneuse.ui.theme.PuSwitch
 import com.phoneuse.ui.theme.RoundBtn
 import com.phoneuse.ui.theme.pu
+import com.phoneuse.ui.theme.scrollFade
 import java.time.DayOfWeek
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -184,7 +191,7 @@ fun RoutineBuilderScreen(
             if (editingSaved != null) RoundBtn(PuIcons.Trash, tr("Delete routine", "루틴 삭제"), { confirmDelete = true }) else Spacer(Modifier.width(48.dp))
         }
         Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 12.dp),
+            Modifier.weight(1f).scrollFade().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             d.sentence?.let { Text("“$it”", fontSize = 14.sp, color = c.textSub) }
@@ -205,13 +212,7 @@ fun RoutineBuilderScreen(
                         "07:30",
                         Modifier.fillMaxWidth(),
                     )
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) {
-                        for (day in DayOfWeek.entries) {
-                            Chip(RoutineText.dayLabel(day), day in d.timeDays, {
-                                d = d.copy(timeDays = if (day in d.timeDays) d.timeDays - day else d.timeDays + day)
-                            })
-                        }
-                    }
+                    DayPicker(d.timeDays) { day -> d = d.copy(timeDays = if (day in d.timeDays) d.timeDays - day else d.timeDays + day) }
                     Text(if (d.timeDays.isEmpty()) tr("Every day if no days are picked", "요일을 고르지 않으면 매일") else RoutineText.days(d.timeDays), fontSize = 13.5.sp, lineHeight = 19.sp, color = c.textSub)
                 }
                 TriggerKind.PLACE -> if (!placesSupported) {
@@ -434,6 +435,33 @@ private fun AppPicker(onDismiss: () -> Unit, onPick: (String, String) -> Unit) {
                     fontSize = 16.sp,
                     color = pu.text,
                 )
+            }
+        }
+    }
+}
+
+/** The week in one row where every day still gets a 48dp target; wraps on a narrow pane or with large text. */
+@Composable
+private fun DayPicker(days: Collection<DayOfWeek>, onToggle: (DayOfWeek) -> Unit) {
+    val c = pu
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        if (maxWidth >= 48.dp * 7 && LocalDensity.current.fontScale <= 1.15f) {
+            Row(Modifier.fillMaxWidth()) {
+                for (day in DayOfWeek.entries) {
+                    val on = day in days
+                    Box(
+                        Modifier.weight(1f).height(48.dp).clip(CircleShape).toggleable(on, role = Role.Checkbox) { onToggle(day) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Box(Modifier.size(42.dp).clip(CircleShape).background(if (on) c.primary else c.segmentBg), contentAlignment = Alignment.Center) {
+                            Text(RoutineText.dayLabel(day), fontSize = 14.sp, maxLines = 1, softWrap = false, fontWeight = FontWeight.SemiBold, color = if (on) c.onPrimary else c.text)
+                        }
+                    }
+                }
+            }
+        } else {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                for (day in DayOfWeek.entries) Chip(RoutineText.dayLabel(day), day in days, { onToggle(day) })
             }
         }
     }

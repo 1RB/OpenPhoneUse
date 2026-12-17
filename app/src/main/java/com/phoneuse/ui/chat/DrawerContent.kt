@@ -57,6 +57,7 @@ import com.phoneuse.ui.theme.MonoStyle
 import com.phoneuse.ui.theme.PuDialog
 import com.phoneuse.ui.theme.PuIcons
 import com.phoneuse.ui.theme.pu
+import com.phoneuse.ui.theme.scrollFade
 import java.time.ZoneId
 
 /**
@@ -113,7 +114,7 @@ fun DrawerContent(
                 Text(tr("Chats pile up here once you ask for something.", "할 일을 말하면 여기에 쌓여요."), fontSize = 14.5.sp, lineHeight = 21.sp, color = c.textSub, textAlign = TextAlign.Center)
             }
         } else {
-            LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 16.dp)) {
+            LazyColumn(Modifier.weight(1f).fillMaxWidth().scrollFade(bg = pu.surface), contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 16.dp)) {
                 for ((label, list) in groups) {
                     item(key = "sec-$label") {
                         Text(

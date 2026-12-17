@@ -51,6 +51,10 @@ import com.phoneuse.ui.theme.StopCircle
 import com.phoneuse.ui.theme.floating
 import com.phoneuse.ui.theme.pu
 import com.phoneuse.ui.voice.VoiceBar
+import com.phoneuse.voice.VoiceState
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.rememberUpdatedState
 import com.phoneuse.ui.voice.rememberDraftVoiceInput
 
 /**
@@ -76,12 +80,17 @@ fun Composer(
     attachOpen: Boolean = false,
     onAttach: (() -> Unit)? = null,
     hasAttachments: Boolean = false,
+    onHearing: (VoiceState?) -> Unit = {},
 ) {
     val c = pu
     val voice = key(conversationId) {
         rememberDraftVoiceInput(onAppendSpeech, enabled = showMic)
     }
     val listening = voice.state.active
+    // The agent on the screen listens along.
+    val hearing by rememberUpdatedState(onHearing)
+    SideEffect { hearing(voice.state.takeIf { it.active }) }
+    DisposableEffect(Unit) { onDispose { hearing(null) } }
     // A confirmation hides the mic. Keep the words that were already visible.
     LaunchedEffect(voice, showMic) { if (!showMic) voice.interrupt() }
     val hasText = value.text.isNotBlank()
