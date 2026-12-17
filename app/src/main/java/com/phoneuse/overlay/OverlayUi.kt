@@ -230,7 +230,7 @@ fun DockContent(
     }
 
     if (compactDock(collapsed, card, sendRefused)) {
-        CompactDock(state.phase, onExpand = { onCollapse(false) }, onStop = onStop)
+        CompactDock(state, onExpand = { onCollapse(false) }, onStop = onStop)
         return
     }
 
@@ -332,11 +332,11 @@ private fun phaseLabel(phase: AgentPhase): String = when (phase) {
 }
 
 /**
- * The folded dock (#18): one line with the status and Stop, so the app underneath stays visible, in landscape
+ * The folded dock (#18): one small pill with the status, the current step and Stop, so the app underneath stays visible, in landscape
  * above all. Tapping the line opens the full panel again.
  */
 @Composable
-private fun CompactDock(phase: AgentPhase, onExpand: () -> Unit, onStop: () -> Unit) {
+private fun CompactDock(state: AgentUiState, onExpand: () -> Unit, onStop: () -> Unit) {
     val c = pu
     val shape = RoundedCornerShape(30.dp)
     Box(
@@ -364,9 +364,12 @@ private fun CompactDock(phase: AgentPhase, onExpand: () -> Unit, onStop: () -> U
                     .padding(start = 4.dp, end = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Buddy(38.dp, mood = phaseMood(phase))
+                Buddy(40.dp, mood = phaseMood(state.phase))
                 Spacer(Modifier.width(10.dp))
-                Text(phaseLabel(phase), Modifier.weight(1f, fill = false), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Column(Modifier.weight(1f, fill = false)) {
+                    Text(phaseLabel(state.phase), fontSize = 15.5.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    state.lines.lastOrNull()?.let { Text(plainLine(it), fontSize = 13.sp, lineHeight = 17.sp, color = c.textSub, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                }
                 Spacer(Modifier.width(6.dp))
                 Icon(PuIcons.ChevronUp, null, tint = c.textSub, modifier = Modifier.size(18.dp))
             }
@@ -395,6 +398,9 @@ private fun StatusHeader(state: AgentUiState, onStop: () -> Unit, onCollapse: ()
     }
 }
 
+/** A progress line as plain text: the model's final reply comes with Markdown bold marks. */
+private fun plainLine(line: String) = line.replace("**", "")
+
 @Composable
 private fun LogLines(state: AgentUiState) {
     val c = pu
@@ -418,7 +424,7 @@ private fun LogLines(state: AgentUiState) {
                     drawCircle(if (now) c.accent else c.radioOff, if (now) 5.dp.toPx() else 3.5.dp.toPx(), Offset(x, y))
                 }
                 Text(
-                    line,
+                    plainLine(line),
                     Modifier.padding(start = 17.dp),
                     fontSize = 14.5.sp,
                     lineHeight = 20.sp,

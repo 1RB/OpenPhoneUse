@@ -48,6 +48,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -55,6 +56,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
@@ -155,6 +157,8 @@ fun ChatScreen(
     val store = remember { AttachmentStore(context) }
     var attachOpen by paneState::attachOpen
     val focus = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
+    val latestInput by rememberUpdatedState(input)
     var focusRequest by remember { mutableStateOf(0) }
     LaunchedEffect(focusRequest) {
         if (focusRequest > 0) runCatching { focus.requestFocus() }
@@ -185,6 +189,14 @@ fun ChatScreen(
             vm.send(t) -> {
                 onInput(TextFieldValue(""))
                 attachOpen = false
+                // The answer gets the room, also when coming back from a task in another app. A keyboard still
+                // composing a Korean syllable writes its text back as the focus goes, so that is emptied again.
+                scope.launch {
+                    repeat(2) { withFrameNanos {} }
+                    focusManager.clearFocus()
+                    repeat(3) { withFrameNanos {} }
+                    if (latestInput.text == t) onInput(TextFieldValue(""))
+                }
             }
             pending.isNotEmpty() && (running || card != null) ->
                 Toast.makeText(context, tr("You can send photos and files when the current task finishes", "사진과 파일은 지금 작업이 끝나면 보낼 수 있어요"), Toast.LENGTH_SHORT).show()
