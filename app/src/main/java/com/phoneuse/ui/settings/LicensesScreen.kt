@@ -53,7 +53,8 @@ internal fun LicensesPage(onBack: () -> Unit, modifier: Modifier) {
     LaunchedEffect(Unit) {
         notices = withContext(Dispatchers.IO) {
             try {
-                Licenses.parse(context.resources.openRawResource(R.raw.aboutlibraries).bufferedReader().use { it.readText() })
+                fun raw(id: Int) = context.resources.openRawResource(id).bufferedReader().use { it.readText() }
+                Licenses.withFreefall(Licenses.parse(raw(R.raw.aboutlibraries)), raw(R.raw.license_freefall))
             } catch (e: Exception) {
                 LicenseNotices(emptyList(), emptyList())
             }

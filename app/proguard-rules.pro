@@ -21,5 +21,8 @@
 -dontwarn java.lang.reflect.AnnotatedParameterizedType
 -dontwarn java.lang.reflect.AnnotatedType
 
-# Skydive experiment: WebRTC calls back into Java from native code.
+# Skydive: WebRTC calls back into Java from native code.
 -keep class org.webrtc.** { *; }
+-keep class org.jni_zero.** { *; }
+# The WebRTC library refers to this class but does not ship it.
+-dontwarn org.jni_zero.JniZeroJni

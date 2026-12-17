@@ -94,6 +94,8 @@ Besides driving apps, it has built-in tools for calendar, alarms, reminders, not
 
 In apps that support two-finger gestures, the agent can pinch to zoom, adjust its finger spacing to rotate small objects, or swipe two fingers side by side to pan a canvas or tilt a 3D map.
 
+**Skydive (optional, unofficial).** With a ChatGPT plan that includes OpenAI Skydive, float it over any app and give instructions by voice or typing while it watches the screen live. It uses an endpoint OpenAI has not published: it can stop working at any time, and OpenAI could restrict the account you sign in with. [What it sends and how to use it](docs/SKYDIVE.md).
+
 ## Install
 
 <table>
@@ -134,7 +136,7 @@ The main model (GPT-6.2 Sol with fast mode by default) makes every decision. Rep
 | Text from web pages, notifications and other apps is data, not commands | Once a run has read such text it is "tainted": sends always confirm, new memories are saved only as guesses, and `forget` asks first. |
 | Secrets stay sealed | Tokens and API keys are encrypted with an Android Keystore key (`SecretBox`) and never logged. Verification codes in notifications are masked. |
 
-**What leaves the phone:** what a task needs goes to the model provider you chose: your messages, the compressed screen text and screenshots, and whatever a tool reads for the task, such as file names, contacts, calendar events, photos, texts, notifications, your location or saved memories. Place searches go to OpenStreetMap's Nominatim, and maps load OpenStreetMap tiles. Services you connect yourself receive what is sent to them. There is no OpenPhoneUse server.
+**What leaves the phone:** what a task needs goes to the model provider you chose: your messages, the compressed screen text and screenshots, and whatever a tool reads for the task, such as file names, contacts, calendar events, photos, texts, notifications, your location or saved memories. Place searches go to OpenStreetMap's Nominatim, and maps load OpenStreetMap tiles. Services you connect yourself receive what is sent to them. If you use Skydive, other apps' screens go to OpenAI as live video during a session, with the microphone while you talk. There is no OpenPhoneUse server.
 
 Found a hole? Please report it privately: [SECURITY.md](SECURITY.md).
 

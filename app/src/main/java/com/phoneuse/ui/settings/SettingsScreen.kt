@@ -161,6 +161,8 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
     /** Board Connectors; [connectorsSummary] is its sub line (what is connected). */
     onOpenConnectors: () -> Unit = {},
+    /** Skydive's sheet: its sign-in, permissions and tile. */
+    onOpenSkydive: () -> Unit = {},
     connectorsSummary: String = "",
     /** "대화 내보내기": writes the JSON to Downloads and returns the file name; throws when it could not. */
     onExport: suspend () -> String = { error("export unavailable") },
@@ -273,6 +275,7 @@ fun SettingsScreen(
             Section(tr("Connections", "연결"))
             Group {
                 SubRow(tr("Connectors", "커넥터"), connectorsSummary.ifEmpty { tr("Google, Notion, MCP servers", "Google, Notion, MCP 서버") }, onClick = onOpenConnectors, first = true)
+                SubRow("Skydive", tr("Floats over other apps, by voice or typing", "다른 앱 위에 띄워 말이나 글로 쓰기"), onClick = onOpenSkydive)
                 val missing = permissions.count { !it.granted }
                 ValueRow(
                     tr("Phone permissions", "폰 권한"),

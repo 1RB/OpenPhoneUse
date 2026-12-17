@@ -108,7 +108,7 @@ fun ChatScreen(
     onRestoreMemory: (com.phoneuse.chat.ForgottenMemory) -> Unit = {},
     onOpenMemory: () -> Unit = {},
     layout: ChatPaneLayout = ChatPaneLayout.NORMAL,
-    /** Floats Skydive over the other apps (experiment). */
+    /** Floats Skydive over the other apps. */
     onSkydive: (() -> Unit)? = null,
     /** Scroll position and attach sheet; held by the caller so they survive flex mode, where no chat is drawn. */
     paneState: ChatPaneState = remember { ChatPaneState() },

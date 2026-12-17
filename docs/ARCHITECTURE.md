@@ -220,6 +220,14 @@ opens a place (`Taps` in `notify/NotifyRoutes`), through a signed intent (`Launc
   - new memories are stored only as guesses.
 - **Secrets.** `security/SecretBox` encrypts tokens with an Android Keystore key.
 
+## Skydive
+
+`skydive/` is a second way to drive the phone, beside the agent loop. The screen goes to OpenAI Skydive as video over
+WebRTC, with the microphone while the user talks, and commands come back over the same connection. It shares the
+accessibility service, the on-screen risk words (`PointRisk`) and the conversation store, has its own ChatGPT sign-in,
+and never runs at the same time as an agent run. It uses an endpoint OpenAI has not published. See
+[SKYDIVE.md](SKYDIVE.md).
+
 ## Tests
 
 `app/src/test` holds more than 1,300 JVM unit tests. They use the following fakes:

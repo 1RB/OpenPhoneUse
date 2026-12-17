@@ -70,8 +70,8 @@ fun SkydiveSheet(microphone: Boolean, onMicrophone: (Boolean) -> Unit, onDismiss
             Text("Skydive", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = c.text)
             Text(
                 tr(
-                    "An unofficial experiment over an access path OpenAI has not published. Your account could be restricted, and it uses your ChatGPT limits. During a session, other apps' screens and the microphone are sent to OpenAI, so close anything sensitive.",
-                    "OpenAI가 공개하지 않은 접속 방식을 쓰는 비공식 실험이에요. 계정이 제한될 수 있고 ChatGPT 사용량을 써요. 세션 중에는 다른 앱의 화면과 마이크 소리가 OpenAI로 전송되니 민감한 화면은 닫아 주세요.",
+                    "Unofficial: it uses an access path OpenAI has not published, which can stop working at any time. Your account could be restricted, and it uses your ChatGPT limits. During a session, other apps' screens and the microphone are sent to OpenAI, so close anything sensitive.",
+                    "OpenAI가 공개하지 않은 접속 방식을 쓰는 비공식 기능이에요. 언제든 멈출 수 있고, 계정이 제한될 수 있고 ChatGPT 사용량을 써요. 세션 중에는 다른 앱의 화면과 마이크 소리가 OpenAI로 전송되니 민감한 화면은 닫아 주세요.",
                 ),
                 fontSize = 13.sp, lineHeight = 19.sp, color = c.danger,
             )

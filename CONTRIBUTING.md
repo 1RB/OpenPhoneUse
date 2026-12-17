@@ -140,6 +140,7 @@ Paths are relative to `app/src/main/java/com/phoneuse/`. Tests mirror the same p
 | `chat`, `memory` | Conversation store and search, long-term memory |
 | `phone`, `files` | Contacts, calendar, alarms, SMS, notifications, photos, location, file tools |
 | `routine` | Routines (time, place, device triggers) |
+| `skydive` | Skydive live sessions: the WebRTC connection, screen video, the floating orb ([docs/SKYDIVE.md](docs/SKYDIVE.md)) |
 | `connectors`, `mcp` | Google connectors, remote MCP servers |
 | `overlay`, `assist`, `voice` | The overlay while a run works, the side-button assistant, voice input |
 | `notify` | Notifications and their actions |

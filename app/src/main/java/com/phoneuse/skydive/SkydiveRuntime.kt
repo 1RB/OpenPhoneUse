@@ -43,7 +43,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * EXPERIMENT: drives this phone with OpenAI Skydive through the undocumented endpoint freefall
+ * Drives this phone with OpenAI Skydive through the undocumented endpoint freefall
  * found. [open] floats the bubble; nothing connects until the user types or talks there. One session at a time, and
  * never beside an agent run. Main thread.
  */

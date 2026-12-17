@@ -602,6 +602,7 @@ private fun AppRoot(
             onBack = { screen = Screen.CHAT },
             modifier = modifier,
             onOpenConnectors = { screen = Screen.CONNECTORS },
+            onOpenSkydive = { liveSheetOpen = true },
             connectorsSummary = connectorsSummary,
             onExport = { com.phoneuse.chat.ChatExport.saveToDownloads(context, AppGraph.chats) },
             countExpired = { days -> AppGraph.expiredConversations(days) },

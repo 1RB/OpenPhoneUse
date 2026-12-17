@@ -1,6 +1,6 @@
-# Skydive live sessions (experiment)
+# Skydive
 
-This is on the `release/1.0.0` branch. It is not in `main` or in any release so far.
+Part of OpenPhoneUse from 1.0.0. It is optional: nothing connects until you sign in to it and give it an instruction.
 
 OpenAI Skydive watches the screen as video, listens to the microphone, and answers by drawing on the screen and operating the phone. OpenAI ships it for macOS. OpenPhoneUse connects Android to it the way [freefall](https://github.com/colonelpanic8/freefall) does (MIT, Copyright (c) 2026 Ivan Malison; notice in [`LICENSE-freefall`](../app/src/main/java/com/phoneuse/skydive/LICENSE-freefall)).
 
@@ -12,10 +12,9 @@ OpenAI Skydive watches the screen as video, listens to the microphone, and answe
 
 ## Use
 
-1. Build and install: `./gradlew installDebug`. The debug build is `com.phoneuse.skydive`, so it sits beside the released app.
-2. Turn on its accessibility service.
-3. Tap the blue orb at the top of the chat. The first time it opens Skydive's own settings (sign-in, microphone, quick settings tile); after that it floats the orb over your other apps. The tile does the same from any app.
-4. Use the orb:
+1. Turn on the OpenPhoneUse accessibility service.
+2. Tap the blue orb at the top of the chat. The first time it opens Skydive's own settings (sign-in, microphone, quick settings tile); after that it floats the orb over your other apps. The tile does the same from any app, and **Settings → Skydive** opens those settings again.
+3. Use the orb:
    - **Tap** it to open the panel: type an instruction, or press **Talk**.
    - **Hold** it to start or stop talking at once.
    - **Drag** it anywhere; it settles on the nearer edge.
