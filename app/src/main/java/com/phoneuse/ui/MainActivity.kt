@@ -103,6 +103,7 @@ import com.phoneuse.ui.fold.ResultPane
 import com.phoneuse.ui.fold.rememberMultiWindow
 import com.phoneuse.ui.fold.rememberPosture
 import com.phoneuse.ui.routines.RoutinesScreen
+import com.phoneuse.ui.skydive.SkydiveScreen
 import com.phoneuse.proactive.ProactiveSystem
 import com.phoneuse.ui.home.runNudgeAction
 import com.phoneuse.ui.settings.NudgeSettingsScreen
@@ -117,7 +118,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-private enum class Screen { CHAT, SETTINGS, USAGE, MEMORY, CONNECTORS, DIGEST, ROUTINES, NUDGES }
+private enum class Screen { CHAT, SETTINGS, USAGE, MEMORY, CONNECTORS, DIGEST, ROUTINES, NUDGES, SKYDIVE }
 
 /** Width from which the conversation list stays on screen (unfolded Fold, tablets). */
 private val WIDE = FoldLayoutPolicy.WIDE_DP.dp
@@ -368,6 +369,8 @@ private fun AppRoot(
     }
 
     var screen by rememberSaveable { mutableStateOf(Screen.CHAT) }
+    // The Skydive screen's request; the chat's attach sheet fills it with what was typed there.
+    var skydiveGoal by rememberSaveable { mutableStateOf("") }
     // Where the memory screen was opened from (the chat's memory chips or settings); back returns there.
     var memoryFrom by rememberSaveable { mutableStateOf(Screen.SETTINGS) }
     // Where the digest was opened from (settings or the home tile); back returns there.
@@ -547,7 +550,7 @@ private fun AppRoot(
     BackHandler(enabled = screen == Screen.MEMORY) { screen = memoryFrom }
     BackHandler(enabled = screen == Screen.CONNECTORS) { screen = Screen.SETTINGS }
     BackHandler(enabled = screen == Screen.DIGEST) { screen = digestFrom }
-    BackHandler(enabled = screen == Screen.ROUTINES) { screen = Screen.CHAT }
+    BackHandler(enabled = screen == Screen.ROUTINES || screen == Screen.SKYDIVE) { screen = Screen.CHAT }
     BackHandler(enabled = screen == Screen.NUDGES) { screen = Screen.SETTINGS }
     val routineList by remember { com.phoneuse.routine.RoutineSystem.get(context).store.routines }.collectAsState()
 
@@ -633,6 +636,10 @@ private fun AppRoot(
                 layout = layout,
                 paneState = chatPaneState,
                 onOpenDigest = { openDigest(Screen.CHAT) },
+                onSkydive = {
+                    if (ownerDraft.value.text.isNotBlank()) skydiveGoal = ownerDraft.value.text
+                    screen = Screen.SKYDIVE
+                },
             )
         }
     }
@@ -686,6 +693,10 @@ private fun AppRoot(
                 scope.launch { drawerState.close() }
             },
             routinesOn = routineList.count { it.enabled },
+            onSkydive = {
+                screen = Screen.SKYDIVE
+                scope.launch { drawerState.close() }
+            },
         )
 
         @Composable
@@ -740,6 +751,15 @@ private fun AppRoot(
                         screen = Screen.CHAT
                     },
                     resumeTick = resumeTick,
+                    modifier = Modifier.widthIn(max = 640.dp),
+                )
+            }
+            Screen.SKYDIVE -> Box(Modifier.fillMaxSize().windowInsetsPadding(topInsets), contentAlignment = Alignment.TopCenter) {
+                SkydiveScreen(
+                    goal = skydiveGoal,
+                    onGoal = { skydiveGoal = it },
+                    resumeTick = resumeTick,
+                    onBack = { screen = Screen.CHAT },
                     modifier = Modifier.widthIn(max = 640.dp),
                 )
             }

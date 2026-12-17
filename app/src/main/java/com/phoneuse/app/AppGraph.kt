@@ -199,7 +199,10 @@ object AppGraph {
         val app = context.applicationContext
         return scope.async {
             runner.stopAndWait()
-            withContext(Dispatchers.Main.immediate) { ConversationDrafts.clear() }
+            withContext(Dispatchers.Main.immediate) {
+                ConversationDrafts.clear()
+                com.phoneuse.skydive.SkydiveRuntime.forget()
+            }
             FullWipe.run(app)
         }.await()
     }

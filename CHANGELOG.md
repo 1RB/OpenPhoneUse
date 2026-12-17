@@ -4,6 +4,7 @@ All notable changes to OpenPhoneUse are listed here, newest first. The format fo
 
 ## [Unreleased]
 
+- **Experiment, only on the `experiment/skydive-lab` branch:** live sessions with OpenAI Skydive, from the conversation list or the composer's **+** menu. See [docs/SKYDIVE.md](docs/SKYDIVE.md) for what it sends and its risks.
 - OpenCode Go and Zen work as an **Other (OpenAI-compatible)** server. A chat request now carries the per-conversation `x-opencode-session` header those gateways require, so it answers instead of failing with `400 MissingSessionID`.
 - Tap the search summary under an answer to see the queries and cited pages. Searches with the same queries share a heading. Pages already listed on a results card stay on the card. When there are no other citations, the summary shows just the search count and opens the queries if available. When the sheet lists pages, the source count includes all distinct citations in the answer. Pages without a matching search appear under "Sources cited". (#36)
 - Source links on results cards now open even when the address starts with uppercase `HTTPS://`. A link without a title shows its site name.

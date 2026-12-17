@@ -40,6 +40,10 @@ android {
         }
     }
     buildTypes {
+        debug {
+            // Skydive experiment branch: installs beside the released app.
+            applicationIdSuffix = ".skydive"
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
@@ -97,6 +101,8 @@ dependencies {
     // Claude (Anthropic API key). Its Jackson Kotlin module needs kotlin-reflect at the compiler's version.
     implementation(libs.anthropic.java)
     implementation(libs.kotlin.reflect)
+
+    implementation(libs.webrtc)
 
     testImplementation(libs.junit)
     testImplementation(libs.coroutines.test)

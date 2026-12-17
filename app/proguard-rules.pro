@@ -20,3 +20,6 @@
 -dontwarn com.google.auto.value.**
 -dontwarn java.lang.reflect.AnnotatedParameterizedType
 -dontwarn java.lang.reflect.AnnotatedType
+
+# Skydive experiment: WebRTC calls back into Java from native code.
+-keep class org.webrtc.** { *; }

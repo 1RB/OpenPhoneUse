@@ -72,7 +72,9 @@ import com.phoneuse.today.TodaySummary
 import com.phoneuse.today.TodayTile
 import com.phoneuse.ui.home.runNudgeAction
 import com.phoneuse.ui.theme.FastTag
+import com.phoneuse.ui.theme.ButtonKind
 import com.phoneuse.ui.theme.IconBtn
+import com.phoneuse.ui.theme.PuButton
 import com.phoneuse.ui.theme.PuIcons
 import com.phoneuse.ui.theme.pu
 import com.phoneuse.ui.fold.FoldLayoutPolicy
@@ -120,6 +122,8 @@ fun ChatScreen(
     layout: ChatPaneLayout = ChatPaneLayout.NORMAL,
     /** Board Digest, from the home notification tile. */
     onOpenDigest: () -> Unit = {},
+    /** Hands what is typed to a live Skydive session (the attach sheet's last row). */
+    onSkydive: (() -> Unit)? = null,
     /** Scroll position and attach sheet; held by the caller so they survive flex mode, where no chat is drawn. */
     paneState: ChatPaneState = remember { ChatPaneState() },
 ) {
@@ -300,7 +304,20 @@ fun ChatScreen(
                 enter = fadeIn() + slideInVertically { it / 3 },
                 exit = fadeOut() + slideOutVertically { it / 3 },
             ) {
-                AttachSheet(attach)
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AttachSheet(attach)
+                    if (onSkydive != null) {
+                        PuButton(
+                            tr("Do it live with Skydive", "Skydive로 실시간 진행"),
+                            {
+                                attachOpen = false
+                                onSkydive()
+                            },
+                            Modifier.fillMaxWidth(),
+                            kind = ButtonKind.OUTLINE,
+                        )
+                    }
+                }
             }
             Composer(
                 conversationId = current,
