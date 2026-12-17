@@ -6,7 +6,7 @@
 
 Needs Google Chrome (set CHROME to its path if it is elsewhere), the Pretendard font, cwebp and img2webp.
 The hero also gets a still, hero-still-*, for readers who turned motion off.
-These are illustrations, not screenshots. Real captures of the app go next to them as app-*.
+These are illustrations, not screenshots. Real captures of the app sit next to them as app-*, made by captures.py.
 Colours and fonts live in THEMES and FONTS, the words in TEXT. The character matches ui/theme/Buddy.kt.
 """
 import html, math, os, subprocess, sys, tempfile
@@ -19,10 +19,10 @@ CHROME = os.environ.get("CHROME", "/Applications/Google Chrome.app/Contents/MacO
 # Colours follow the app's theme (ui/theme/Theme.kt). Blue is only for the agent and what it did.
 THEMES = {
     "light": dict(bg="linear-gradient(155deg,#CFE0FF 0%,#EEF1FA 52%,#FFE9DC 100%)", ink="#0F1216", card="#FFFFFF", line="transparent",
-                  shadow="0 14px 34px rgba(38,58,120,.13)", blue="#3D5CFF", bubble="#3555F5", danger="#D6292F", sub="#616875", button="#111419", on_button="#FFFFFF",
+                  shadow="0 14px 34px rgba(38,58,120,.13)", blue="#3D5CFF", bubble="#3555F5", sub="#616875", button="#111419", on_button="#FFFFFF",
                   sky="linear-gradient(150deg,#BFE3FF,#E4F3FF 60%,#FFEBD9)", road="rgba(255,255,255,.85)"),
     "dark": dict(bg="radial-gradient(120% 120% at 12% 0%,#26305C 0%,#17191E 58%,#2A211F 100%)", ink="#F4F5F7", card="#2A2E37", line="#3D4350",
-                 shadow="0 0 0 transparent", blue="#6E88FF", bubble="#4159F0", danger="#E5484D", sub="#9AA2AF", button="#F4F5F7", on_button="#0B0C0F",
+                 shadow="0 0 0 transparent", blue="#6E88FF", bubble="#4159F0", sub="#9AA2AF", button="#F4F5F7", on_button="#0B0C0F",
                  sky="linear-gradient(150deg,#0E2B4A,#14202F 60%,#2A2320)", road="rgba(255,255,255,.07)"),
 }
 FONTS = {
@@ -37,7 +37,6 @@ TEXT = {
         prices=("Compare\nAirPods Pro 3 prices", "A price table with links"),
         bigger=("Make it all bigger\nfor my dad", "Largest text and display"), glyph="Aa",
         sunset=("Set an alarm\n30 minutes before sunset", "Sunset checked, alarm set"),
-        ask=["Asks you", "before it pays"], stop=["Stops", "with one tap"], stop_button="Stop", hand=["Passwords", "are yours to type"],
         routines=["When I get to work,", "go silent"], skydive="Zoom in over there", download="Download for Android"),
     "ko": dict(
         hero=["말만 하세요.", "폰이 움직여요."], say="자기 전 세팅해 줘", done="다 됐어요",
@@ -45,7 +44,6 @@ TEXT = {
         prices=("에어팟 프로 3\n가격 비교해 줘", "링크가 달린 가격표"),
         bigger=("아버지 폰이야.\n다 크게 해 줘", "글자도 화면도 최대로"), glyph="가",
         sunset=("해 지기 30분 전에\n알람 맞춰 줘", "일몰 확인, 알람 설정"),
-        ask=["결제 전에", "물어보고"], stop=["한 번 누르면", "멈추고"], stop_button="중지", hand=["비밀번호는", "내가 직접"],
         routines=["회사에 도착하면", "무음으로"], skydive="저기 좀 확대해 줘", download="안드로이드용 내려받기"),
     "ja": dict(
         hero=["話すだけで、", "スマホが動く。"], say="寝る準備をして", done="できました",
@@ -53,7 +51,6 @@ TEXT = {
         prices=("AirPods Pro 3 の\n価格を比べて", "リンク付きの価格表"),
         bigger=("父のスマホだから\n全部大きくして", "文字も画面も最大に"), glyph="あ",
         sunset=("日没の30分前に\nアラームをかけて", "日没を調べて設定"),
-        ask=["支払いの前に", "確認する"], stop=["ワンタップで", "止まる"], stop_button="停止", hand=["パスワードは", "自分で入力"],
         routines=["会社に着いたら", "消音にして"], skydive="そこを拡大して", download="Android 版をダウンロード"),
     "zh": dict(
         hero=["说一声，", "手机就动起来。"], say="帮我准备睡觉", done="都好了",
@@ -61,7 +58,6 @@ TEXT = {
         prices=("比一比\nAirPods Pro 3 的价格", "带链接的价格表"),
         bigger=("这是给爸爸用的，\n全部调大", "字体和显示都最大"), glyph="字",
         sunset=("日落前 30 分钟\n设个闹钟", "查好日落，设好闹钟"),
-        ask=["付款之前", "先问你"], stop=["点一下", "就停"], stop_button="停止", hand=["密码", "由你自己输"],
         routines=["一到公司", "就调成静音"], skydive="把那边放大", download="下载 Android 版"),
 }
 
@@ -72,22 +68,14 @@ ICONS = {
     "sun": '<circle cx="12" cy="12" r="3.8"/><path d="M12 3v1.8M12 19.2V21M3 12h1.8M19.2 12H21M5.6 5.6l1.3 1.3M17.1 17.1l1.3 1.3M18.4 5.6l-1.3 1.3M6.9 17.1l-1.3 1.3"/>',
     "alarm": '<circle cx="12" cy="13" r="7.2"/><path d="M12 9.2V13l2.6 1.8M4.2 6.6 7 4.2M19.8 6.6 17 4.2"/>',
     "pin": '<path d="M12 21s6.8-6 6.8-11.2A6.8 6.8 0 0 0 5.2 9.8C5.2 15 12 21 12 21Z"/><circle cx="12" cy="9.8" r="2.3"/>',
-    "play": '<path d="M8 5.4v13.2L18.8 12Z"/>',
-    "cart": '<path d="M3.4 4.6h2.4l2.2 10h9.4l2-7.2H6.6"/><circle cx="9.2" cy="18.8" r="1.1"/><circle cx="16.4" cy="18.8" r="1.1"/>',
-    "chat": '<path d="M4 5.4h16v11H11l-4.4 3.4v-3.4H4Z"/>',
-    "camera": '<path d="M4 7.6h3.6L9.2 5h5.6l1.6 2.6H20v11H4Z"/><circle cx="12" cy="12.9" r="3.3"/>',
-    "note": '<path d="M9.2 17.4V6l9-1.8v11.2"/><circle cx="6.9" cy="17.4" r="2.3"/><circle cx="15.9" cy="15.4" r="2.3"/>',
     "bell": '<path d="M6 16.6V11a6 6 0 0 1 12 0v5.6l1.4 1.2H4.6ZM10.2 20.4h3.6"/>',
-    "mail": '<path d="M3.6 6h16.8v12H3.6Zm0 .6L12 13l8.4-6.4"/>',
     "down": '<path d="M12 4v11.4M7 10.8l5 5 5-5M5 20h14"/>',
-    "lock": '<rect x="5" y="10.4" width="14" height="9.6" rx="2.6"/><path d="M8.2 10.4V7.8a3.8 3.8 0 0 1 7.6 0v2.6"/>',
     "store": '<path d="M4.4 9.4 5.8 4.6h12.4l1.4 4.8M5.6 12v7.6h12.8V12M4.4 9.4a2.5 2.5 0 0 0 5 0 2.6 2.6 0 0 0 5.2 0 2.5 2.5 0 0 0 5 0"/>',
     "clock": '<circle cx="12" cy="12" r="8.4"/><path d="M12 7.4V12l3 2"/>',
     "calendar": '<path d="M4.4 6.4h15.2v13H4.4ZM4.4 10.6h15.2M8.4 4v3.6M15.6 4v3.6"/>',
     "headphones": '<path d="M4.6 17v-4.4a7.4 7.4 0 0 1 14.8 0V17M4.6 14h3v5.2h-3ZM16.4 14h3v5.2h-3Z"/>',
     "mute": '<path d="M6 16.6V11a6 6 0 0 1 9.6-4.8M18 10.6v6l1.4 1.2H8.4M10.2 20.4h3.6M4.6 4.6l14.8 14.8"/>',
     "mic": '<rect x="9" y="3.6" width="6" height="10.8" rx="3"/><path d="M5.6 11.6a6.4 6.4 0 0 0 12.8 0M12 18v2.6"/>',
-    "close": '<path d="m6.4 6.4 11.2 11.2M17.6 6.4 6.4 17.6"/>',
     "check": '<path d="m5.4 12.6 4.2 4.2 9-9.4"/>',
 }
 
@@ -244,24 +232,6 @@ def sunset(t, lang):
     return story(*t["sunset"], sky + trail("M440 660C470 640 480 620 500 600") + tile("alarm", 500, 440, 250, True) + cursor(716, 690, 0, 70))
 
 
-def title_card(rows, scene):
-    return 800, 900, lines(rows, 72, "h left") + scene
-
-
-def ask(t, lang):
-    return title_card(t["ask"], buddy("asking", 240, 226, 320, (0, .5), 7) + f'<div class="sheet" style="top:494px;height:340px"><div class="item">{icon("cart", 92, "var(--ink)")}'
-                      f'<p><u style="width:290px"></u><u style="width:180px;opacity:.5"></u></p></div><div class="pair"><i>{icon("close", 60, "var(--ink)", 2.6)}</i><i class="yes">{icon("check", 64, "var(--on_button)", 2.8)}</i></div></div>')
-
-
-def stop(t, lang):
-    return title_card(t["stop"], buddy("idle", 235, 250, 330, (0, .3)) + f'<div class="stop"><i></i>{html.escape(t["stop_button"])}</div>')
-
-
-def hand(t, lang):
-    dots = "".join('<i></i>' for _ in range(5))
-    return title_card(t["hand"], buddy("happy", 240, 246, 320, tilt=-7) + f'<div class="sheet" style="top:560px;height:210px"><div class="secret">{icon("lock", 88, "var(--ink)")}{dots}<b></b></div></div>')
-
-
 def models(t, lang):
     names = ["ChatGPT", "Claude", "Gemini", "Grok", "OpenRouter", "Ollama"]
     pills = "".join(f'<div class="pill{" on" if i == 0 else ""}" style="left:{620 + i % 2 * 462}px;top:{70 + i // 2 * 162}px">{n}'
@@ -305,7 +275,7 @@ CSS = """
 .reply.small{font-size:44px;padding:24px 34px 28px;letter-spacing:-.035em}
 .buddy,.trail{position:absolute;overflow:visible}.trail{left:0;top:0}
 .tile,.badge{position:absolute;display:flex;align-items:center;justify-content:center}
-.tile,.pill,.shop,.sheet{background:var(--card);box-shadow:var(--shadow),inset 0 0 0 2px var(--line)}
+.tile,.pill,.shop{background:var(--card);box-shadow:var(--shadow),inset 0 0 0 2px var(--line)}
 .tile.on{background:var(--blue)}
 .badge{right:-14px;top:-14px;background:var(--blue);border-radius:50%}
 .phone{position:absolute;height:960px;border:14px solid #0B0C0F;outline:3px solid rgba(140,150,175,.45);border-radius:88px;overflow:hidden;box-shadow:0 30px 70px rgba(20,30,70,.28)}
@@ -321,16 +291,11 @@ CSS = """
 .shop u{height:18px;border-radius:9px;background:var(--ink);opacity:.16;margin-top:8px}.shop b{height:34px;border-radius:17px}
 .glyph{position:absolute;font-weight:800;letter-spacing:-.05em;line-height:1.1}
 .track{position:absolute;left:72px;right:72px;top:732px;height:24px;border-radius:12px;background:var(--blue)}
-.sheet{position:absolute;left:64px;right:64px;border-radius:52px}
-.item{display:flex;align-items:center;gap:34px;padding:42px 48px 0}.item u{display:block;height:24px;border-radius:12px;background:var(--ink);opacity:.8;margin:18px 0}
-.pair{display:flex;gap:22px;padding:34px 40px}.pair i{flex:1;height:112px;border-radius:56px;display:flex;align-items:center;justify-content:center;box-shadow:inset 0 0 0 4px var(--sub)}.pair .yes{background:var(--button);box-shadow:none}
-.stop{position:absolute;left:64px;right:64px;top:610px;height:200px;border-radius:100px;background:var(--danger);color:#fff;font-size:92px;font-weight:700;letter-spacing:-.03em;display:flex;align-items:center;justify-content:center;gap:34px}.stop i{width:66px;height:66px;border-radius:16px;background:#fff}
-.secret{height:210px;display:flex;align-items:center;gap:30px;padding:0 50px}.secret i{width:42px;height:42px;border-radius:50%;background:var(--ink)}.secret svg{margin-right:22px}.secret b{width:9px;height:92px;border-radius:5px;background:var(--blue)}
 .pill{position:absolute;font-family:'Pretendard';width:432px;height:136px;display:flex;align-items:center;justify-content:space-between;font-size:60px;font-weight:600;letter-spacing:-.03em;padding:0 36px 4px 46px;border-radius:68px}.pill.on{box-shadow:var(--shadow),inset 0 0 0 7px var(--blue)}
 .sky{position:absolute;inset:0;background:var(--sky)}.place{position:absolute;left:946px;top:298px}
 .btn{width:100%;height:112px;background:var(--button);color:var(--on_button);border-radius:56px;display:flex;align-items:center;justify-content:center;gap:18px;font-size:42px;font-weight:600;letter-spacing:-.02em;white-space:nowrap}
 """
-DRAW = dict(hero=hero, prices=prices, bigger=bigger, sunset=sunset, ask=ask, stop=stop, hand=hand,
+DRAW = dict(hero=hero, prices=prices, bigger=bigger, sunset=sunset,
             models=models, routines=routines, skydive=skydive, download=download)
 RADIUS = dict(hero=64, download=56, models=64, routines=64, skydive=64)
 

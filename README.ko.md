@@ -41,29 +41,30 @@
 
 대중교통으로 제일 빠른 길을 묻거나, 유튜브 알림을 전부 꺼 달라고 해도 돼요. 말로 해도 되고 글로 써도 돼요. 기억해 달라고 한 것은 기억해요.
 
-<sub>이 페이지의 그림은 앱 화면이 아니라 일러스트예요. 예시는 <a href="docs/BENCHMARK.md">에이전트를 시험하는 과제</a>를 짧게 옮긴 거예요.</sub>
+<sub>예시는 <a href="docs/BENCHMARK.md">에이전트를 시험하는 과제</a>를 짧게 옮긴 거예요.</sub>
 
-<!-- APP-CAPTURE 1 (리디자인한 1.0.0 실제 앱): 채팅에서 요청을 끝내고 답한 화면.
-     파일: docs/media/readme/app-chat-ko-light.png, app-chat-ko-dark.png. docs/media/ko/의 1.0.0 이전 이미지는 쓰지 마세요. -->
+## 앱에서는 이렇게 보여요
 
-<!-- APP-CAPTURE 2 (1.0.0 실제 앱): 다른 앱에서 작업하는 동안 중지 버튼이 보이는 화면.
-     파일: docs/media/readme/app-running-ko-light.png, app-running-ko-dark.png. -->
+엄마에게 꽃을 보내 달라고 하면 꽃집을 열고, 결제 전에 멈춰서 물어본 다음, 언제 도착하는지 알려 줘요.
+
+<p align="center">
+  <picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/media/readme/app-running-ko-light.webp"><img src="docs/media/readme/app-demo-ko.webp" alt="OpenPhoneUse 화면 녹화: 요청을 입력하면 에이전트가 꽃집을 열고, 결제 전에 물어보고, 주문한 뒤 결과를 알려 줘요." width="264"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/app-chat-ko-dark.webp"><img src="docs/media/readme/app-chat-ko-light.webp" alt="채팅에서 끝난 작업: 봄 꽃다발을 주문했고 내일 오전 11시에 도착해요." width="264"></picture>
+</p>
+
+<sub>여기와 다음 섹션의 폰 화면은 에뮬레이터에서 찍은 1.0.0의 실제 화면이에요. 꽃집은 지어낸 곳이고 답은 시연용 모델이 했으니, 실제 모델의 속도나 실력을 보여 주는 영상은 아니에요. 이 페이지의 다른 그림은 일러스트예요.</sub>
 
 ## 결정은 내가 해요
 
 <p align="center">
-  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/ask-ko-dark.webp"><img src="docs/media/readme/ask-ko-light.webp" alt="결제 전에 물어봐요: 장바구니와 거절, 승인 버튼" width="264"></picture>
-  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/stop-ko-dark.webp"><img src="docs/media/readme/stop-ko-light.webp" alt="한 번 누르면 멈춰요: 커다란 빨간색 중지 버튼" width="264"></picture>
-  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/hand-ko-dark.webp"><img src="docs/media/readme/hand-ko-light.webp" alt="비밀번호는 내가 직접 입력해요: 비밀번호 입력란" width="264"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/app-confirm-ko-dark.webp"><img src="docs/media/readme/app-confirm-ko-light.webp" alt="결제 전 확인 화면: 거부와 결제 허용 버튼" width="264"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/app-running-ko-dark.webp"><img src="docs/media/readme/app-running-ko-light.webp" alt="Chrome에서 작업 중인 에이전트와 화면에 떠 있는 중단 버튼" width="264"></picture>
 </p>
 
 - **결제 전에 물어봐요.** 결제나 보안 설정 변경이라고 알아보면 항상 물어보고, 이 확인은 끌 수 없어요. 다만 이름을 읽을 수 없는 버튼처럼 알아보지 못하는 경우가 있으니, 쇼핑 앱과 은행 앱에서는 지켜봐 주세요.
 - **지우거나 보내기 전에도 물어봐요.** 되돌릴 수 있는 항목 하나를 지워 달라고 했거나, 받는 사람과 보낼 말을 그대로 알려 준 경우는 예외예요. 전송 확인은 설정에서 끌 수 있지만, 웹페이지처럼 외부의 글을 읽은 뒤에는 꺼 두어도 물어봐요.
-- **언제든 멈출 수 있어요.** 일하는 동안 중지 버튼이 화면에 계속 떠 있어요.
+- **언제든 멈출 수 있어요.** 일하는 동안 중단 버튼이 화면에 계속 떠 있어요.
 - **비밀번호는 내가 입력해요.** 폰을 넘겨주고 기다려요.
-
-<!-- APP-CAPTURE 3 (1.0.0 실제 앱): 결제 전에 확인을 받는 화면.
-     파일: docs/media/readme/app-confirm-ko-light.png, app-confirm-ko-dark.png. -->
 
 **접근성 권한은 이런 뜻이에요**
 
@@ -165,7 +166,7 @@ OpenPhoneUse는 AI 에이전트가 안드로이드 폰을 대신 조작하는 �
 게임과 지도를 포함해 거의 모든 앱에서 돼요. 일부 은행, 예매, 결제 앱처럼 화면 캡처를 막는 앱은 조작하지 않고, 그 부분은 직접 해 달라고 알려 줘요.
 
 ### AI에게 폰을 맡겨도 안전한가요?
-실제 폰을 움직이는 AI라서 실수할 수 있어요. 결제나 보안 설정 변경이라고 알아보면 먼저 물어보고, 비밀번호는 대신 입력하지 않고, 중지를 누르면 멈춰요. 그래도 위험한 단계를 알아보지 못할 수 있으니 중요한 계정에서는 지켜봐 주세요.
+실제 폰을 움직이는 AI라서 실수할 수 있어요. 결제나 보안 설정 변경이라고 알아보면 먼저 물어보고, 비밀번호는 대신 입력하지 않고, 중단을 누르면 멈춰요. 그래도 위험한 단계를 알아보지 못할 수 있으니 중요한 계정에서는 지켜봐 주세요.
 
 ### 아이폰이나 플레이 스토어에도 있나요?
 둘 다 없어요. OpenPhoneUse는 안드로이드 11 이상에서 쓸 수 있고, GitHub에서 받아 설치해요.

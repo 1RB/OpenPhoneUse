@@ -41,29 +41,30 @@
 
 你还可以问坐公交地铁怎么走最快，或者让它把 YouTube 通知全部关掉。说话或打字都行。你让它记住的事，它会记住。
 
-<sub>本页的图片是插画，不是应用界面。示例由<a href="docs/BENCHMARK.md">我们的测试任务</a>缩写而成。</sub>
+<sub>示例由<a href="docs/BENCHMARK.md">我们的测试任务</a>缩写而成。</sub>
 
-<!-- APP-CAPTURE 1（重新设计后的 1.0.0 真实界面）：聊天中完成任务并给出回答的画面。
-     文件：docs/media/readme/app-chat-en-light.png、app-chat-en-dark.png（应用没有中文界面，因此用英文版）。请勿使用 docs/media/en/ 中 1.0.0 之前的图片。 -->
+## 看看真实的应用
 
-<!-- APP-CAPTURE 2（1.0.0 真实界面）：智能体在其他应用中操作时，显示带停止按钮的面板。
-     文件：docs/media/readme/app-running-en-light.png、app-running-en-dark.png。 -->
+让它给妈妈订花，它会打开花店，在付款前停下来问你，然后告诉你什么时候送到。
+
+<p align="center">
+  <picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/media/readme/app-running-en-light.webp"><img src="docs/media/readme/app-demo-en.webp" alt="OpenPhoneUse 的屏幕录像：输入要求后，智能体打开花店，付款前先询问，下单后汇报结果。" width="264"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/app-chat-en-dark.webp"><img src="docs/media/readme/app-chat-en-light.webp" alt="聊天中已完成的任务：春日花束已下单，明天上午 11 点送达。" width="264"></picture>
+</p>
+
+<sub>这里和下一节的手机画面，都是在模拟器上截取的 1.0.0 真实界面（应用界面为英文和韩文）。花店是虚构的，回答来自演示用模型，因此不能说明真实模型的速度或能力。本页其他图片是插画。</sub>
 
 ## 决定权始终在你
 
 <p align="center">
-  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/ask-zh-dark.webp"><img src="docs/media/readme/ask-zh-light.webp" alt="付款之前先问你：购物车，以及拒绝和同意按钮" width="264"></picture>
-  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/stop-zh-dark.webp"><img src="docs/media/readme/stop-zh-light.webp" alt="点一下就停：一个大大的红色停止按钮" width="264"></picture>
-  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/hand-zh-dark.webp"><img src="docs/media/readme/hand-zh-light.webp" alt="密码由你自己输：密码输入框" width="264"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/app-confirm-en-dark.webp"><img src="docs/media/readme/app-confirm-en-light.webp" alt="付款前的确认界面：拒绝（Deny）和允许付款（Allow payment）按钮" width="264"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/app-running-en-dark.webp"><img src="docs/media/readme/app-running-en-light.webp" alt="智能体在 Chrome 中操作，屏幕上显示停止（Stop）按钮" width="264"></picture>
 </p>
 
 - **付款之前先问你。** 只要识别出是付款或更改安全设置，它每次都会问，而且这项确认无法关闭。但它也可能识别不出来，例如按钮没有可读取的名称，所以在购物和银行应用中请看着它操作。
 - **删除或发送之前也会问。** 例外有两种：你要求删除某一项且它可以恢复，或者你已经说明了收件人和原文。发送确认可以在设置中关闭，但在它读过网页等外部内容之后，即使关闭也会问。
 - **随时可以停。** 它工作时，停止按钮一直显示在屏幕上。
 - **密码由你来输。** 它会把手机交还给你并等待。
-
-<!-- APP-CAPTURE 3（1.0.0 真实界面）：付款前显示的确认。
-     文件：docs/media/readme/app-confirm-en-light.png、app-confirm-en-dark.png。 -->
 
 **无障碍权限意味着什么**
 

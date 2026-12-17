@@ -41,29 +41,30 @@
 
 電車やバスで一番早い行き方を聞いたり、YouTube の通知を全部オフにしてもらったりもできます。声でも文字でも頼めます。覚えてと伝えたことは覚えておきます。
 
-<sub>このページの絵はイラストで、アプリの画面ではありません。例は<a href="docs/BENCHMARK.md">テストに使っているタスク</a>を短くしたものです。</sub>
+<sub>例は<a href="docs/BENCHMARK.md">テストに使っているタスク</a>を短くしたものです。</sub>
 
-<!-- APP-CAPTURE 1（リデザイン後の 1.0.0 の実機画面）：チャットで依頼を終えて答えた画面。
-     ファイル：docs/media/readme/app-chat-en-light.png、app-chat-en-dark.png（アプリに日本語表示はないため英語版）。1.0.0 より前の docs/media/en/ の画像は使わないでください。 -->
+## 実際のアプリの画面
 
-<!-- APP-CAPTURE 2（1.0.0 の実機画面）：ほかのアプリで作業中に、停止ボタンのあるパネルが見えている画面。
-     ファイル：docs/media/readme/app-running-en-light.png、app-running-en-dark.png。 -->
+母に花を贈ってと頼むと、花屋を開き、支払いの前に止まって確認し、いつ届くかを知らせます。
+
+<p align="center">
+  <picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/media/readme/app-running-en-light.webp"><img src="docs/media/readme/app-demo-en.webp" alt="OpenPhoneUse の画面録画：依頼を入力すると、エージェントが花屋を開き、支払いの前に確認し、注文して結果を知らせる。" width="264"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/app-chat-en-dark.webp"><img src="docs/media/readme/app-chat-en-light.webp" alt="チャットで完了したタスク：春の花束を注文し、明日の午前 11 時に届く。" width="264"></picture>
+</p>
+
+<sub>ここと次のセクションのスマホ画面は、エミュレーターで撮影した 1.0.0 の実際の画面です（アプリの表示は英語と韓国語）。花屋は架空で、答えているのはデモ用のモデルなので、実際のモデルの速さや性能を示すものではありません。このページのほかの絵はイラストです。</sub>
 
 ## 決めるのは、いつもあなた
 
 <p align="center">
-  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/ask-ja-dark.webp"><img src="docs/media/readme/ask-ja-light.webp" alt="支払いの前に確認する：カートと、断る・進めるのボタン" width="264"></picture>
-  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/stop-ja-dark.webp"><img src="docs/media/readme/stop-ja-light.webp" alt="ワンタップで止まる：大きな赤い停止ボタン" width="264"></picture>
-  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/hand-ja-dark.webp"><img src="docs/media/readme/hand-ja-light.webp" alt="パスワードは自分で入力：パスワードの入力欄" width="264"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/app-confirm-en-dark.webp"><img src="docs/media/readme/app-confirm-en-light.webp" alt="支払い前の確認画面：拒否（Deny）と支払いを許可（Allow payment）のボタン" width="264"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/app-running-en-dark.webp"><img src="docs/media/readme/app-running-en-light.webp" alt="Chrome で作業中のエージェントと、画面に出ている停止（Stop）ボタン" width="264"></picture>
 </p>
 
 - **支払いの前に確認します。** 支払いやセキュリティ設定の変更だと認識すると必ず確認し、この確認はオフにできません。ただし、名前を読み取れないボタンなど、認識できないこともあります。買い物や銀行のアプリでは動きを見守ってください。
 - **削除や送信の前にも確認します。** 例外は、元に戻せるもの 1 件の削除を頼んだ場合と、宛先と文面をそのまま指定した場合です。送信の確認は設定でオフにできますが、ウェブページなど外部の文章を読んだあとは、オフでも確認します。
 - **いつでも止められます。** 作業中は停止ボタンが画面に出たままです。
 - **パスワードはあなたが入力します。** スマホをあなたに渡して待ちます。
-
-<!-- APP-CAPTURE 3（1.0.0 の実機画面）：支払いの前に表示される確認。
-     ファイル：docs/media/readme/app-confirm-en-light.png、app-confirm-en-dark.png。 -->
 
 **ユーザー補助の権限でできること**
 

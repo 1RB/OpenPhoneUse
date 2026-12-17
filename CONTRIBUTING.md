@@ -279,7 +279,7 @@ The images in `docs/media/ko/` and `docs/media/en/` come from the real debug bui
 - **Sample conversation.** The chats in the screenshots are seeded, not real: they were written into `databases/chat.db` of the debug build with `run-as com.phoneuse`.
 - **Overlay states.** These come from the debug broadcasts above.
 - **UI tour.** It was recorded with `adb shell screenrecord` and turned into a GIF with `ffmpeg` (12 fps, 360 px wide, 128-color palette).
-- **README images.** The pictures in `docs/media/readme/` are illustrations drawn from `build.py` in that folder, not screenshots. Run it after changing their text (the animated hero takes a few minutes for all languages; name the images you need, such as `build.py ask-en`).
+- **README images.** In `docs/media/readme/`, `app-*` are real captures of the app put in a frame by `captures.py`, and the rest are illustrations drawn by `build.py`. Run `build.py` after changing their text (the animated hero takes a few minutes for all languages; name the images you need, such as `build.py prices-en`).
 - **Personal details.** Take screenshots signed out or with seeded data, and check them for account names and email addresses before you commit them.
 
 Keep GIFs under about 5 MB so the README loads quickly.
@@ -306,7 +306,7 @@ Before you open one:
 1. Raise `versionCode` (it must always go up) and set `versionName` in `app/build.gradle.kts`.
 2. Update the version in `CITATION.cff` (with `date-released`) and in `docs/index.html` (`softwareVersion` and the facts line under the download button). Set `<lastmod>` in `docs/sitemap.xml` if the page changed.
 3. Rename `## [Unreleased]` in `CHANGELOG.md` to the new version with the date, and add its link at the bottom.
-4. In all four READMEs and `llms.txt`, check what they say about the current version. For 1.0.0, delete the lines under the two `RELEASE 1.0.0` comments in each README and the release status line in `llms.txt`, and fill the places marked `APP-CAPTURE` with real screenshots of that build.
+4. In all four READMEs and `llms.txt`, check what they say about the current version. For 1.0.0, delete the lines under the two `RELEASE 1.0.0` comments in each README and the release status line in `llms.txt`, and retake the `app-*` captures if the screens have changed since.
 5. Push these changes to `main`, then run the **Release** workflow (Actions → Release → Run workflow, or `gh workflow run release.yml --ref main`). It runs the unit tests and release lint, builds and signs the APK with the key in the repository secrets, checks that the certificate's SHA-256 is `975d08ddf64b789916a15d1ee5aeb6088a8aa176640f90524e9bd16fa8bec8c6` and the version matches, and creates a draft release `vX.Y.Z` with `OpenPhoneUse.apk`, `OpenPhoneUse.apk.sha256` and this version's CHANGELOG section as notes.
 6. Read the draft on the Releases page and publish it. Publishing creates the tag. **Keep the file names:** the README's download button and QR code point to `releases/latest/download/OpenPhoneUse.apk`, and a versioned file name would break both.
 

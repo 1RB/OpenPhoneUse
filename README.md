@@ -41,29 +41,30 @@ It uses the screen the way you do, so it works in the apps you already have. No 
 
 You can also ask for the fastest way across town by transit, or have every YouTube notification turned off. Speak or type. It remembers what you tell it to.
 
-<sub>The pictures on this page are drawings, not app screens. The examples are shortened from <a href="docs/BENCHMARK.md">the tasks we test it on</a>.</sub>
+<sub>The examples are shortened from <a href="docs/BENCHMARK.md">the tasks we test it on</a>.</sub>
 
-<!-- APP-CAPTURE 1 (real 1.0.0 app, after the redesign): a finished request in the chat with its answer.
-     Files: docs/media/readme/app-chat-en-light.png and app-chat-en-dark.png. Do not use the pre-1.0.0 images in docs/media/en/. -->
+## See it in the app
 
-<!-- APP-CAPTURE 2 (real 1.0.0 app): the panel with Stop while the agent works inside another app.
-     Files: docs/media/readme/app-running-en-light.png and app-running-en-dark.png. -->
+Asked to order flowers for Mom, it opens the shop, stops to ask before paying, then tells you when they arrive.
+
+<p align="center">
+  <picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/media/readme/app-running-en-light.webp"><img src="docs/media/readme/app-demo-en.webp" alt="Screen recording of OpenPhoneUse: the request is typed, the agent opens a flower shop, asks before paying, places the order and reports back." width="264"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/app-chat-en-dark.webp"><img src="docs/media/readme/app-chat-en-light.webp" alt="The finished task in the chat: the spring bouquet is ordered and arrives tomorrow at 11 AM." width="264"></picture>
+</p>
+
+<sub>The phones here and in the next section show real screens of 1.0.0 on an emulator. The shop is made up and a stand-in model gives the answers, so the recording does not show how fast or how well a real model works. The other pictures on this page are drawings.</sub>
 
 ## You stay in control
 
 <p align="center">
-  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/ask-en-dark.webp"><img src="docs/media/readme/ask-en-light.webp" alt="Asks you before it pays: a cart with a No and a Yes button" width="264"></picture>
-  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/stop-en-dark.webp"><img src="docs/media/readme/stop-en-light.webp" alt="Stops with one tap: a large red Stop button" width="264"></picture>
-  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/hand-en-dark.webp"><img src="docs/media/readme/hand-en-light.webp" alt="Passwords are yours to type: a password field you fill in yourself" width="264"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/app-confirm-en-dark.webp"><img src="docs/media/readme/app-confirm-en-light.webp" alt="The confirmation before a payment, with Deny and Allow payment" width="264"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/app-running-en-dark.webp"><img src="docs/media/readme/app-running-en-light.webp" alt="The agent working in Chrome, with the Stop button on screen" width="264"></picture>
 </p>
 
 - **It asks before it pays.** When it recognises a payment or a security change, it always asks, and you cannot turn that off. It can miss one, for example a button with no readable name, so watch it in shopping and banking apps.
 - **It asks before it deletes or sends.** The exceptions are one recoverable item you asked it to delete, and a message where you gave both the recipient and the exact words. You can turn off the question about sending, but it still asks after reading text from outside, such as a web page.
 - **You can stop it.** Stop stays on screen while it works.
 - **You type the passwords.** It hands the phone to you and waits.
-
-<!-- APP-CAPTURE 3 (real 1.0.0 app): the confirmation shown before a payment.
-     Files: docs/media/readme/app-confirm-en-light.png and app-confirm-en-dark.png. -->
 
 **What the accessibility permission means**
 
