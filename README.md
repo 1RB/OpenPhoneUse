@@ -2,8 +2,8 @@
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/hero-en-dark.png">
-    <img src="docs/media/readme/hero-en-light.png" alt="OpenPhoneUse: say it, and your phone does it. An AI agent for Android that uses your apps for you." width="100%">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/hero-en-dark.webp">
+    <img src="docs/media/readme/hero-en-light.webp" alt="OpenPhoneUse: say it, and your phone does it. An AI agent for Android that uses your apps for you." width="100%">
   </picture>
 </p>
 
@@ -15,7 +15,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/joungminsung/OpenPhoneUse/releases/latest/download/OpenPhoneUse.apk"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/download-en-dark.png"><img src="docs/media/readme/download-en-light.png" alt="Download OpenPhoneUse for Android" height="56"></picture></a>
+  <a href="https://github.com/joungminsung/OpenPhoneUse/releases/latest/download/OpenPhoneUse.apk"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/download-en-dark.webp"><img src="docs/media/readme/download-en-light.webp" alt="Download OpenPhoneUse for Android" height="56"></picture></a>
 </p>
 
 <p align="center"><sub>Android 11 or newer · No PC, root or ADB · <a href="#install">How to install</a> · <a href="https://joungminsung.github.io/OpenPhoneUse/">Website</a></sub></p>
@@ -43,10 +43,10 @@ These are shortened from the tasks we [test the agent on](docs/BENCHMARK.md).
 ## Why OpenPhoneUse
 
 <p align="center">
-  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/apps-en-dark.png"><img src="docs/media/readme/apps-en-light.png" alt="Works in the apps you already have" width="400"></picture>
-  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/ask-en-dark.png"><img src="docs/media/readme/ask-en-light.png" alt="Asks you before it pays" width="400"></picture>
-  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/models-en-dark.png"><img src="docs/media/readme/models-en-light.png" alt="Use the AI you choose" width="400"></picture>
-  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/open-en-dark.png"><img src="docs/media/readme/open-en-light.png" alt="Open source, with no server of ours" width="400"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/apps-en-dark.webp"><img src="docs/media/readme/apps-en-light.webp" alt="Works in the apps you already have" width="400"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/ask-en-dark.webp"><img src="docs/media/readme/ask-en-light.webp" alt="Asks you before it pays" width="400"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/models-en-dark.webp"><img src="docs/media/readme/models-en-light.webp" alt="Use the AI you choose" width="400"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/open-en-dark.webp"><img src="docs/media/readme/open-en-light.webp" alt="Open source, with no server of ours" width="400"></picture>
 </p>
 
 - **Works in the apps you already have.** It uses the screen the way you do, so an app does not need a special integration.

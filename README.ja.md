@@ -2,8 +2,8 @@
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/hero-ja-dark.png">
-    <img src="docs/media/readme/hero-ja-light.png" alt="OpenPhoneUse：話すだけで、スマホがやってくれる。アプリを代わりに操作する Android 向け AI エージェント" width="100%">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/hero-ja-dark.webp">
+    <img src="docs/media/readme/hero-ja-light.webp" alt="OpenPhoneUse：話すだけで、スマホがやってくれる。アプリを代わりに操作する Android 向け AI エージェント" width="100%">
   </picture>
 </p>
 
@@ -15,7 +15,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/joungminsung/OpenPhoneUse/releases/latest/download/OpenPhoneUse.apk"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/download-ja-dark.png"><img src="docs/media/readme/download-ja-light.png" alt="Android 版 OpenPhoneUse をダウンロード" height="56"></picture></a>
+  <a href="https://github.com/joungminsung/OpenPhoneUse/releases/latest/download/OpenPhoneUse.apk"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/download-ja-dark.webp"><img src="docs/media/readme/download-ja-light.webp" alt="Android 版 OpenPhoneUse をダウンロード" height="56"></picture></a>
 </p>
 
 <p align="center"><sub>Android 11 以上 · PC、root、ADB は不要 · <a href="#インストール">インストール方法</a> · <a href="https://joungminsung.github.io/OpenPhoneUse/">ウェブサイト</a></sub></p>
@@ -43,10 +43,10 @@
 ## OpenPhoneUse のよいところ
 
 <p align="center">
-  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/apps-ja-dark.png"><img src="docs/media/readme/apps-ja-light.png" alt="いつものアプリのままで" width="400"></picture>
-  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/ask-ja-dark.png"><img src="docs/media/readme/ask-ja-light.png" alt="支払いの前に必ず確認" width="400"></picture>
-  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/models-ja-dark.png"><img src="docs/media/readme/models-ja-light.png" alt="AI は自分で選べる" width="400"></picture>
-  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/open-ja-dark.png"><img src="docs/media/readme/open-ja-light.png" alt="コードは公開、私たちのサーバーはなし" width="400"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/apps-ja-dark.webp"><img src="docs/media/readme/apps-ja-light.webp" alt="いつものアプリのままで" width="400"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/ask-ja-dark.webp"><img src="docs/media/readme/ask-ja-light.webp" alt="支払いの前に必ず確認" width="400"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/models-ja-dark.webp"><img src="docs/media/readme/models-ja-light.webp" alt="AI は自分で選べる" width="400"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/open-ja-dark.webp"><img src="docs/media/readme/open-ja-light.webp" alt="コードは公開、私たちのサーバーはなし" width="400"></picture>
 </p>
 
 - **いつものアプリをそのまま使います。** 人と同じように画面を見て操作するので、アプリ側の専用連携は要りません。

@@ -4,9 +4,9 @@
     python3 docs/media/readme/build.py            # all images
     python3 docs/media/readme/build.py hero-en    # names starting with hero-en
 
-Needs Google Chrome (set CHROME to its path if it is elsewhere) and the Pretendard font.
-These are illustrations, not screenshots. Real captures of the app go next to them as app-*.png.
-Colours and fonts live in THEMES and FONTS; the words live in TEXT.
+Needs Google Chrome (set CHROME to its path if it is elsewhere) the Pretendard font and cwebp.
+These are illustrations, not screenshots. Real captures of the app go next to them as app-*.
+Colours and fonts live in THEMES and FONTS, the words in TEXT. The character matches ui/theme/Buddy.kt.
 """
 import html, os, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
@@ -15,11 +15,13 @@ from pathlib import Path
 OUT = Path(__file__).resolve().parent
 CHROME = os.environ.get("CHROME", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
 
+# Colours follow the app's theme (ui/theme/Theme.kt). Blue is only for the agent and what it did.
 THEMES = {
-    "light": dict(bg="#F4F1EA", ink="#15161A", sub="#5C5D63", card="#FFFFFF", line="#CFCABD", button="#15161A", on_button="#FFFFFF"),
-    "dark": dict(bg="#1D1E23", ink="#F7F5F0", sub="#B4B4BB", card="#2C2E35", line="#4A4C55", button="#F7F5F0", on_button="#15161A"),
+    "light": dict(bg="linear-gradient(155deg,#CFE0FF 0%,#EEF1FA 52%,#FFE9DC 100%)", ink="#0F1216", card="#FFFFFF", line="transparent",
+                  shadow="0 14px 34px rgba(38,58,120,.13)", blue="#3D5CFF", bubble="#3555F5", pay="#0B7350", button="#111419", on_button="#FFFFFF"),
+    "dark": dict(bg="radial-gradient(120% 120% at 12% 0%,#26305C 0%,#17191E 58%,#2A211F 100%)", ink="#F4F5F7", card="#22252C", line="#363B45",
+                 shadow="none", blue="#6E88FF", bubble="#4159F0", pay="#1B8A63", button="#F4F5F7", on_button="#0B0C0F"),
 }
-BLUE, GREEN, YELLOW, CORAL, VIOLET = "#2F6BFF", "#16A36B", "#FFC02E", "#FF6A55", "#8B62F5"
 FONTS = {
     "en": "'Pretendard'", "ko": "'Pretendard'",
     "ja": "'Pretendard JP','Hiragino Sans'", "zh": "'Hiragino Sans GB','PingFang SC'",
@@ -39,7 +41,7 @@ TEXT = {
         apps=["いつものアプリの", "ままで"], ask=["支払いの前に", "必ず確認"],
         models=["AI は", "自分で選べる"], open=["コードは公開、", "サーバーはなし"], download="Android 版をダウンロード"),
     "zh": dict(
-        hero=["说一声，", "手机替你办。"], say="我要睡了，帮我设置好",
+        hero=["说一声，", "手机替你办。"], say="帮我准备睡觉",
         apps=["就用你手机里", "的应用"], ask=["付款之前，", "一定先问你"],
         models=["用哪个 AI，", "由你选"], open=["代码公开，", "没有我们的服务器"], download="下载 Android 版"),
 }
@@ -68,15 +70,44 @@ def icon(name, size, color="#fff", width=1.9):
             f'stroke-width="{width}" stroke-linecap="round" stroke-linejoin="round">{ICONS[name]}</svg>')
 
 
-def tile(name, x, y, size, color, turn=0, done=False):
-    ink = "#15161A" if color == YELLOW else "#fff"
+def buddy(mood, x, y, s, look=(0, 0), tilt=0):
+    """The app's character, with the proportions of drawBuddy in ui/theme/Buddy.kt."""
+    w, h = s * .80, s * .94
+    left, top, r = (s - w) / 2, (s - h) / 2, w * .40
+    fx, fy, fw, fh = left + w * .125, top + h * .17, w * .75, h * .56
+    cx, cy = fx + fw / 2 + look[0] * fw * .085, fy + fh / 2 + look[1] * fh * .13
+    gap, ew, eh = fw * .215, fw * .165, fh * .46
+    body = f'x="{left}" y="{top}" width="{w}" height="{h}" rx="{r}"'
+    eyes = ""
+    for side in (-1, 1):
+        ex = cx + side * gap
+        if mood == "happy":
+            eyes += (f'<path d="M{ex - ew * .85} {cy + eh * .2}Q{ex} {cy - eh * .62} {ex + ew * .85} {cy + eh * .2}" fill="none" '
+                     f'stroke="#fff" stroke-width="{ew * .62}" stroke-linecap="round"/>')
+        else:
+            pw, ph = (ew * 1.08, eh * 1.12) if mood == "asking" else (ew, eh * (.82 if mood == "working" else 1))
+            eyes += f'<rect x="{ex - pw / 2}" y="{cy - ph / 2}" width="{pw}" height="{ph}" rx="{pw / 2}" fill="#fff"/>'
+    return (f'<svg class="buddy" style="left:{x}px;top:{y}px" width="{s}" height="{s}" viewBox="0 0 {s} {s}"><defs>'
+            f'<linearGradient id="b" gradientUnits="userSpaceOnUse" x1="{left}" y1="{top}" x2="{left + w * .85}" y2="{top + h}">'
+            f'<stop offset="0" stop-color="#9CC4FF"/><stop offset=".5" stop-color="#4F74FF"/><stop offset="1" stop-color="#2B3FE0"/></linearGradient>'
+            f'<radialGradient id="w"><stop offset="0" stop-color="#FFB38A" stop-opacity=".9"/><stop offset="1" stop-color="#FFB38A" stop-opacity="0"/></radialGradient>'
+            f'<radialGradient id="l"><stop offset="0" stop-color="#fff" stop-opacity=".75"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>'
+            f'<linearGradient id="f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0E1230"/><stop offset="1" stop-color="#1B2358"/></linearGradient>'
+            f'<clipPath id="bodyclip"><rect {body}/></clipPath></defs><g transform="rotate({tilt} {s / 2} {s * .62})">'
+            f'<rect x="{left + w - s * .02}" y="{top + h * .34}" width="{s * .055}" height="{h * .19}" rx="{s * .0275}" fill="#2436BE"/>'
+            f'<rect {body} fill="url(#b)"/><g clip-path="url(#bodyclip)">'
+            f'<circle cx="{left + w * .86}" cy="{top + h * 1.02}" r="{w * .62}" fill="url(#w)"/>'
+            f'<circle cx="{left + w * .24}" cy="{top + h * .07}" r="{w * .44}" fill="url(#l)"/></g>'
+            f'<rect x="{fx}" y="{fy}" width="{fw}" height="{fh}" rx="{w * .27}" fill="url(#f)"/>{eyes}</g></svg>')
+
+
+def tile(name, x, y, size, done=False):
     badge = ""
     if done:
         b = size * .34
-        badge = (f'<i class="badge" style="width:{b}px;height:{b}px;right:{-b * .3}px;top:{-b * .3}px">'
-                 + icon("check", b * .66, "var(--bg)", 3) + "</i>")
-    return (f'<div class="tile" style="left:{x}px;top:{y}px;width:{size}px;height:{size}px;border-radius:{size * .29}px;'
-            f'background:{color};transform:rotate({turn}deg)">{icon(name, size * .56, ink)}{badge}</div>')
+        badge = f'<i class="badge" style="width:{b}px;height:{b}px">{icon("check", b * .66, "#fff", 3)}</i>'
+    return (f'<div class="tile" style="left:{x}px;top:{y}px;width:{size}px;height:{size}px;border-radius:{size * .29}px">'
+            f'{icon(name, size * .5, "var(--ink)")}{badge}</div>')
 
 
 def lines(rows, size, cls="h"):
@@ -85,36 +116,30 @@ def lines(rows, size, cls="h"):
 
 def hero(t, lang):
     size = {"en": 150, "ko": 154, "ja": 128, "zh": 158}[lang]
-    xs, ys = [168, 494, 846, 1172], [652, 704, 704, 652]
-    paths = "".join(f'<path d="M800 520 C800 600 {x + 130} 560 {x + 130} {y + 60}"/>'
-                    for x, y in zip(xs, ys))
-    tiles = "".join(tile(n, x, y, 260, c, r, True) for n, x, y, c, r in
-                    zip(["moon", "quiet", "sun", "alarm"], xs, ys, [VIOLET, CORAL, YELLOW, BLUE], [-7, 4, -4, 7]))
-    return (1600, 1000, lines(t["hero"], size, "h mid") +
-            f'<svg class="lines" width="1600" height="1000">{paths}</svg>'
-            f'<div class="say"><span>{html.escape(t["say"])}</span></div>{tiles}')
+    tiles = "".join(tile(n, 1070 + i % 2 * 222, 500 + i // 2 * 222, 190, True) for i, n in enumerate(["moon", "quiet", "sun", "alarm"]))
+    return (1600, 1000, lines(t["hero"], size, "h mid") + f'<div class="say"><span>{html.escape(t["say"])}</span></div>'
+            + buddy("happy", 572, 478, 456, tilt=-3) + tiles)
 
 
 def apps(t, lang):
-    grid = [("chat", GREEN), ("pin", CORAL), ("play", BLUE), ("cart", YELLOW), ("camera", VIOLET),
-            ("mail", BLUE), ("note", VIOLET), ("bell", GREEN), ("alarm", CORAL), ("chat", YELLOW)]
-    tiles = "".join(tile(n, -62 + (i % 5) * 190 + (i // 5) * 26, 292 + (i // 5) * 190, 160, c, 0) for i, (n, c) in enumerate(grid))
-    return 800, 600, lines(t["apps"], 66, "h left") + f'<div style="position:absolute;inset:0;transform:rotate(-5deg)">{tiles}</div>'
+    names = ["chat", "pin", "play", "cart", "camera", "mail", None, "note", "bell", "alarm"]
+    tiles = "".join(tile(n, -56 + (i % 5) * 186, 262 + (i // 5) * 186, 156) for i, n in enumerate(names) if n)
+    return 800, 600, lines(t["apps"], 66, "h left") + tiles + buddy("working", 104, 420, 208, (.4, .7), 3)
 
 
 def ask(t, lang):
-    card = (f'<div class="pay"><i></i><b></b></div><div class="hand">?</div>')
-    return 800, 600, lines(t["ask"], 66, "h left") + card
+    return (800, 600, lines(t["ask"], 66, "h left") + '<div class="pay"><i></i><b></b></div>'
+            + buddy("asking", 430, 250, 320, (-.5, -.12), 7))
 
 
 def models(t, lang):
-    pills = [("ChatGPT", GREEN, 70, 300, -4), ("Claude", CORAL, 420, 284, 5), ("Gemini", BLUE, 116, 446, 3), ("Grok", "var(--ink)", 466, 440, -5)]
-    return 800, 600, lines(t["models"], 66, "h left") + "".join(
-        f'<div class="pill" style="left:{x}px;top:{y}px;background:{c};color:{"var(--bg)" if "ink" in c else "#fff"};transform:rotate({r}deg)">{n}</div>' for n, c, x, y, r in pills)
+    pills = [("ChatGPT", 34, 300), ("Claude", 66, 446), ("Gemini", 530, 318), ("Grok", 552, 460)]
+    return 800, 600, lines(t["models"], 66, "h left") + buddy("thinking", 300, 290, 220, (.3, -.75)) + "".join(
+        f'<div class="pill" style="left:{x}px;top:{y}px">{n}</div>' for n, x, y in pills)
 
 
 def open_(t, lang):
-    return 800, 600, lines(t["open"], 66, "h left") + '<div class="brace"><em>{</em><u></u><u></u><u></u><em>}</em></div>'
+    return 800, 600, lines(t["open"], 66, "h left") + '<div class="brace"><em>{</em><em>}</em></div>' + buddy("happy", 275, 272, 250, tilt=3)
 
 
 def download(t, lang):
@@ -125,23 +150,21 @@ def download(t, lang):
 CSS = """
 *{margin:0;box-sizing:border-box}html,body{background:transparent;overflow:hidden}
 #c{position:relative;overflow:hidden;background:var(--bg);color:var(--ink)}
-.h{position:absolute;font-weight:800;letter-spacing:-.035em;line-height:1.12;white-space:nowrap}
+.h{position:absolute;font-weight:700;letter-spacing:-.035em;line-height:1.14;white-space:nowrap}
 .ja,.zh{font-feature-settings:"palt"}.ja .h,.zh .h{letter-spacing:-.01em}
-.mid{left:0;right:0;top:72px;text-align:center}.left{left:54px;top:48px}
-.say{position:absolute;left:0;right:0;top:456px;text-align:center}
-.say span{display:inline-block;background:var(--ink);color:var(--bg);font-size:54px;font-weight:700;padding:22px 52px 24px;border-radius:60px;letter-spacing:-.02em}
-.lines{position:absolute;left:0;top:0;fill:none;stroke:var(--line);stroke-width:7;stroke-linecap:round}
-.tile,.badge,.hand{position:absolute;display:flex;align-items:center;justify-content:center}
-.badge{background:var(--ink);border-radius:50%;box-shadow:0 0 0 9px var(--bg)}
-.pay{position:absolute;left:96px;top:284px;width:470px;height:290px;border-radius:38px;background:#2F6BFF;transform:rotate(-7deg)}
-.pay i{position:absolute;left:44px;top:56px;width:84px;height:62px;border-radius:14px;background:#FFC02E}
-.pay b{position:absolute;left:44px;bottom:54px;width:250px;height:20px;border-radius:10px;background:#fff;opacity:.85;box-shadow:0 -38px 0 -0px rgba(255,255,255,.4)}
-.hand{left:486px;top:306px;width:224px;height:224px;border-radius:50%;background:#FF6A55;color:#fff;font-size:156px;font-weight:800;box-shadow:0 0 0 16px var(--bg)}
-.pill{position:absolute;font-size:62px;font-weight:700;letter-spacing:-.03em;padding:20px 44px 24px;border-radius:70px}
-.brace{position:absolute;left:0;right:0;top:262px;display:flex;align-items:center;justify-content:center;gap:30px}
-.brace em{font:800 270px/1 'Pretendard';color:#8B62F5}.brace u{width:56px;height:56px;border-radius:50%;background:#16A36B}
-.brace u:nth-of-type(2){background:#FFC02E}.brace u:nth-of-type(3){background:#FF6A55}
-.btn{width:100%;height:112px;background:var(--button);color:var(--on_button);border-radius:56px;display:flex;align-items:center;justify-content:center;gap:18px;font-size:42px;font-weight:700;letter-spacing:-.02em;white-space:nowrap}
+.mid{left:0;right:0;top:72px;text-align:center}.left{left:54px;top:46px}
+.say{position:absolute;right:1034px;top:604px}
+.say span{display:block;background:var(--bubble);color:#fff;font-size:54px;font-weight:600;padding:28px 44px 32px;border-radius:56px 56px 18px 56px;letter-spacing:-.025em;white-space:nowrap}
+.buddy{position:absolute;overflow:visible}
+.tile,.badge{position:absolute;display:flex;align-items:center;justify-content:center}
+.tile,.pill{background:var(--card);box-shadow:var(--shadow),inset 0 0 0 2px var(--line)}
+.badge{right:-14px;top:-14px;background:var(--blue);border-radius:50%}
+.pay{position:absolute;left:70px;top:296px;width:430px;height:268px;border-radius:38px;background:var(--pay);transform:rotate(-6deg)}
+.pay i{position:absolute;left:42px;top:52px;width:78px;height:58px;border-radius:14px;background:#fff;opacity:.9}
+.pay b{position:absolute;left:42px;bottom:50px;width:210px;height:18px;border-radius:9px;background:#fff;opacity:.75}
+.pill{position:absolute;font-size:50px;font-weight:600;letter-spacing:-.03em;padding:18px 38px 22px;border-radius:60px}
+.brace em{position:absolute;top:262px;font:700 250px/1 'Pretendard';color:var(--ink)}.brace em:first-child{left:132px}.brace em:last-child{right:132px}
+.btn{width:100%;height:112px;background:var(--button);color:var(--on_button);border-radius:56px;display:flex;align-items:center;justify-content:center;gap:18px;font-size:42px;font-weight:600;letter-spacing:-.02em;white-space:nowrap}
 """
 DRAW = dict(hero=hero, apps=apps, ask=ask, models=models, open=open_, download=download)
 RADIUS = dict(hero=64, download=56)
@@ -154,13 +177,14 @@ def render(job):
     page = (f'<!doctype html><html lang="{"zh-CN" if lang == "zh" else lang}"><meta charset="utf-8"><style>{CSS}</style>'
             f'<body style="{css_vars};font-family:{FONTS[lang]},sans-serif"><div id="c" class="{lang}" '
             f'style="width:{w}px;height:{h}px;border-radius:{RADIUS.get(kind, 44)}px">{body}</div></body></html>')
-    out = OUT / f"{kind}-{lang}-{theme}.png"
+    out = OUT / f"{kind}-{lang}-{theme}.webp"
     with tempfile.TemporaryDirectory() as tmp:
-        src = Path(tmp) / "page.html"
+        src, png = Path(tmp) / "page.html", Path(tmp) / "page.png"
         src.write_text(page, encoding="utf-8")
         subprocess.run([CHROME, "--headless=new", "--disable-gpu", "--hide-scrollbars", f"--user-data-dir={tmp}/profile",
-                        "--default-background-color=00000000", f"--window-size={w},{h}", f"--screenshot={out}", src.as_uri()],
+                        "--default-background-color=00000000", f"--window-size={w},{h}", f"--screenshot={png}", src.as_uri()],
                        check=True, capture_output=True, timeout=90)
+        subprocess.run(["cwebp", "-quiet", "-q", "90", "-sharp_yuv", str(png), "-o", str(out)], check=True)
     return out.name
 
 

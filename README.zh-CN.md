@@ -2,8 +2,8 @@
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/hero-zh-dark.png">
-    <img src="docs/media/readme/hero-zh-light.png" alt="OpenPhoneUse：说一声，手机替你办。替你使用应用的 Android AI 智能体" width="100%">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/hero-zh-dark.webp">
+    <img src="docs/media/readme/hero-zh-light.webp" alt="OpenPhoneUse：说一声，手机替你办。替你使用应用的 Android AI 智能体" width="100%">
   </picture>
 </p>
 
@@ -15,7 +15,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/joungminsung/OpenPhoneUse/releases/latest/download/OpenPhoneUse.apk"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/download-zh-dark.png"><img src="docs/media/readme/download-zh-light.png" alt="下载 Android 版 OpenPhoneUse" height="56"></picture></a>
+  <a href="https://github.com/joungminsung/OpenPhoneUse/releases/latest/download/OpenPhoneUse.apk"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/download-zh-dark.webp"><img src="docs/media/readme/download-zh-light.webp" alt="下载 Android 版 OpenPhoneUse" height="56"></picture></a>
 </p>
 
 <p align="center"><sub>Android 11 及以上 · 无需电脑、root 或 ADB · <a href="#安装">安装方法</a> · <a href="https://joungminsung.github.io/OpenPhoneUse/">网站</a></sub></p>
@@ -43,10 +43,10 @@
 ## 为什么选择 OpenPhoneUse
 
 <p align="center">
-  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/apps-zh-dark.png"><img src="docs/media/readme/apps-zh-light.png" alt="就用你手机里的应用" width="400"></picture>
-  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/ask-zh-dark.png"><img src="docs/media/readme/ask-zh-light.png" alt="付款之前，一定先问你" width="400"></picture>
-  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/models-zh-dark.png"><img src="docs/media/readme/models-zh-light.png" alt="用哪个 AI，由你选" width="400"></picture>
-  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/open-zh-dark.png"><img src="docs/media/readme/open-zh-light.png" alt="代码公开，没有我们的服务器" width="400"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/apps-zh-dark.webp"><img src="docs/media/readme/apps-zh-light.webp" alt="就用你手机里的应用" width="400"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/ask-zh-dark.webp"><img src="docs/media/readme/ask-zh-light.webp" alt="付款之前，一定先问你" width="400"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/models-zh-dark.webp"><img src="docs/media/readme/models-zh-light.webp" alt="用哪个 AI，由你选" width="400"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/open-zh-dark.webp"><img src="docs/media/readme/open-zh-light.webp" alt="代码公开，没有我们的服务器" width="400"></picture>
 </p>
 
 - **就用你手机里的应用。** 它像人一样看着屏幕操作，应用不需要专门适配。

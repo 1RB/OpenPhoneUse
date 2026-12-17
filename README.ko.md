@@ -2,8 +2,8 @@
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/hero-ko-dark.png">
-    <img src="docs/media/readme/hero-ko-light.png" alt="OpenPhoneUse: 말만 하세요. 폰이 알아서 해요. 내 앱을 대신 써 주는 안드로이드 AI 에이전트" width="100%">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/hero-ko-dark.webp">
+    <img src="docs/media/readme/hero-ko-light.webp" alt="OpenPhoneUse: 말만 하세요. 폰이 알아서 해요. 내 앱을 대신 써 주는 안드로이드 AI 에이전트" width="100%">
   </picture>
 </p>
 
@@ -15,7 +15,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/joungminsung/OpenPhoneUse/releases/latest/download/OpenPhoneUse.apk"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/download-ko-dark.png"><img src="docs/media/readme/download-ko-light.png" alt="안드로이드용 OpenPhoneUse 내려받기" height="56"></picture></a>
+  <a href="https://github.com/joungminsung/OpenPhoneUse/releases/latest/download/OpenPhoneUse.apk"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/download-ko-dark.webp"><img src="docs/media/readme/download-ko-light.webp" alt="안드로이드용 OpenPhoneUse 내려받기" height="56"></picture></a>
 </p>
 
 <p align="center"><sub>안드로이드 11 이상 · PC, 루트, ADB 필요 없음 · <a href="#설치">설치 방법</a> · <a href="https://joungminsung.github.io/OpenPhoneUse/">웹사이트</a></sub></p>
@@ -43,10 +43,10 @@
 ## OpenPhoneUse가 좋은 이유
 
 <p align="center">
-  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/apps-ko-dark.png"><img src="docs/media/readme/apps-ko-light.png" alt="쓰던 앱 그대로" width="400"></picture>
-  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/ask-ko-dark.png"><img src="docs/media/readme/ask-ko-light.png" alt="결제 전엔 꼭 물어봐요" width="400"></picture>
-  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/models-ko-dark.png"><img src="docs/media/readme/models-ko-light.png" alt="AI는 내가 골라요" width="400"></picture>
-  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/open-ko-dark.png"><img src="docs/media/readme/open-ko-light.png" alt="소스는 공개, 우리 서버는 없음" width="400"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/apps-ko-dark.webp"><img src="docs/media/readme/apps-ko-light.webp" alt="쓰던 앱 그대로" width="400"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/ask-ko-dark.webp"><img src="docs/media/readme/ask-ko-light.webp" alt="결제 전엔 꼭 물어봐요" width="400"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/models-ko-dark.webp"><img src="docs/media/readme/models-ko-light.webp" alt="AI는 내가 골라요" width="400"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/open-ko-dark.webp"><img src="docs/media/readme/open-ko-light.webp" alt="소스는 공개, 우리 서버는 없음" width="400"></picture>
 </p>
 
 - **쓰던 앱을 그대로 써요.** 사람처럼 화면을 보고 조작하니까, 앱이 따로 연동을 지원하지 않아도 돼요.
