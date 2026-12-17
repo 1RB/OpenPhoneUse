@@ -10,33 +10,33 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.IBinder
 import com.phoneuse.i18n.tr
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
-/** Keeps the microphone available while another app is in front; its notification can end the session. */
+/**
+ * Lets the floating bubble use the microphone over other apps. Android allows that only to a service started while
+ * the app was on screen, so it runs as long as the bubble floats. It records nothing by itself.
+ */
 class SkydiveService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_STOP) {
-            SkydiveRuntime.stop()
-            if (!SkydiveRuntime.running.value) stopSelf()
+        if (intent?.action == ACTION_CLOSE) {
+            SkydiveRuntime.close()
+            stopSelf()
             return START_NOT_STICKY
         }
-        val started = runCatching {
+        _ready.value = runCatching {
             startForeground(NOTIFICATION, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
         }.isSuccess
-        if (!started) {
-            stopSelf()
-            return START_NOT_STICKY
-        }
-        SkydiveRuntime.start(this, intent?.getStringExtra(EXTRA_GOAL).orEmpty(), microphone = true) {
-            stopForeground(STOP_FOREGROUND_REMOVE)
-            stopSelf()
-        }
+        // The bubble may have been closed while the service was starting.
+        if (!_ready.value || !SkydiveRuntime.open.value) stopSelf()
         return START_NOT_STICKY
     }
 
     override fun onDestroy() {
-        SkydiveRuntime.stop()
+        _ready.value = false
         super.onDestroy()
     }
 
@@ -44,27 +44,36 @@ class SkydiveService : Service() {
         getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(CHANNEL, "Skydive", NotificationManager.IMPORTANCE_LOW),
         )
-        val stop = PendingIntent.getService(
-            this, 0, Intent(this, SkydiveService::class.java).setAction(ACTION_STOP),
+        val close = PendingIntent.getService(
+            this, 0, Intent(this, SkydiveService::class.java).setAction(ACTION_CLOSE),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         return Notification.Builder(this, CHANNEL)
-            .setSmallIcon(android.R.drawable.presence_video_online)
-            .setContentTitle(tr("Skydive is running", "Skydive 실행 중"))
-            .setContentText(tr("Sending the screen and microphone to OpenAI", "화면과 마이크를 OpenAI로 보내고 있어요"))
+            .setSmallIcon(com.phoneuse.R.drawable.ic_stat_phoneuse)
+            .setContentTitle(tr("Skydive is floating", "Skydive가 떠 있어요"))
+            .setContentText(tr("The screen and microphone are sent only during a session", "화면과 마이크는 세션 중에만 OpenAI로 보내요"))
             .setOngoing(true)
-            .addAction(Notification.Action.Builder(null, tr("Stop", "중지"), stop).build())
+            .addAction(Notification.Action.Builder(null, tr("Close", "닫기"), close).build())
             .build()
     }
 
     companion object {
         private const val CHANNEL = "skydive_lab"
         private const val NOTIFICATION = 7301
-        private const val ACTION_STOP = "com.phoneuse.skydive.STOP"
-        private const val EXTRA_GOAL = "goal"
+        private const val ACTION_CLOSE = "com.phoneuse.skydive.CLOSE"
 
-        fun start(context: Context, goal: String) {
-            context.startForegroundService(Intent(context, SkydiveService::class.java).putExtra(EXTRA_GOAL, goal))
+        private val _ready = MutableStateFlow(false)
+
+        /** The microphone may be used now. */
+        val ready: StateFlow<Boolean> = _ready.asStateFlow()
+
+        /** Only while one of our activities is on screen. */
+        fun start(context: Context) {
+            runCatching { context.startForegroundService(Intent(context, SkydiveService::class.java)) }
+        }
+
+        fun stop(context: Context) {
+            context.stopService(Intent(context, SkydiveService::class.java))
         }
     }
 }

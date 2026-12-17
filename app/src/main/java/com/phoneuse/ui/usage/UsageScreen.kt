@@ -89,7 +89,6 @@ object UsageText {
         RequestKind.CHAT to tr("Chat", "대화"),
         RequestKind.SEARCH to tr("Search", "검색"),
         RequestKind.ROUTINE to tr("Routines", "루틴"),
-        RequestKind.UNDERSTAND to tr("Notification analysis", "알림 분석"),
     )
 
     /** "입력 5,000 · 출력 900 토큰" for the week, or null when nothing reported tokens. */
@@ -195,7 +194,6 @@ private fun RequestsCard(days: List<DayUsage>) {
         RequestKind.CHAT to c.radioOff,
         RequestKind.SEARCH to c.accent,
         RequestKind.ROUTINE to c.inputBorder,
-        RequestKind.UNDERSTAND to c.textSub,
     )
     CardColumn(tr("Last 7 days", "최근 7일")) {
         Row(verticalAlignment = Alignment.Bottom) {

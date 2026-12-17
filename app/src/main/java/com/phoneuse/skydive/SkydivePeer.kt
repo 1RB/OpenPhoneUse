@@ -219,6 +219,14 @@ internal class SkydivePeer(
         if (!closed.get()) audio.setEnabled(enabled)
     }
 
+    /** Applies [change] to the recorder between a stop and a start, the only time it takes effect. */
+    fun restartRecording(change: () -> Unit) {
+        if (closed.get()) return
+        connection.setAudioRecording(false)
+        change()
+        connection.setAudioRecording(true)
+    }
+
     fun frame(frame: VideoFrame) {
         source.capturerObserver.onFrameCaptured(frame)
     }

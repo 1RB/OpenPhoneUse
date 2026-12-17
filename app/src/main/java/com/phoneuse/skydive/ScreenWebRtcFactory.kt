@@ -55,15 +55,35 @@ class ScreenWebRtcFactory(
         }
     }
 
+    private var microphoneModule: JavaAudioDeviceModule? = null
+
+    @Volatile private var useMicrophone = false
+
+    /** OpenPhoneUse: off, the recorder sends silence and the phone's microphone is not opened. Takes effect when recording restarts. */
+    internal fun useMicrophone(on: Boolean) {
+        listeningScreenFactory
+        useMicrophone = on
+        microphoneModule?.setAudioRecordEnabled(on)
+        if (!on) screenLevel.reset()
+    }
+
     internal val listeningScreenFactory: PeerConnectionFactory by lazy {
         initialized
+        var nextBuffer = 0L
         val microphone =
             JavaAudioDeviceModule
                 .builder(appContext)
                 .setInputSampleRate(48_000)
                 .setAudioBufferCallback { buffer, format, _, _, bytes, timestamp ->
-                    if (format == AudioFormat.ENCODING_PCM_16BIT) screenLevel.observePcm16(buffer, bytes)
-                    timestamp
+                    if (useMicrophone) {
+                        if (format == AudioFormat.ENCODING_PCM_16BIT) screenLevel.observePcm16(buffer, bytes)
+                        timestamp
+                    } else {
+                        val now = System.nanoTime()
+                        nextBuffer = maxOf(now, nextBuffer + 10_000_000L)
+                        LockSupport.parkNanos(nextBuffer - now)
+                        nextBuffer
+                    }
                 }.setUseHardwareAcousticEchoCanceler(true)
                 .setUseHardwareNoiseSuppressor(true)
                 .setAudioRecordErrorCallback(
@@ -94,6 +114,7 @@ class ScreenWebRtcFactory(
                     },
                 ).createAudioDeviceModule()
         microphone.setSpeakerMute(true)
+        microphoneModule = microphone
         try {
             PeerConnectionFactory
                 .builder()

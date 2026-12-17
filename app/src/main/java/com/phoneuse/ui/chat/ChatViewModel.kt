@@ -86,8 +86,7 @@ class ChatViewModel(
     private val repo: ChatRepository,
     private val runner: ChatRunner,
     private val scope: CoroutineScope,
-    private val onTypedAsk: (text: String, conversationId: Long) -> Unit = { _, _ -> },
-    /** Conversations the user deleted (their asks.json entries go too). */
+    /** Conversations the user deleted. */
     private val onDeleted: (Set<Long>) -> Unit = {},
     private val onDraftMoved: (from: Long?, to: Long) -> Unit = { _, _ -> },
 ) {
@@ -146,12 +145,6 @@ class ChatViewModel(
     /** Set when a send started a new conversation; the screen follows it once the runner has created it. */
     private val following = MutableStateFlow(false)
     @Volatile private var staleActive: Long? = null
-
-    /**
-     * What the user typed to start the new conversation being followed; handed to [onTypedAsk] with its id once the
-     * runner has created it. Card prompts never set it.
-     */
-    @Volatile private var typedAsk: String? = null
 
     /** Set while a run is seen running, so its end (and only its end) clears [following]. */
     @Volatile private var sawRunning = false
@@ -232,7 +225,6 @@ class ChatViewModel(
                     follow(runner.activeConversation.value)
                     // A run that ended without creating a conversation must not leave a stale follow behind.
                     following.value = false
-                    typedAsk = null
                     sentTo = null
                 }
             }
@@ -257,10 +249,6 @@ class ChatViewModel(
     private fun follow(active: Long?) {
         if (!following.value || active == null || active == staleActive) return
         following.value = false
-        typedAsk?.let { text ->
-            typedAsk = null
-            onTypedAsk(text, active)
-        }
         if (_current.value == null) {
             if (moveDraftOnFollow) {
                 moveDraft(null, active)
@@ -296,7 +284,6 @@ class ChatViewModel(
                     staleActive = runner.activeConversation.value
                     moveDraftOnFollow = true
                     following.value = true
-                    typedAsk = t.takeIf { it.isNotEmpty() }
                 }
                 if (target != null) sentTo = target
                 runner.send(target, t, attachments = files).also { started ->
@@ -305,7 +292,6 @@ class ChatViewModel(
                     } else {
                         sentTo = null
                         following.value = false
-                        typedAsk = null
                     }
                 }
             }
@@ -323,20 +309,6 @@ class ChatViewModel(
     }
 
     /**
-     * A prompt from a screen outside the chat (알림 요약's buttons), started as a new conversation and marked as
-     * card-originated like [sendCardPrompt]. Refused (false) while any run is going.
-     */
-    fun startCardPrompt(text: String): Boolean {
-        if (runner.running.value || runner.card.value != null) return false
-        _current.value = null
-        staleActive = runner.activeConversation.value
-        moveDraftOnFollow = false
-        following.value = true
-        typedAsk = null
-        return runner.send(null, text, fromCard = true).also { started -> if (!started) following.value = false }
-    }
-
-    /**
      * The user's own sentence from a screen outside the chat (the routines screen), started as a new conversation:
      * typed, not card-originated, and without the composer's attachments. Refused (false) while a run is going or a
      * question card is open, so it never becomes that card's answer or a steering instruction.
@@ -348,7 +320,6 @@ class ChatViewModel(
         staleActive = runner.activeConversation.value
         moveDraftOnFollow = false
         following.value = true
-        typedAsk = null
         return runner.send(null, t).also { started -> if (!started) following.value = false }
     }
 
@@ -358,14 +329,12 @@ class ChatViewModel(
 
     fun newChat() {
         following.value = false
-        typedAsk = null
         sentTo = null
         _current.value = null
     }
 
     fun select(id: Long) {
         following.value = false
-        typedAsk = null
         sentTo = null
         _current.value = id
     }

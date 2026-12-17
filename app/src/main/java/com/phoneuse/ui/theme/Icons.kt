@@ -44,14 +44,10 @@ object PuIcons {
     val Send by lazy { stroke("send", 2.4f, "M12 19V5M5.5 11.5 12 5l6.5 6.5") }
     val Step by lazy { stroke("step", 2f, "M5 12h14M13 6l6 6-6 6") }
     val Search by lazy { stroke("search", 2f, circle(11f, 11f, 6f), "m20 20-4-4") }
-    val Pin by lazy {
-        stroke("pin", 2.2f, "M12 21s-6.5-6.2-6.5-11a6.5 6.5 0 0 1 13 0c0 4.8-6.5 11-6.5 11z", circle(12f, 10f, 2.2f))
-    }
     val Route by lazy {
         stroke("route", 2.2f, circle(6f, 18f, 2.2f), circle(18f, 6f, 2.2f), "M8.2 18H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.8")
     }
     val Photo by lazy { stroke("photo", 2.2f, rect(3.5f, 4.5f, 17f, 15f, 2.5f), "m3.5 16 5-4.5 4 3.5 3-2.5 5 4") }
-    val Lines by lazy { stroke("lines", 2.2f, "M4 6h16M4 12h10M4 18h7") }
     val Calendar by lazy { stroke("calendar", 2.2f, rect(3.5f, 5f, 17f, 15f, 2.5f), "M3.5 10h17M8 3v4M16 3v4") }
     val Folder by lazy {
         stroke("folder", 2.2f, "M3.5 7.5a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z")

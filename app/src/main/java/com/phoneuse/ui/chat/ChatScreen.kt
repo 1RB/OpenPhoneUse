@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -37,20 +38,19 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
@@ -59,22 +59,14 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.withFrameNanos
 import com.phoneuse.chat.MessageRole
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import java.time.ZonedDateTime
 import com.phoneuse.app.ChatCard
 import com.phoneuse.chat.Attachment
 import com.phoneuse.files.AttachmentStore
-import com.phoneuse.phone.NotificationStore
-import com.phoneuse.proactive.ProactiveSystem
-import com.phoneuse.today.TodayLoader
-import com.phoneuse.today.TodayLayout
-import com.phoneuse.today.TodaySummary
-import com.phoneuse.today.TodayTile
-import com.phoneuse.ui.home.runNudgeAction
+import com.phoneuse.skydive.SkydiveRuntime
 import com.phoneuse.ui.theme.FastTag
-import com.phoneuse.ui.theme.ButtonKind
 import com.phoneuse.ui.theme.IconBtn
-import com.phoneuse.ui.theme.PuButton
 import com.phoneuse.ui.theme.PuIcons
 import com.phoneuse.ui.theme.pu
 import com.phoneuse.ui.fold.FoldLayoutPolicy
@@ -98,11 +90,7 @@ enum class ChatPaneLayout {
 @Composable
 fun ChatScreen(
     vm: ChatViewModel,
-    homeSession: Int,
     onNewChat: () -> Unit,
-    todayLayout: TodayLayout?,
-    todayLayoutReady: Boolean,
-    onChangeTodayLayout: (TodayLayout, (TodayLayout) -> TodayLayout) -> Unit,
     current: Long?,
     attach: AttachActions,
     model: String,
@@ -120,9 +108,7 @@ fun ChatScreen(
     onRestoreMemory: (com.phoneuse.chat.ForgottenMemory) -> Unit = {},
     onOpenMemory: () -> Unit = {},
     layout: ChatPaneLayout = ChatPaneLayout.NORMAL,
-    /** Board Digest, from the home notification tile. */
-    onOpenDigest: () -> Unit = {},
-    /** Hands what is typed to a live Skydive session (the attach sheet's last row). */
+    /** Floats Skydive over the other apps (experiment). */
     onSkydive: (() -> Unit)? = null,
     /** Scroll position and attach sheet; held by the caller so they survive flex mode, where no chat is drawn. */
     paneState: ChatPaneState = remember { ChatPaneState() },
@@ -153,9 +139,6 @@ fun ChatScreen(
     }
 
     val home = current == null && messages.isEmpty()
-    var editingToday by rememberSaveable(home, homeSession) { mutableStateOf(false) }
-    // A pending question or running task keeps its composer and stop controls.
-    val fullEditor = home && editingToday && !running && card == null && !attach.busy()
     val listState = paneState.listState(current)
     // Newest content is item 0 of the reversed list. The list keeps its position by item key, so a new
     // message would land below the screen: follow new messages and the start/end of a live answer.
@@ -184,6 +167,12 @@ fun ChatScreen(
             pending.isNotEmpty() && (running || card != null) ->
                 Toast.makeText(context, tr("You can send photos and files when the current task finishes", "사진과 파일은 지금 작업이 끝나면 보낼 수 있어요"), Toast.LENGTH_SHORT).show()
             runningHere -> Toast.makeText(context, tr("Your instruction is still here. Try Send again when the task finishes.", "지시가 입력창에 남아 있어요. 작업이 끝나면 다시 보내 주세요."), Toast.LENGTH_SHORT).show()
+            // A session left open in the bubble gives way to a new message here.
+            SkydiveRuntime.chat.running.value -> scope.launch {
+                SkydiveRuntime.chat.stopAndWait()
+                vm.running.first { !it }
+                if (vm.send(t)) onInput(TextFieldValue(""))
+            }
             running -> Toast.makeText(context, tr("You can send when the task in the other chat finishes", "다른 대화의 작업이 끝나면 보낼 수 있어요"), Toast.LENGTH_SHORT).show()
         }
     }
@@ -193,62 +182,12 @@ fun ChatScreen(
         if (progress) {
             ProgressHeader(onStop = { vm.stop() })
         } else {
-            TopBar(model, fast, showMenuButton, onMenu, onModelChip, onNewChat = onNewChat)
+            TopBar(model, fast, showMenuButton, onMenu, onModelChip, onSkydive, onNewChat = onNewChat)
         }
 
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (home) {
-                val notifications = remember { NotificationStore.get(context) }
-                val notificationVersion by notifications.changes.collectAsState()
-                // Board Main "오늘 챙길 것": read again whenever a notification arrives or the home is shown.
-                // A burst of notifications reads once: each arrival restarts this, and only the first read is
-                // immediate (the loader queries SMS, the calendar and the notification store).
-                val tilesLoaded = remember { booleanArrayOf(false) }
-                val tiles by produceState(emptyList<TodayTile>(), notificationVersion) {
-                    if (tilesLoaded[0]) kotlinx.coroutines.delay(TILES_DEBOUNCE_MS)
-                    tilesLoaded[0] = true
-                    value = try {
-                        val now = ZonedDateTime.now()
-                        TodaySummary.build(now, TodayLoader.load(context, now))
-                    } catch (e: Exception) {
-                        emptyList()
-                    }
-                }
-                val proactive = remember { ProactiveSystem.get(context) }
-                val nudgeLog by proactive.log.entries.collectAsState()
-                key(homeSession) {
-                    HomeContent(
-                        savedLayout = todayLayout,
-                        layoutReady = todayLayoutReady,
-                        onLayoutChange = onChangeTodayLayout,
-                        editing = editingToday,
-                        onEditingChange = { editingToday = it },
-                        latest = conversations.firstOrNull(),
-                        onQuickAction = { qa ->
-                            onInput(TextFieldValue(qa.prompt, TextRange(qa.prompt.length)))
-                            focusRequest++
-                        },
-                        onContinue = { vm.select(it) },
-                        modifier = if (fullEditor) Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)) else Modifier.fillMaxSize(),
-                        tiles = tiles,
-                        tileActions = TodayTileActions(
-                            onParcel = {
-                                onInput(TextFieldValue(TodaySummary.PARCEL_PROMPT, TextRange(TodaySummary.PARCEL_PROMPT.length)))
-                                focusRequest++
-                            },
-                            onDigest = onOpenDigest,
-                            // The event by its time only (its title may come from someone else's invitation).
-                            onEvent = { item ->
-                                if (!vm.startCardPrompt(tr("Show my ${item.time} event today as a card", "오늘 ${item.time} 일정 카드로 보여줘"))) {
-                                    Toast.makeText(context, tr("You can do that when the current task finishes", "지금 작업이 끝나면 할 수 있어요"), Toast.LENGTH_SHORT).show()
-                                }
-                            },
-                        ),
-                        nudgeLog = nudgeLog,
-                        onNudgeAction = { sent, action -> runNudgeAction(context, sent.dedupeKey, action) { vm.startCardPrompt(it) } },
-                        onNudgeClose = { proactive.ignored(it.dedupeKey) },
-                    )
-                }
+                HomeContent(Modifier.fillMaxSize())
             } else {
                 MessageList(
                     if (progress) FoldLayoutPolicy.latestExchange(messages) else messages,
@@ -268,7 +207,6 @@ fun ChatScreen(
             }
         }
 
-        if (fullEditor) return@Column
         Column(
             Modifier
                 .fillMaxWidth()
@@ -304,20 +242,7 @@ fun ChatScreen(
                 enter = fadeIn() + slideInVertically { it / 3 },
                 exit = fadeOut() + slideOutVertically { it / 3 },
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AttachSheet(attach)
-                    if (onSkydive != null) {
-                        PuButton(
-                            tr("Do it live with Skydive", "Skydive로 실시간 진행"),
-                            {
-                                attachOpen = false
-                                onSkydive()
-                            },
-                            Modifier.fillMaxWidth(),
-                            kind = ButtonKind.OUTLINE,
-                        )
-                    }
-                }
+                AttachSheet(attach)
             }
             Composer(
                 conversationId = current,
@@ -354,6 +279,7 @@ private fun TopBar(
     showMenuButton: Boolean,
     onMenu: () -> Unit,
     onModelChip: () -> Unit,
+    onSkydive: (() -> Unit)?,
     onNewChat: () -> Unit,
 ) {
     val c = pu
@@ -386,7 +312,25 @@ private fun TopBar(
                 Icon(PuIcons.ChevronDown, null, tint = c.textSub, modifier = Modifier.size(14.dp))
             }
         }
+        if (onSkydive != null) SkydiveButton(onSkydive)
         IconBtn(PuIcons.Plus, tr("New chat", "새 대화"), onNewChat)
+    }
+}
+
+@Composable
+private fun SkydiveButton(onClick: () -> Unit) {
+    Box(
+        Modifier
+            .size(44.dp)
+            .clip(CircleShape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = tr("Float Skydive", "Skydive 띄우기") },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier.size(22.dp).clip(CircleShape)
+                .background(Brush.linearGradient(listOf(Color(0xFFD3E9FF), Color(0xFF73B4FF), Color(0xFF096BFA)))),
+        )
     }
 }
 
@@ -454,6 +398,3 @@ private suspend fun revealNewestStart(state: LazyListState) {
     if (viewport <= 0 || item.size <= viewport) return
     state.scrollToItem(0, item.size - viewport)
 }
-
-/** Notifications arriving within this of each other re-read the home tiles once. */
-private const val TILES_DEBOUNCE_MS = 2_000L

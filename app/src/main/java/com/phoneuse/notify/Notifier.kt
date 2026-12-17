@@ -15,7 +15,6 @@ import android.os.Build
 import android.util.Log
 import com.phoneuse.R
 import com.phoneuse.app.ChatCard
-import com.phoneuse.app.QuietChannel
 import com.phoneuse.auth.PlanConfig
 import com.phoneuse.i18n.tr
 import com.phoneuse.ui.LaunchTargets
@@ -40,8 +39,6 @@ object Notifier {
         NEEDS_OK("phoneuse_needs_ok", NotificationManager.IMPORTANCE_HIGH, "Needs your OK", "확인 필요"),
         PROGRESS("phoneuse_progress", NotificationManager.IMPORTANCE_LOW, "Running task", "진행 중인 작업", quietable = false),
         ROUTINES("phoneuse_routines", NotificationManager.IMPORTANCE_DEFAULT, "Routines", "루틴"),
-        DAILY_SUMMARY("phoneuse_daily_summary", NotificationManager.IMPORTANCE_DEFAULT, "Today's summary", "오늘 요약"),
-        NUDGES("phoneuse_nudges", NotificationManager.IMPORTANCE_DEFAULT, "Smart nudges", "알아서 챙기기"),
         REMINDERS("phoneuse_reminders", NotificationManager.IMPORTANCE_HIGH, "Reminders", "알림", quietable = false),
         ;
 
@@ -54,7 +51,8 @@ object Notifier {
     private const val TAG_PROGRESS = "progress"
     private const val GROUP_RESULTS = "com.phoneuse.RESULTS"
     private const val RESULTS_SUMMARY_ID = 0
-    private val retiredChannelGone = AtomicBoolean(false)
+    private val retiredChannelsGone = AtomicBoolean(false)
+    private val RETIRED_CHANNELS = listOf("phoneuse_usage", "phoneuse_daily_summary", "phoneuse_nudges")
 
     /** Id of a result that has no conversation (a run that failed before it had one); never the group summary's. */
     const val NO_CONVERSATION_ID = Int.MIN_VALUE
@@ -68,8 +66,8 @@ object Notifier {
      */
     fun builder(context: Context, channel: Channel, quiet: Boolean = false): Notification.Builder {
         val nm = context.getSystemService(NotificationManager::class.java)
-        // Upgraded installs keep the old "Usage" channel, which nothing posts to any more.
-        if (retiredChannelGone.compareAndSet(false, true)) nm?.deleteNotificationChannel("phoneuse_usage")
+        // Upgraded installs keep the channels of removed features, which nothing posts to any more.
+        if (retiredChannelsGone.compareAndSet(false, true)) RETIRED_CHANNELS.forEach { nm?.deleteNotificationChannel(it) }
         nm?.createNotificationChannel(NotificationChannel(channel.id, channel.label, channel.importance))
         val id = if (nm != null && channel.quietable) QuietChannel.pick(nm, quiet, channel.id) else channel.id
         return Notification.Builder(context, id)

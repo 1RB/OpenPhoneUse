@@ -62,7 +62,7 @@
 <td align="center" width="25%"><img src="docs/media/ko/screen-chat.png" alt="에이전트가 거친 단계, 비교 표, 강조된 선택 이유가 담긴 답변"><br><b>과정이 보이는 답변</b></td>
 <td align="center" width="25%"><img src="docs/media/ko/screen-confirm.png" alt="결제 전에 확인을 요청하는 카드"><br><b>위험한 동작은 먼저 확인</b></td>
 <td align="center" width="25%"><img src="docs/media/ko/screen-running.png" alt="설정 앱을 조작하는 동안 표시되는 상태 오버레이와 중지 버튼"><br><b>다른 앱 안에서 동작</b></td>
-<td align="center" width="25%"><img src="docs/media/ko/screen-routines.png" alt="'회사 도착하면 무음' 같은 템플릿이 있는 루틴 화면"><br><b>루틴과 알림 제안</b></td>
+<td align="center" width="25%"><img src="docs/media/ko/screen-routines.png" alt="'회사 도착하면 무음' 같은 템플릿이 있는 루틴 화면"><br><b>루틴</b></td>
 </tr>
 <tr>
 <td align="center" width="25%"><img src="docs/media/ko/screen-model.png" alt="모델 목록, 빠른 모드 스위치, 추론 강도가 있는 모델 선택 화면"><br><b>모델과 속도 선택</b></td>

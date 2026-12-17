@@ -179,7 +179,7 @@ private val cardSchema = buildJsonObject {
         put("value", str())
         put("delta", str())
         put("bars", arr(obj("label" to str(), "value" to num())))
-        put("status", enumProp("Parcel stage.", com.phoneuse.understand.ParcelStage.entries.map { it.wire }))
+        put("status", enumProp("Parcel stage.", com.phoneuse.cards.ParcelStage.entries.map { it.wire }))
         put("carrier", str())
         put("tracking", str())
         put("source", str())

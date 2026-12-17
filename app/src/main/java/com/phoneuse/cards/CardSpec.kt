@@ -1,6 +1,5 @@
 package com.phoneuse.cards
 
-import com.phoneuse.understand.ParcelStage
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import java.time.LocalDate

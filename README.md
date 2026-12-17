@@ -62,7 +62,7 @@ Ask in plain language, for example *"Get my phone ready for bed: turn on dark mo
 <td align="center" width="25%"><img src="docs/media/en/screen-chat.png" alt="An answer that shows the steps the agent took, a comparison table and a highlighted reason"><br><b>Answers that show their work</b></td>
 <td align="center" width="25%"><img src="docs/media/en/screen-confirm.png" alt="Confirmation card asking before a payment"><br><b>Asks before risky actions</b></td>
 <td align="center" width="25%"><img src="docs/media/en/screen-running.png" alt="Status overlay with a stop button while the agent operates the Settings app"><br><b>Works inside your other apps</b></td>
-<td align="center" width="25%"><img src="docs/media/en/screen-routines.png" alt="Routines screen with templates such as silent mode on arrival"><br><b>Routines and nudges</b></td>
+<td align="center" width="25%"><img src="docs/media/en/screen-routines.png" alt="Routines screen with templates such as silent mode on arrival"><br><b>Routines</b></td>
 </tr>
 <tr>
 <td align="center" width="25%"><img src="docs/media/en/screen-model.png" alt="Model picker with the model list, a fast mode switch and reasoning effort"><br><b>Choose model and speed</b></td>

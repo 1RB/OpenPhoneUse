@@ -139,10 +139,10 @@ Paths are relative to `app/src/main/java/com/phoneuse/`. Tests mirror the same p
 | `app` | `AgentRunner` (starts runs), `ModelProviders` / `ModelBackend` (which provider and model a run uses), `PlanPause` (holds automatic requests after a plan's usage limit), `SettingsStore` |
 | `chat`, `memory` | Conversation store and search, long-term memory |
 | `phone`, `files` | Contacts, calendar, alarms, SMS, notifications, photos, location, file tools |
-| `routine`, `proactive`, `today` | Routines (time, place, device triggers), proactive nudges, the Today summary |
+| `routine` | Routines (time, place, device triggers) |
 | `connectors`, `mcp` | Google connectors, remote MCP servers |
 | `overlay`, `assist`, `voice` | The overlay while a run works, the side-button assistant, voice input |
-| `notify`, `widget` | Notifications and their actions, the home-screen widgets (Jetpack Glance) |
+| `notify` | Notifications and their actions |
 | `cards`, `ui` | Result cards, Jetpack Compose UI (chat, settings, foldable layouts) |
 | `i18n`, `usage` | `Lang` / `tr`, `UsageStore` (the app's own record of its model requests) |
 

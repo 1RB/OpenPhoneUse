@@ -15,8 +15,8 @@ android {
         applicationId = "com.phoneuse"
         minSdk = 30
         targetSdk = 36
-        versionCode = 10
-        versionName = "0.0.10"
+        versionCode = 11
+        versionName = "1.0.0"
     }
 
     // The release key stays outside the repository: in ~/.openphoneuse/keystore.properties on the maintainer's
@@ -41,7 +41,7 @@ android {
     }
     buildTypes {
         debug {
-            // Skydive experiment branch: installs beside the released app.
+            // Installs beside the released app.
             applicationIdSuffix = ".skydive"
         }
         release {
@@ -94,10 +94,6 @@ dependencies {
     implementation(libs.window)
     // Place routines: geofences (Galaxy phones have Play services; without them place routines are off).
     implementation(libs.play.services.location)
-    // Home-screen widgets (widget/): Glance, and WorkManager for the Today brief's background refresh.
-    implementation(libs.glance.appwidget)
-    implementation(libs.glance.material3)
-    implementation(libs.work.runtime)
     // Claude (Anthropic API key). Its Jackson Kotlin module needs kotlin-reflect at the compiler's version.
     implementation(libs.anthropic.java)
     implementation(libs.kotlin.reflect)

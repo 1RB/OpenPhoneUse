@@ -62,7 +62,7 @@
 <td align="center" width="25%"><img src="docs/media/en/screen-chat.png" alt="エージェントがたどった手順、比較表、強調された選定理由を含む回答"><br><b>過程が見える回答</b></td>
 <td align="center" width="25%"><img src="docs/media/en/screen-confirm.png" alt="支払いの前に確認を求めるカード"><br><b>危険な操作は先に確認</b></td>
 <td align="center" width="25%"><img src="docs/media/en/screen-running.png" alt="設定アプリを操作中に表示されるステータスのオーバーレイと停止ボタン"><br><b>ほかのアプリの中で動作</b></td>
-<td align="center" width="25%"><img src="docs/media/en/screen-routines.png" alt="「到着したらマナーモード」などのテンプレートがあるルーティン画面"><br><b>ルーティンと提案</b></td>
+<td align="center" width="25%"><img src="docs/media/en/screen-routines.png" alt="「到着したらマナーモード」などのテンプレートがあるルーティン画面"><br><b>ルーティン</b></td>
 </tr>
 <tr>
 <td align="center" width="25%"><img src="docs/media/en/screen-model.png" alt="モデルの一覧、高速モードのスイッチ、推論レベルがあるモデル選択画面"><br><b>モデルと速度を選択</b></td>

@@ -1,7 +1,5 @@
 package com.phoneuse.ui.settings
 
-import com.phoneuse.understand.UnderstandScheduler
-import com.phoneuse.understand.UnderstandText
 import com.phoneuse.i18n.tr
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -164,10 +162,6 @@ fun SettingsScreen(
     /** Board Connectors; [connectorsSummary] is its sub line (what is connected). */
     onOpenConnectors: () -> Unit = {},
     connectorsSummary: String = "",
-    /** Board Digest (알림 요약). */
-    onOpenDigest: () -> Unit = {},
-    /** Board NudgeSettings (알아서 챙기기). */
-    onOpenNudges: () -> Unit = {},
     /** "대화 내보내기": writes the JSON to Downloads and returns the file name; throws when it could not. */
     onExport: suspend () -> String = { error("export unavailable") },
     /** How many conversations a retention of this many days would delete right now (asked before shortening). */
@@ -193,10 +187,8 @@ fun SettingsScreen(
     val retention by settings.retentionDays.collectAsState(0)
     val confirmSend by settings.confirmSend.collectAsState(true)
     val riskJudge by settings.riskJudge.collectAsState(true)
-    val understand by settings.understandNotifications.collectAsState(true)
     val assistAction by settings.assistAction.collectAsState(SettingsStore.DEFAULT_ASSIST_ACTION)
     val speed by settings.controlSpeed.collectAsState(ControlSpeed.NORMAL)
-    val summaryMinute by settings.summaryMinute.collectAsState(SettingsStore.DEFAULT_SUMMARY_MINUTE)
     val quiet by settings.quietHours.collectAsState(QuietHours())
     val fontSize by settings.fontSize.collectAsState(FontSize.DEFAULT)
     val unfolded by settings.unfoldedLayout.collectAsState(UnfoldedLayout.SIDE_BY_SIDE)
@@ -311,12 +303,9 @@ fun SettingsScreen(
                 ValueRow(tr("Control speed", "조작 속도"), label(SPEED_LABELS, speed), onClick = { choice = Choice.SPEED })
             }
 
-            Section(tr("Notifications and routines", "알림과 루틴"))
+            Section(tr("Notifications", "알림"))
             Group {
-                SubRow(tr("Notification summary", "알림 요약"), tr("Sorts incoming notifications into replies, money and parcels", "받은 알림을 답장 필요 · 돈 · 택배로 묶어 봐요"), onClick = onOpenDigest, first = true)
-                SubRow(tr("Proactive help", "알아서 챙기기"), tr("Tells you before you ask · briefing, leaving, replies, anniversaries", "물어보기 전에 먼저 알려줘요 · 브리핑, 출발, 답장, 기념일"), onClick = onOpenNudges)
-                ValueRow(tr("Daily summary", "오늘 요약 받기"), summaryLabel(summaryMinute), onClick = { choice = Choice.SUMMARY }, mono = summaryMinute >= 0)
-                ValueRow(tr("Quiet hours", "방해하지 않는 시간"), quietLabel(quiet), onClick = { choice = Choice.QUIET }, mono = quiet.on)
+                ValueRow(tr("Quiet hours", "방해하지 않는 시간"), quietLabel(quiet), onClick = { choice = Choice.QUIET }, first = true, mono = quiet.on)
             }
 
             Section(tr("Display and voice", "화면과 음성"))
@@ -342,9 +331,6 @@ fun SettingsScreen(
             Section(tr("Privacy", "개인정보"))
             Group {
                 ValueRow(tr("Screen content sent to the model", "모델에 보내는 화면 내용"), label(SCREEN_LABELS, screenContent), onClick = { choice = Choice.SCREEN }, first = true)
-                SwitchRow(UnderstandText.TITLE, UnderstandText.subtitle(account.mode), understand) { v ->
-                    scope.launch { UnderstandScheduler.setEnabled(context, v) }
-                }
                 Row(
                     Modifier
                         .fillMaxWidth()
@@ -451,10 +437,6 @@ fun SettingsScreen(
                 tr("Control speed", "조작 속도"), SPEED_LABELS, speed, close,
                 note = tr("How long it waits for the screen to change. If it keeps mis-tapping on a slow phone or app, try ‘Slow’.", "화면이 바뀌기를 기다리는 시간이에요. 느린 폰이나 앱에서 자꾸 헛누르면 ‘천천히’로 바꿔 보세요."),
             ) { v -> scope.launch { settings.setControlSpeed(v) } }
-            Choice.SUMMARY -> ChoiceDialog(
-                tr("Daily summary", "오늘 요약 받기"), SUMMARY_OPTIONS.map { it to summaryLabel(it) }, summaryMinute, close,
-                note = tr("Counts the day's notifications as replies, money and parcels.", "하루 동안 온 알림을 답장 필요 · 돈 · 택배로 세어 알려줘요."),
-            ) { v -> scope.launch { settings.setSummaryMinute(v) } }
             Choice.QUIET -> ChoiceDialog(
                 tr("Quiet hours", "방해하지 않는 시간"), QUIET_OPTIONS.map { it to quietLabel(it) }, if (quiet.on) quiet else QUIET_OPTIONS.first(), close,
                 note = tr("During this time, OpenPhoneUse notifications arrive without sound or vibration.", "이 시간에는 OpenPhoneUse 알림이 소리와 진동 없이 와요."),

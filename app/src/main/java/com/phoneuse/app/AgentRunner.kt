@@ -173,11 +173,6 @@ class AgentRunner(
     /** Search queries and cited sources for the current reply, reset with [streamingText]. */
     val liveWebSearch: StateFlow<ReplyExtras> = _liveWebSearch.asStateFlow()
 
-    private val _currentTask = MutableStateFlow("")
-
-    /** The message of the current run, or of the last run once it ended (the home-screen task widget's title). */
-    val currentTask: StateFlow<String> = _currentTask.asStateFlow()
-
     /** Settings "방해하지 않는 시간", kept current; result notifications inside it arrive silently. */
     @Volatile private var quietHours = QuietHours()
 
@@ -280,7 +275,6 @@ class AgentRunner(
         val launched = runSlot.claim {
             finishing = false
             runSource = source
-            _currentTask.value = text.trim()
             val o = OverlaySession(onStop = { stop() }, onSteer = { steer(it) })
             overlay = o
             session = o
@@ -838,8 +832,7 @@ class AgentRunner(
     }
 
     /**
-     * The one ChatGPT sign-in of the process: runs, suggestions, proactive checks and widget briefs all refresh
-     * through it, so a rotated refresh token is never spent twice.
+     * The one ChatGPT sign-in of the process: runs and suggestions all refresh through it, so a rotated refresh token is never spent twice.
      */
     private val planAuth by lazy {
         com.phoneuse.auth.PlanAuth(com.phoneuse.auth.SettingsPlanStore(settings), com.phoneuse.auth.PlanTokenClient(http), usageLimitHit = {
@@ -854,7 +847,7 @@ class AgentRunner(
     internal suspend fun planPaused(): Boolean =
         PlanPause.holds(settings.authMode.first() == AuthMode.CHATGPT, settings.planPausedUntil.first(), System.currentTimeMillis())
 
-    /** [resolveBackend] for what nobody asked for just now (side-button suggestions, briefs, proactive checks): also null during [planPaused]. */
+    /** [resolveBackend] for what nobody asked for just now (side-button suggestions): also null during [planPaused]. */
     internal suspend fun automaticBackend(): ModelBackend? = if (planPaused()) null else resolveBackend()
 
     /** Ends collection when the device is needed but the accessibility service is off. */

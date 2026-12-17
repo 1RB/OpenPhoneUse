@@ -60,6 +60,8 @@ data class SessionProgress(
     val latestReply: String? = null,
     val steps: List<PhoneActionStep> = emptyList(),
     val effects: Int = 0,
+    /** Every reply of the session, oldest first (OpenPhoneUse keeps them in the conversation). */
+    val replies: List<String> = emptyList(),
 )
 
 data class SessionResult(
@@ -68,6 +70,7 @@ data class SessionResult(
     val effects: Int,
     val steps: List<PhoneActionStep>,
     val latestReply: String? = null,
+    val replies: List<String> = emptyList(),
 )
 
 /**
@@ -105,7 +108,11 @@ class SkydiveAgent(
     private var answers = 0
     private var drawings = 0
     private var skippedDrawings = 0
-    private var latestReply: String? = null
+    private val replies = mutableListOf<String>()
+    private val latestReply get() = replies.lastOrNull()
+
+    /** The service's label stands in for a reply until it draws one. Its updates replace it, until the user writes again. */
+    private var labelIsLast = false
     private var startNanos = 0L
     private var lastInputNtpMillis = 0L
     private var lastVisibleSince: Long? = null
@@ -179,7 +186,7 @@ class SkydiveAgent(
                 when {
                     !isStopped -> failure(tr("The Skydive connection timed out.", "Skydive 연결 시간이 초과됐어요."))
                     connected -> result(SessionOutcome.COMPLETED, tr("Session ended after $inputSummary.", "세션을 끝냈어요. 폰 조작 ${effects}번."))
-                    else -> result(SessionOutcome.CANCELLED, "Stopped OpenPhoneUse.")
+                    else -> result(SessionOutcome.CANCELLED, tr("Stopped OpenPhoneUse.", "연결하기 전에 중단했어요."))
                 }
             } catch (_: SkydiveDisconnected) {
                 disconnected()
@@ -188,7 +195,7 @@ class SkydiveAgent(
             } catch (error: SkydiveFailure) {
                 failure(checkNotNull(error.message))
             } catch (_: Exception) {
-                failure("The Skydive screen connection failed. Check the network and screen control setup.")
+                failure(tr("The Skydive screen connection failed. Check the network and screen control setup.", "Skydive에 연결하지 못했어요. 네트워크와 접근성 설정을 확인해 주세요."))
             } finally {
                 corrections.close()
                 withContext(NonCancellable) {
@@ -204,23 +211,24 @@ class SkydiveAgent(
     ) = if (uncertain) {
         SessionResult(
             SessionOutcome.UNKNOWN,
-            "OpenPhoneUse lost the result of a phone input. Check the screen before retrying.",
+            tr("OpenPhoneUse lost the result of a phone input. Check the screen before retrying.", "마지막 조작의 결과를 확인하지 못했어요. 다시 하기 전에 화면을 확인해 주세요."),
             effects,
             steps.toList(),
             latestReply,
+            replies.toList(),
         )
     } else if (outcome == SessionOutcome.COMPLETED && effects == 0 && answers == 0 && serviceLabels == 0 && drawings == 0) {
         val detail =
-            session.streamProblem?.let { "$it." } ?: if (skippedDrawings > 0) "No drawings could be shown." else "No reply received."
-        SessionResult(outcome, "$summary $detail", effects, steps.toList(), latestReply)
+            session.streamProblem?.let { "$it." } ?: if (skippedDrawings > 0) tr("No drawings could be shown.", "그림을 표시하지 못했어요.") else tr("No reply received.", "받은 답이 없어요.")
+        SessionResult(outcome, "$summary $detail", effects, steps.toList(), latestReply, replies.toList())
     } else {
-        SessionResult(outcome, summary, effects, steps.toList(), latestReply)
+        SessionResult(outcome, summary, effects, steps.toList(), latestReply, replies.toList())
     }
 
     private fun failure(reason: String) =
         result(
             SessionOutcome.FAILED,
-            if (effects > 0) "$reason Earlier inputs ($effects) may have changed the phone." else reason,
+            if (effects > 0) tr("$reason Earlier inputs ($effects) may have changed the phone.", "$reason 앞서 한 조작 ${effects}번은 이미 반영됐을 수 있어요.") else reason,
         )
 
     private fun disconnected(event: JsonObject? = null): SessionResult {
@@ -240,7 +248,7 @@ class SkydiveAgent(
     private fun progress(
         phase: SessionPhase,
         message: String,
-    ) = report(SessionProgress(phase, message, latestReply, steps.toList(), effects))
+    ) = report(SessionProgress(phase, message, latestReply, steps.toList(), effects, replies.toList()))
 
     private fun send(
         type: String,
@@ -267,6 +275,7 @@ class SkydiveAgent(
                 put("submission_id", UUID.randomUUID().toString())
             }
         sentRevision++
+        labelIsLast = false
         progress(SessionPhase.THINKING, tr("Sending your message…", "지시를 보내는 중…"))
     }
 
@@ -305,7 +314,8 @@ class SkydiveAgent(
                 if (text != null) serviceLabels++
                 if (session.overlayProblem == null) session.showLabel(text)
                 if (answers == 0 && text != null) {
-                    latestReply = text
+                    if (labelIsLast) replies[replies.lastIndex] = text else replies += text
+                    labelIsLast = true
                     session.showReply(text)
                 }
                 spoken(text)
@@ -466,7 +476,8 @@ class SkydiveAgent(
         val mark = ink as? SkydiveInk.Mark
         mark?.label?.let {
             answers++
-            latestReply = it
+            replies += it
+            labelIsLast = false
             session.showReply(it)
             spoken(it)
         }

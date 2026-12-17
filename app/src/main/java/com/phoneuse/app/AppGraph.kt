@@ -74,6 +74,7 @@ object AppGraph {
         // Runs at every start and does nothing once they are gone; a failure just tries again next start.
         scope.launch { runCatching { settings.dropRetiredSecrets() } }
         scope.launch { runCatching { settings.dropRetiredPrefs() } }
+        scope.launch { runCatching { RetiredData.delete(app) } }
         // A failed read falls back to the system theme, and so does a read that takes too long: the activity holds
         // its first frame until this is known, so it must never stay null.
         val theme = MutableStateFlow<ThemeMode?>(null)
@@ -153,26 +154,12 @@ object AppGraph {
         }
         // Routines: alarms, geofences and deferred runs; needs the runner.
         com.phoneuse.routine.RoutineSystem.get(app)
-        // Home-screen widgets follow the runner, routines, tiles and memories from here.
-        com.phoneuse.widget.WidgetSync.start(app)
-        // "알아서 챙기기": the 15-minute check starts here (and again after a reboot, which starts the process).
-        com.phoneuse.proactive.ProactiveSystem.get(app)
         // Settings "대화 기록 보관": prune now and then once a day while the process lives, and again on a change.
         scope.launch {
             settings.retentionDays.catch { emit(0) }.distinctUntilChanged().collectLatest { days ->
                 while (true) {
                     pruneConversations(app, days)
                     delay(DAY_MS)
-                }
-            }
-        }
-        // Settings "오늘 요약 받기": (re)set the daily alarm at every start and on every change.
-        scope.launch {
-            settings.summaryMinute.catch { emit(-1) }.distinctUntilChanged().collect { minute ->
-                try {
-                    DailySummary.schedule(app, minute)
-                } catch (e: Exception) {
-                    android.util.Log.w("AppGraph", "scheduling the daily summary failed", e)
                 }
             }
         }
@@ -189,7 +176,11 @@ object AppGraph {
     @Volatile var shownConversation: Long? = null
 
     private fun keptConversations(): Set<Long> =
-        setOfNotNull(runner.activeConversation.value.takeIf { runner.running.value }, shownConversation)
+        setOfNotNull(
+            runner.activeConversation.value.takeIf { runner.running.value },
+            com.phoneuse.skydive.SkydiveRuntime.chat.let { it.activeConversation.value.takeIf { _ -> it.running.value } },
+            shownConversation,
+        )
 
     /**
      * Settings "모든 데이터 지우기": stops any run and waits for it to end (so it cannot write memories, routines or
@@ -217,7 +208,6 @@ object AppGraph {
             val pruned = Retention.prune(chats, days, System.currentTimeMillis(), keptConversations())
             if (pruned.isNotEmpty()) {
                 withContext(Dispatchers.Main.immediate) { ConversationDrafts.forget(pruned) }
-                com.phoneuse.proactive.ProactiveSystem.get(app).conversationsGone(pruned)
             }
         } catch (e: CancellationException) {
             throw e

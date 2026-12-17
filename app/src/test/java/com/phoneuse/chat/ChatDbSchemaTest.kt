@@ -191,6 +191,18 @@ class ChatDbSchemaTest {
     }
 
     @Test
+    fun migratesV9ToV10DropsTheAnalysisAndKeepsNotifications() {
+        db().use { c ->
+            c.exec(*v2.toTypedArray())
+            c.exec(*ChatDbSchema.migrations(2, 9).toTypedArray())
+            c.exec("INSERT INTO notifications (key, package, app_label, title, text, posted_at) VALUES ('a', 'p', 'a', 't', 'x', 1)")
+            c.exec(*ChatDbSchema.migrations(9, 10).toTypedArray())
+            assertEquals(listOf(1L), c.longs("SELECT COUNT(*) FROM notifications"))
+            assertEquals(listOf(0L), c.longs("SELECT COUNT(*) FROM sqlite_master WHERE tbl_name IN ('notification_facts', 'money_events', 'parcels', 'understand_calls')"))
+        }
+    }
+
+    @Test
     fun compactingAfterAWipeLeavesNoIndexedText() {
         // Deleted text must not linger in FTS segments or free pages after "모든 데이터 지우기".
         db().use { c ->
@@ -211,7 +223,7 @@ class ChatDbSchemaTest {
 
     @Test
     fun freshSchemaMatchesMigratedOne() {
-        assertEquals(9, ChatDbSchema.VERSION)
+        assertEquals(10, ChatDbSchema.VERSION)
         val messages = ChatDbSchema.create.single { it.startsWith("CREATE TABLE messages") }
         assertTrue(messages, "cards_json TEXT" in messages)
         assertTrue(messages, "steps_json TEXT NOT NULL" in messages)
@@ -222,11 +234,12 @@ class ChatDbSchemaTest {
         }
         val migrated = db().use { c ->
             c.exec(*v2.toTypedArray())
-            c.exec(*ChatDbSchema.migrations(2, 9).toTypedArray())
+            c.exec(*ChatDbSchema.migrations(2, 10).toTypedArray())
             c.schema()
         }
         assertEquals(fresh, migrated)
-        assertTrue(fresh.containsAll(listOf("table:memories", "table:memories_fts", "table:messages_fts", "table:app_tips", "table:notifications", "table:notification_facts", "table:money_events", "table:parcels", "table:understand_calls", "table:app_routes")))
+        assertTrue(fresh.containsAll(listOf("table:memories", "table:memories_fts", "table:messages_fts", "table:app_tips", "table:notifications", "table:app_routes")))
+        assertTrue(fresh.none { t -> listOf("notification_facts", "money_events", "parcels", "understand_calls").any { it in t } })
     }
 
     @Test

@@ -30,7 +30,10 @@ import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.isActive
@@ -59,10 +62,12 @@ internal class AccessibilitySkydiveSession(
     private val service: PhoneUseAccessibilityService,
     private val factory: ScreenWebRtcFactory,
     private val signaler: SkydiveSignaler,
-    private val bar: SkydiveBar,
+    private val bar: SkydiveBubble,
     private val gate: OverlayUserGate,
     private val backgroundSince: StateFlow<Long?>,
-    private val microphoneGranted: Boolean,
+    /** The microphone can be used; whether it is on is [voice]. */
+    val hasMicrophone: Boolean,
+    talk: Boolean,
 ) : SkydiveSession {
     private val controller = service.controller
     private val keyguard = checkNotNull(service.getSystemService(KeyguardManager::class.java))
@@ -82,7 +87,10 @@ internal class AccessibilitySkydiveSession(
 
     @Volatile private var sentGeneration = -1L
 
-    @Volatile private var muted = false
+    private val talking = MutableStateFlow(talk && hasMicrophone)
+
+    /** The user is being heard. Off, the microphone itself is off, not only silent. */
+    val voice: Boolean get() = talking.value
 
     /** Whether the last captured frame shows the app under the bar instead of the bar. */
     @Volatile private var seesThroughBar = false
@@ -98,22 +106,15 @@ internal class AccessibilitySkydiveSession(
         private set
     override val microphoneProblem: String?
         get() = when {
-            !microphoneGranted -> tr("No microphone permission", "마이크 권한 없음")
-            muted -> tr("Microphone off", "마이크 꺼짐")
+            !voice -> tr("Microphone off", "마이크 꺼짐")
             factory.screenMicrophoneFailed -> tr("Microphone unavailable", "마이크를 켜지 못했어요")
             else -> null
         }
 
-    /** Main thread. */
-    fun toggleMute() {
-        if (!microphoneGranted) return
-        muted = !muted
-        bar.setMuted(muted)
-        syncMicrophone()
-    }
-
-    private fun syncMicrophone() {
-        if (::peer.isInitialized) peer.listen(microphoneProblem == null && backgroundSince.value != null)
+    /** Returns whether it is on now. */
+    fun setVoice(on: Boolean): Boolean {
+        talking.value = on && hasMicrophone
+        return voice
     }
 
     private fun checkScreen() {
@@ -125,7 +126,8 @@ internal class AccessibilitySkydiveSession(
         backgroundSince.filterNotNull().first()
         checkScreen()
         capture().use { display = it.display }
-        peer = SkydivePeer(if (microphoneGranted) factory.listeningScreenFactory else factory.screenFactory)
+        if (hasMicrophone) factory.useMicrophone(false)
+        peer = SkydivePeer(if (hasMicrophone) factory.listeningScreenFactory else factory.screenFactory)
         peer.connect(signaler, goal, display, supportsPinch)
         display
     }
@@ -134,12 +136,16 @@ internal class AccessibilitySkydiveSession(
         val video = Video(display)
         val pauses = launch(Dispatchers.Main.immediate) {
             backgroundSince.collect { background ->
-                bar.setVisible(background != null)
                 if (background == null) {
                     frameFor = null
                     closeInk()
                 }
-                syncMicrophone()
+            }
+        }
+        val listening = launch {
+            combine(talking, backgroundSince) { talk, background -> talk && background != null }.distinctUntilChanged().collect { on ->
+                if (hasMicrophone) peer.restartRecording { factory.useMicrophone(on) }
+                peer.listen(on)
             }
         }
         var sampleAt = 0L
@@ -170,6 +176,7 @@ internal class AccessibilitySkydiveSession(
             }
         } finally {
             pauses.cancel()
+            listening.cancel()
             video.close()
         }
     }
@@ -256,7 +263,16 @@ internal class AccessibilitySkydiveSession(
         }
     }
 
+    /** The panel holds the keyboard while the user writes in it; Skydive's input would go there. */
+    private suspend fun waitForTyping() {
+        if (!bar.typing.value) return
+        withTimeoutOrNull(TYPING_WAIT_MS) { bar.typing.first { !it } }
+            ?: withContext(Dispatchers.Main.immediate) { bar.collapse() }
+        delay(FOCUS_RETURNS_MS)
+    }
+
     override suspend fun approve(command: PortalCommand) {
+        waitForTyping()
         checkScreen()
         requireSeen(command)
         val first = SkydiveSafety.check(liveScreen(), command)
@@ -453,6 +469,8 @@ internal class AccessibilitySkydiveSession(
         const val CAPTURE_TRIES = 4
         const val CAPTURE_TIMEOUT_MS = 2_000L
         const val CONFIRM_TIMEOUT_MS = 60_000L
+        const val TYPING_WAIT_MS = 30_000L
+        const val FOCUS_RETURNS_MS = 250L
         val CAPTURE_EXECUTOR = Dispatchers.IO.asExecutor()
     }
 }

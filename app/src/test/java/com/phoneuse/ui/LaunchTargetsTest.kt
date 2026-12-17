@@ -15,7 +15,6 @@ class LaunchTargetsTest {
             LaunchTargets.uri(LaunchTargets.Kind.ROUTINE, "3"),
             LaunchTargets.uri(LaunchTargets.Kind.REMINDER, "3"),
             LaunchTargets.uri(LaunchTargets.Kind.ROUTINES_BROKEN, "0"),
-            LaunchTargets.uri(LaunchTargets.Kind.SUMMARY, "0"),
         )
         assertEquals(uris.size, uris.toSet().size)
         assertEquals("phoneuse://conversation/3", uris[0])
@@ -50,16 +49,12 @@ class LaunchTargetsTest {
     }
 
     @Test fun tokensProveTheIntentCameFromUs() {
-        // MainActivity is exported; another app can send it a nudge extra, but not a token for it.
+        // MainActivity is exported; another app can send it a conversation extra, but not a token for it.
         val ours = LaunchToken(ByteArray(32) { it.toByte() })
         val theirs = LaunchToken(ByteArray(32) { 7 })
-        val token = ours.sign(LaunchToken.nudge("parcel-1", 0))
-        assertTrue(ours.verify(LaunchToken.nudge("parcel-1", 0), token))
-        assertFalse(ours.verify(LaunchToken.nudge("parcel-1", 1), token))
-        assertFalse(ours.verify(LaunchToken.nudge("parcel-2", 0), token))
-        assertFalse(ours.verify(LaunchToken.nudge("parcel-1", 0), theirs.sign(LaunchToken.nudge("parcel-1", 0))))
-        assertFalse(ours.verify(LaunchToken.nudge("parcel-1", 0), null))
-        assertFalse(ours.verify(LaunchToken.conversation(3), ours.sign(LaunchToken.conversation(41))))
         assertTrue(ours.verify(LaunchToken.conversation(41), ours.sign(LaunchToken.conversation(41))))
+        assertFalse(ours.verify(LaunchToken.conversation(3), ours.sign(LaunchToken.conversation(41))))
+        assertFalse(ours.verify(LaunchToken.conversation(41), theirs.sign(LaunchToken.conversation(41))))
+        assertFalse(ours.verify(LaunchToken.conversation(41), null))
     }
 }

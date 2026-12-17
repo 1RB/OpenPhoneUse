@@ -13,7 +13,6 @@ import com.phoneuse.agent.AnswerLength
 import com.phoneuse.agent.Personalization
 import com.phoneuse.security.KeystoreSecretBox
 import com.phoneuse.security.SecretBox
-import com.phoneuse.today.TodayLayout
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -159,23 +158,6 @@ class SettingsStore internal constructor(
         prefs[THEME]?.let { s -> ThemeMode.entries.firstOrNull { it.name == s } } ?: ThemeMode.SYSTEM
     }
 
-    /** Null until the first layout change. The home uses its default grid until then. */
-    val todayLayout: Flow<TodayLayout?> = store.data.map { prefs -> prefs.savedTodayLayout() }
-
-    private fun Preferences.savedTodayLayout(): TodayLayout? = when (val value = asMap()[TODAY_LAYOUT]) {
-        null -> null
-        is String -> TodayLayout.decode(value)
-        else -> TodayLayout(emptyList())
-    }
-
-    suspend fun updateTodayLayout(initial: TodayLayout, change: (TodayLayout) -> TodayLayout) {
-        store.edit { prefs ->
-            val current = prefs.savedTodayLayout() ?: initial
-            val updated = change(current)
-            if (updated != current) prefs[TODAY_LAYOUT] = updated.encode()
-        }
-    }
-
     /** Settings "대화 기록 보관": days to keep a conversation after its last message; 0 = forever (the default). */
     val retentionDays: Flow<Int> = store.data.map { prefs -> prefs[RETENTION]?.takeIf { it in RETENTION_OPTIONS } ?: 0 }
 
@@ -191,14 +173,8 @@ class SettingsStore internal constructor(
      */
     val riskJudge: Flow<Boolean> = store.data.map { it[RISK_JUDGE] ?: true }
 
-    /** Settings "알림 내용 분석": notification text goes to the model to sort payments, parcels and replies (on by default). */
-    val understandNotifications: Flow<Boolean> = store.data.map { it[UNDERSTAND_NOTIFICATIONS] ?: true }
-
     val assistAction: Flow<AssistAction> = store.data.map { prefs -> enumOf(prefs[ASSIST_ACTION], DEFAULT_ASSIST_ACTION) }
     val controlSpeed: Flow<ControlSpeed> = store.data.map { prefs -> enumOf(prefs[CONTROL_SPEED], ControlSpeed.NORMAL) }
-
-    /** Settings "오늘 요약 받기": minute of the day for the daily digest notification; -1 = off. */
-    val summaryMinute: Flow<Int> = store.data.map { prefs -> prefs[SUMMARY_MINUTE]?.takeIf { it in -1 until DAY_MINUTES } ?: DEFAULT_SUMMARY_MINUTE }
 
     val quietHours: Flow<QuietHours> = store.data.map { prefs ->
         QuietHours(
@@ -348,17 +324,6 @@ class SettingsStore internal constructor(
         store.edit { it[HELPER] = v }
     }
 
-    /** Whether the one-time notice about notification analysis was shown. */
-    val understandNoticeShown: Flow<Boolean> = store.data.map { it[UNDERSTAND_NOTICE] ?: false }
-
-    suspend fun markUnderstandNoticeShown() {
-        store.edit { it[UNDERSTAND_NOTICE] = true }
-    }
-
-    suspend fun setUnderstandNotifications(v: Boolean) {
-        store.edit { it[UNDERSTAND_NOTIFICATIONS] = v }
-    }
-
     suspend fun setRiskJudge(v: Boolean) {
         store.edit { it[RISK_JUDGE] = v }
     }
@@ -399,10 +364,6 @@ class SettingsStore internal constructor(
 
     suspend fun setControlSpeed(v: ControlSpeed) {
         store.edit { it[CONTROL_SPEED] = v.name }
-    }
-
-    suspend fun setSummaryMinute(v: Int) {
-        store.edit { it[SUMMARY_MINUTE] = v.coerceIn(-1, DAY_MINUTES - 1) }
     }
 
     suspend fun setQuietHours(v: QuietHours) {
@@ -475,8 +436,11 @@ class SettingsStore internal constructor(
         private val LEGACY_API_KEY = stringPreferencesKey("api_key")
         /** The older ChatGPT sign-in's tokens; see [dropRetiredSecrets]. */
         private val RETIRED_SECRETS = listOf(stringPreferencesKey("secret_chatgpt_tokens"))
-        /** The usage limit's alert and fast-mode cut switches; see [dropRetiredPrefs]. */
-        private val RETIRED_PREFS = listOf(booleanPreferencesKey("usage_alert_80"), booleanPreferencesKey("usage_auto_fast_off"))
+        /** The usage limit's switches, the home tiles, notification analysis and the daily summary; see [dropRetiredPrefs]. */
+        private val RETIRED_PREFS: List<Preferences.Key<*>> = listOf(
+            booleanPreferencesKey("usage_alert_80"), booleanPreferencesKey("usage_auto_fast_off"), stringPreferencesKey("today_layout"),
+            booleanPreferencesKey("understand_notifications"), booleanPreferencesKey("understand_notice_shown"), intPreferencesKey("summary_minute"),
+        )
         private val NOTIF_ASKED = booleanPreferencesKey("notifications_asked")
         private val PLAN_WELCOME = booleanPreferencesKey("plan_welcome_shown")
         private val PLAN_PAUSED_UNTIL = longPreferencesKey("plan_paused_until")
@@ -485,7 +449,6 @@ class SettingsStore internal constructor(
         private val FAST_MODE = booleanPreferencesKey("fast_mode")
         private val REASONING = stringPreferencesKey("reasoning_effort")
         private val THEME = stringPreferencesKey("theme_mode")
-        private val TODAY_LAYOUT = stringPreferencesKey("today_layout")
         private val WEB_SEARCH = booleanPreferencesKey("web_search")
         private val ROUTINE_LIGHT = booleanPreferencesKey("routine_light_model")
         private val HELPER = booleanPreferencesKey("helper_model")
@@ -502,18 +465,13 @@ class SettingsStore internal constructor(
         /** "받아쓰기 대기 시간" choices in seconds. */
         const val DEFAULT_DICTATION_WAIT_SECONDS = 6
         val DICTATION_WAIT_OPTIONS = listOf(3, DEFAULT_DICTATION_WAIT_SECONDS, 10)
-        // 20:00, an hour before the DELIVERY nudge's 21:00 spending total, so the two never arrive together.
-        const val DEFAULT_SUMMARY_MINUTE = 20 * 60
         const val DAY_MINUTES = 24 * 60
 
         private val RETENTION = intPreferencesKey("retention_days")
         private val CONFIRM_SEND = booleanPreferencesKey("confirm_send")
         private val RISK_JUDGE = booleanPreferencesKey("risk_judge")
-        private val UNDERSTAND_NOTIFICATIONS = booleanPreferencesKey("understand_notifications")
-        private val UNDERSTAND_NOTICE = booleanPreferencesKey("understand_notice_shown")
         private val ASSIST_ACTION = stringPreferencesKey("assist_action")
         private val CONTROL_SPEED = stringPreferencesKey("control_speed")
-        private val SUMMARY_MINUTE = intPreferencesKey("summary_minute")
         private val QUIET_ON = booleanPreferencesKey("quiet_on")
         private val QUIET_START = intPreferencesKey("quiet_start")
         private val QUIET_END = intPreferencesKey("quiet_end")

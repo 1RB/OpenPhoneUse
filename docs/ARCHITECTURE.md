@@ -180,7 +180,7 @@ shop therefore does not raise money confirmations, but buying buttons still do.
 ## Notifications
 
 `notify/Notifier` posts every notification: one set of channels (results, needs your OK, running task, routines,
-daily summary, nudges, reminders), the app's mark as the status-bar icon and its accent colour. Each one
+reminders), the app's mark as the status-bar icon and its accent colour. Each one
 opens a place (`Taps` in `notify/NotifyRoutes`), through a signed intent (`LaunchToken`):
 
 - A result opens its conversation at the start of the answer. It shows the conversation's title and the answer
@@ -219,22 +219,6 @@ opens a place (`Taps` in `notify/NotifyRoutes`), through a signed intent (`Launc
   - saves to calendars and albums go through card buttons;
   - new memories are stored only as guesses.
 - **Secrets.** `security/SecretBox` encrypts tokens with an Android Keystore key.
-
-## Home-screen widgets
-
-`widget/` holds six Jetpack Glance widgets: an ask bar, the live task, a Today brief, quick-action tiles,
-routines, and a "remember this" memory capture.
-
-- **Same path as typing.** A widget never runs a task itself. A tap opens the chat with a prompt signed by
-  `LaunchToken` (`WidgetLinks`). What the user typed in the quick-ask sheet starts like composer text; chips and
-  tiles start like a card button. All the usual confirmations therefore still apply.
-- **In-place buttons.** Stop, refresh brief and run routine are Glance callbacks. Each one carries a signed action
-  and checks it before it does anything. Run routine is the routines screen's "지금 실행".
-- **Live state.** `WidgetSync` follows the runner, throttled to one redraw a second, and also follows the
-  routine, tile and memory stores.
-- **Brief.** `BriefWorker` (WorkManager) writes the brief with one light model call that has no tools, over the
-  phone's own data, which is passed in as quoted data. It falls back to local text and caches the result. It only
-  reads.
 
 ## Tests
 

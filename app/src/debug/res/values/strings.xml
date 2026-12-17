@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Skydive experiment branch: tells its debug build from the released app beside it. -->
+    <!-- Tells the debug build from the released app beside it. -->
     <string name="app_name" translatable="false">OpenPhoneUse Skydive</string>
 </resources>

@@ -154,22 +154,6 @@ class ChatViewModelTest {
     }
 
     @Test
-    fun screenPromptStartsANewCardConversation() = runTest(UnconfinedTestDispatcher()) {
-        val (repo, runner, vm) = setup()
-        val old = repo.createConversation("t")
-        vm.select(old)
-        assertTrue(vm.startCardPrompt("알림 요약의 '답장 필요' 1번 알림에 보낼 답장 초안 써줘"))
-        advanceUntilIdle()
-        assertEquals(null, runner.sent.single().first)
-        assertEquals(listOf(true), runner.fromCard)
-        val id = vm.current.value
-        assertTrue(id != null && id != old)
-        // Refused while a run is going.
-        assertFalse(vm.startCardPrompt("또"))
-        assertEquals(1, runner.sent.size)
-    }
-
-    @Test
     fun attachmentsGoWithTheNextMessageAndCannotSteer() = runTest(UnconfinedTestDispatcher()) {
         val (_, runner, vm) = setup()
         val photos = (1..5).map { Attachment.image("/a/$it.jpg") }
@@ -263,7 +247,7 @@ class ChatViewModelTest {
         val vm = ChatViewModel(repo, runner, backgroundScope, onDraftMoved = { _, _ -> error("unexpected handoff") })
         val file = Attachment.image("waiting.jpg")
         vm.attach(listOf(file))
-        assertTrue(vm.startCardPrompt("External prompt"))
+        assertTrue(vm.startTyped("External prompt"))
         assertFalse(vm.moveDraftOnFollow)
         assertTrue(vm.pending.value.isEmpty())
         vm.newChat()
@@ -491,37 +475,6 @@ class ChatViewModelTest {
         runner.activeConversation.value = other
         advanceUntilIdle()
         assertNull(vm.current.value)
-    }
-
-    /** The repeated-ask nudge counts only what the user typed to start a conversation, never card prompts. */
-    @Test
-    fun onlyTypedNewConversationsAreAsks() = runTest(UnconfinedTestDispatcher()) {
-        val repo = InMemoryChatRepository()
-        val runner = FakeRunner(repo, backgroundScope)
-        val asks = mutableListOf<Pair<String, Long>>()
-        val vm = ChatViewModel(repo, runner, backgroundScope, onTypedAsk = { text, id -> asks += text to id })
-
-        vm.send("  오늘 날씨 알려줘 ")
-        advanceUntilIdle()
-        val first = runner.activeConversation.value!!
-        assertEquals(listOf("오늘 날씨 알려줘" to first), asks)
-
-        // A follow-up in the same conversation is not a new ask.
-        runner.finish("맑아요")
-        advanceUntilIdle()
-        vm.send("고마워")
-        advanceUntilIdle()
-        runner.finish("네")
-        advanceUntilIdle()
-
-        // A card or nudge prompt starting a conversation never counts.
-        vm.newChat()
-        assertTrue(vm.startCardPrompt("루틴 만들어줘: 매일 9시에 뭔가"))
-        advanceUntilIdle()
-        runner.finish("네")
-        advanceUntilIdle()
-
-        assertEquals(1, asks.size)
     }
 
     /** A question of the run in chat A (or a routine's) is never answered by text typed in chat B. */

@@ -1,7 +1,5 @@
 package com.phoneuse.ui
 
-import com.phoneuse.understand.UnderstandScheduler
-import com.phoneuse.understand.UnderstandText
 import com.phoneuse.i18n.tr
 import android.Manifest
 import android.content.Context
@@ -56,13 +54,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import com.phoneuse.app.AppGraph
 import com.phoneuse.app.ModelProviders
 import com.phoneuse.app.ReasoningEffort
 import com.phoneuse.app.SettingsStore
-import com.phoneuse.today.TodayLayout
 import com.phoneuse.app.ThemeMode
 import com.phoneuse.ui.chat.ChatPaneLayout
 import com.phoneuse.ui.chat.ChatPaneState
@@ -80,7 +76,6 @@ import com.phoneuse.ui.chat.rememberConversationDraft
 import com.phoneuse.ui.chat.DrawerContent
 import com.phoneuse.ui.chat.ModelChoices
 import com.phoneuse.ui.chat.ModelSheet
-import com.phoneuse.ui.chat.asChatRunner
 import com.phoneuse.ui.settings.AccountInfo
 import com.phoneuse.ui.settings.SettingsScreen
 import com.phoneuse.ui.connectors.ConnectorsScreen
@@ -93,7 +88,6 @@ import com.phoneuse.notify.AppScreen
 import android.widget.Toast
 import androidx.compose.ui.platform.LocalContext
 import com.phoneuse.agent.Personalization
-import com.phoneuse.ui.digest.DigestScreen
 import com.phoneuse.ui.usage.UsageScreen
 import com.phoneuse.ui.cards.rememberCardActionRunner
 import com.phoneuse.ui.fold.FlexScreen
@@ -103,22 +97,18 @@ import com.phoneuse.ui.fold.ResultPane
 import com.phoneuse.ui.fold.rememberMultiWindow
 import com.phoneuse.ui.fold.rememberPosture
 import com.phoneuse.ui.routines.RoutinesScreen
-import com.phoneuse.ui.skydive.SkydiveScreen
-import com.phoneuse.proactive.ProactiveSystem
-import com.phoneuse.ui.home.runNudgeAction
-import com.phoneuse.ui.settings.NudgeSettingsScreen
+import com.phoneuse.skydive.SkydiveRuntime
+import com.phoneuse.ui.skydive.SkydiveSheet
 import com.phoneuse.ui.theme.PhoneUseTheme
 import com.phoneuse.ui.theme.isDark
 import com.phoneuse.ui.theme.pu
-import com.phoneuse.widget.WidgetLinks
-import com.phoneuse.widget.WidgetPrompt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-private enum class Screen { CHAT, SETTINGS, USAGE, MEMORY, CONNECTORS, DIGEST, ROUTINES, NUDGES, SKYDIVE }
+private enum class Screen { CHAT, SETTINGS, USAGE, MEMORY, CONNECTORS, ROUTINES }
 
 /** Width from which the conversation list stays on screen (unfolded Fold, tablets). */
 private val WIDE = FoldLayoutPolicy.WIDE_DP.dp
@@ -133,22 +123,14 @@ class MainActivity : ComponentActivity() {
     /** A conversation to show, from [open]'s intent; cleared once the chat has switched to it. */
     private var openRequest by mutableStateOf<OpenRequest?>(null)
 
-    /** A screen a notification opens (usage, today, …); cleared once shown. */
+    /** A screen a notification opens (home, routines); cleared once shown. */
     private var screenRequest by mutableStateOf<AppScreen?>(null)
-
-    /** A nudge notification tapped: its id and button index (ProactiveSystem.OPEN_HOME for the body). */
-    private var nudgeRequest by mutableStateOf<Pair<String, Int>?>(null)
-
-    /** A home-screen widget's prompt (ask bar, quick action), verified; cleared once the chat started it. */
-    private var promptRequest by mutableStateOf<WidgetPrompt?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) openRequest = conversationOf(intent)
-        if (savedInstanceState == null) nudgeRequest = nudgeOf(intent)
         if (savedInstanceState == null) screenRequest = screenOf(intent)
-        if (savedInstanceState == null) promptRequest = WidgetLinks.promptOf(this, intent)
         // The theme is read off the main thread (AppGraph); hold the first frame until it is known, so the
         // screen never flashes the other theme. The window background (values/values-night) shows meanwhile.
         val content = findViewById<View>(android.R.id.content)
@@ -179,7 +161,7 @@ class MainActivity : ComponentActivity() {
             PhoneUseTheme(dark, fontSize.scale) {
                 // Card state by card, above every layout: a card keeps its selection when it moves between
                 // the chat, the unfolded result pane and flex mode.
-                AppRoot(theme, resumeTick, openRequest, nudgeRequest, { nudgeRequest = null }, screenRequest, { screenRequest = null }, promptRequest, { promptRequest = null }) { openRequest = null }
+                AppRoot(theme, resumeTick, openRequest, screenRequest, { screenRequest = null }) { openRequest = null }
             }
         }
     }
@@ -188,9 +170,7 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         conversationOf(intent)?.let { openRequest = it }
-        nudgeOf(intent)?.let { nudgeRequest = it }
         screenOf(intent)?.let { screenRequest = it }
-        WidgetLinks.promptOf(this, intent)?.let { promptRequest = it }
     }
 
     override fun onStart() {
@@ -220,13 +200,6 @@ class MainActivity : ComponentActivity() {
         val name = intent?.getStringExtra(EXTRA_SCREEN) ?: return null
         if (!LaunchToken.of(this).verify(LaunchToken.screen(name), intent.getStringExtra(LaunchToken.EXTRA))) return null
         return AppScreen.entries.firstOrNull { it.name == name }
-    }
-
-    private fun nudgeOf(intent: Intent?): Pair<String, Int>? {
-        val id = intent?.getStringExtra(ProactiveSystem.EXTRA_NUDGE) ?: return null
-        val action = intent.getIntExtra(ProactiveSystem.EXTRA_NUDGE_ACTION, ProactiveSystem.OPEN_HOME)
-        if (!LaunchToken.of(this).verify(LaunchToken.nudge(id, action), intent.getStringExtra(LaunchToken.EXTRA))) return null
-        return id to action
     }
 
     companion object {
@@ -298,26 +271,14 @@ private fun AppRoot(
     theme: ThemeMode,
     resumeTick: Int,
     openRequest: OpenRequest?,
-    nudgeRequest: Pair<String, Int>?,
-    onNudgeHandled: () -> Unit,
     screenRequest: AppScreen?,
     onScreenHandled: () -> Unit,
-    promptRequest: WidgetPrompt?,
-    onPromptHandled: () -> Unit,
     onOpenHandled: () -> Unit,
 ) {
     val c = pu
     val settings = AppGraph.settings
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    var todayLayout by remember(settings) { mutableStateOf<TodayLayout?>(null) }
-    var todayLayoutReady by remember(settings) { mutableStateOf(false) }
-    LaunchedEffect(settings) {
-        settings.todayLayout.collect {
-            todayLayout = it
-            todayLayoutReady = true
-        }
-    }
     // Memory actions from the UI: a failure (disk full, locked DB) shows a toast instead of crashing the app.
     fun memoryAction(block: suspend () -> Unit) {
         scope.launch {
@@ -334,15 +295,10 @@ private fun AppRoot(
         }
     }
     val vm = remember {
-        // What the user types to start a conversation is the only source of the repeated-ask nudge.
         ChatViewModel(
-            AppGraph.chats, AppGraph.runner.asChatRunner(), scope,
-            onTypedAsk = { text, id -> ProactiveSystem.get(context).typed(text, id) },
+            AppGraph.chats, SkydiveRuntime.chatRunner, scope,
             onDraftMoved = ConversationDrafts::move,
-            onDeleted = {
-                ConversationDrafts.forget(it)
-                ProactiveSystem.get(context).conversationsGone(it)
-            },
+            onDeleted = { ConversationDrafts.forget(it) },
         )
     }
 
@@ -369,16 +325,22 @@ private fun AppRoot(
     }
 
     var screen by rememberSaveable { mutableStateOf(Screen.CHAT) }
-    // The Skydive screen's request; the chat's attach sheet fills it with what was typed there.
-    var skydiveGoal by rememberSaveable { mutableStateOf("") }
+    // Skydive floats over the other apps; its sheet has the sign-in and permissions.
+    var liveSheetOpen by rememberSaveable { mutableStateOf(false) }
+    var microphone by remember { mutableStateOf(SkydiveRuntime.hasMicrophone(context)) }
+    LaunchedEffect(resumeTick) { microphone = SkydiveRuntime.hasMicrophone(context) }
+    val activity = androidx.activity.compose.LocalActivity.current
+    LaunchedEffect(activity) { SkydiveRuntime.leaveApp.collect { activity?.moveTaskToBack(true) } }
+    LaunchedEffect(Unit) {
+        SkydiveRuntime.setupRequested.collect { asked ->
+            if (asked) {
+                SkydiveRuntime.setupRequested.value = false
+                liveSheetOpen = true
+            }
+        }
+    }
     // Where the memory screen was opened from (the chat's memory chips or settings); back returns there.
     var memoryFrom by rememberSaveable { mutableStateOf(Screen.SETTINGS) }
-    // Where the digest was opened from (settings or the home tile); back returns there.
-    var digestFrom by rememberSaveable { mutableStateOf(Screen.SETTINGS) }
-    fun openDigest(from: Screen) {
-        digestFrom = from
-        screen = Screen.DIGEST
-    }
     fun openMemory(from: Screen) {
         memoryFrom = from
         screen = Screen.MEMORY
@@ -393,7 +355,7 @@ private fun AppRoot(
         screen = Screen.CHAT
         onOpenHandled()
     }
-    // A notification's own screen: usage alerts open Usage, the daily summary Today (the home screen), and so on.
+    // A notification's own screen: a routine's opens Routines, anything else a new chat.
     LaunchedEffect(screenRequest) {
         val target = screenRequest ?: return@LaunchedEffect
         onScreenHandled()
@@ -402,22 +364,7 @@ private fun AppRoot(
                 vm.newChat()
                 screen = Screen.CHAT
             }
-            AppScreen.DIGEST -> openDigest(Screen.CHAT)
             AppScreen.ROUTINES -> screen = Screen.ROUTINES
-        }
-    }
-    // A nudge notification: its body shows the home screen (where its card is), a button does what the card's would.
-    LaunchedEffect(nudgeRequest) {
-        val (id, index) = nudgeRequest ?: return@LaunchedEffect
-        onNudgeHandled()
-        screen = Screen.CHAT
-        val action = ProactiveSystem.get(context).log.get(id)?.nudge?.actions?.getOrNull(index)
-        if (action == null) {
-            // The body was tapped: the user looked, which counts as opened (not toward the back-off).
-            ProactiveSystem.get(context).opened(id)
-            vm.newChat()
-        } else {
-            runNudgeAction(context, id, action) { vm.startCardPrompt(it) }
         }
     }
     var sheetOpen by rememberSaveable { mutableStateOf(false) }
@@ -521,85 +468,23 @@ private fun AppRoot(
         }
     }
 
-    // Notification analysis is on by default; the first time notification access is on, say what it sends.
-    var understandNotice by remember { mutableStateOf(false) }
-    LaunchedEffect(resumeTick) {
-        understandNotice = UnderstandText.showNotice(com.phoneuse.phone.PhoneUseNotificationListener.enabled(context), settings.understandNoticeShown.first())
-    }
-    if (understandNotice) {
-        val done = { off: Boolean ->
-            understandNotice = false
-            scope.launch {
-                settings.markUnderstandNoticeShown()
-                if (off) UnderstandScheduler.setEnabled(context, false)
-            }
-        }
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { done(false) },
-            containerColor = pu.surface,
-            title = { androidx.compose.material3.Text(UnderstandText.NOTICE_TITLE, color = pu.text) },
-            text = { androidx.compose.material3.Text(UnderstandText.subtitle(authMode ?: com.phoneuse.app.AuthMode.CHATGPT), color = pu.text2) },
-            confirmButton = { androidx.compose.material3.TextButton(onClick = { done(false) }) { androidx.compose.material3.Text(UnderstandText.KEEP, color = pu.text) } },
-            dismissButton = { androidx.compose.material3.TextButton(onClick = { done(true) }) { androidx.compose.material3.Text(UnderstandText.TURN_OFF, color = pu.textSub) } },
-        )
-    }
-
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     BackHandler(enabled = screen == Screen.SETTINGS) { screen = Screen.CHAT }
     BackHandler(enabled = screen == Screen.USAGE) { screen = Screen.SETTINGS }
     BackHandler(enabled = screen == Screen.MEMORY) { screen = memoryFrom }
     BackHandler(enabled = screen == Screen.CONNECTORS) { screen = Screen.SETTINGS }
-    BackHandler(enabled = screen == Screen.DIGEST) { screen = digestFrom }
-    BackHandler(enabled = screen == Screen.ROUTINES || screen == Screen.SKYDIVE) { screen = Screen.CHAT }
-    BackHandler(enabled = screen == Screen.NUDGES) { screen = Screen.SETTINGS }
+    BackHandler(enabled = screen == Screen.ROUTINES) { screen = Screen.CHAT }
     val routineList by remember { com.phoneuse.routine.RoutineSystem.get(context).store.routines }.collectAsState()
 
     val draftState = rememberConversationDraft(current)
-    // A home-screen widget's prompt: started like text from the composer (typed) or a card button (chips, tiles),
-    // so every confirmation still applies. While a run is going it waits in the composer instead.
-    LaunchedEffect(promptRequest) {
-        val p = promptRequest ?: return@LaunchedEffect
-        onPromptHandled()
-        screen = Screen.CHAT
-        val started = when {
-            !p.typed -> vm.startCardPrompt(p.text)
-            p.conversationId != null -> {
-                vm.select(p.conversationId)
-                vm.send(p.text)
-            }
-            else -> vm.startTyped(p.text)
-        }
-        if (!started) {
-            if (p.typed) ConversationDrafts.state(vm.current.value).value = TextFieldValue(p.text)
-            Toast.makeText(context, tr("You can do that when the current task finishes", "지금 작업이 끝나면 할 수 있어요"), Toast.LENGTH_SHORT).show()
-        }
-    }
     // The picker and import scope survive even when a fold layout temporarily has no chat pane.
     val attach = rememberAttachActions(vm, chatPaneState)
-    // New chat can start on Today itself, where the conversation id is already null.
-    var homeSession by rememberSaveable { mutableIntStateOf(0) }
-    fun newChat() {
-        homeSession++
-        vm.newChat()
-    }
     val chatPane = remember(vm, attach) {
         movableContentOf { showMenu: Boolean, modifier: Modifier, layout: ChatPaneLayout, composer: Pair<Long?, ConversationDraft> ->
             val (owner, ownerDraft) = composer
             ChatScreen(
                 vm = vm,
-                homeSession = homeSession,
-                onNewChat = ::newChat,
-                todayLayout = todayLayout,
-                todayLayoutReady = todayLayoutReady,
-                onChangeTodayLayout = { initial, change ->
-                    scope.launch {
-                        try {
-                            settings.updateTodayLayout(initial, change)
-                        } catch (_: java.io.IOException) {
-                            Toast.makeText(context, tr("Couldn't save the Today layout", "오늘 화면 배치를 저장하지 못했어요"), Toast.LENGTH_SHORT).show()
-                        }
-                    }
-                },
+                onNewChat = vm::newChat,
                 current = owner,
                 attach = attach,
                 model = model,
@@ -635,11 +520,7 @@ private fun AppRoot(
                 onOpenMemory = { openMemory(Screen.CHAT) },
                 layout = layout,
                 paneState = chatPaneState,
-                onOpenDigest = { openDigest(Screen.CHAT) },
-                onSkydive = {
-                    if (ownerDraft.value.text.isNotBlank()) skydiveGoal = ownerDraft.value.text
-                    screen = Screen.SKYDIVE
-                },
+                onSkydive = { scope.launch { SkydiveRuntime.openOrSetUp(context) } },
             )
         }
     }
@@ -675,7 +556,7 @@ private fun AppRoot(
             current = current,
             accountLine = account.summary,
             onNewChat = {
-                newChat()
+                vm.newChat()
                 scope.launch { drawerState.close() }
             },
             onSelect = {
@@ -693,10 +574,6 @@ private fun AppRoot(
                 scope.launch { drawerState.close() }
             },
             routinesOn = routineList.count { it.enabled },
-            onSkydive = {
-                screen = Screen.SKYDIVE
-                scope.launch { drawerState.close() }
-            },
         )
 
         @Composable
@@ -726,8 +603,6 @@ private fun AppRoot(
             modifier = modifier,
             onOpenConnectors = { screen = Screen.CONNECTORS },
             connectorsSummary = connectorsSummary,
-            onOpenDigest = { openDigest(Screen.SETTINGS) },
-            onOpenNudges = { screen = Screen.NUDGES },
             onExport = { com.phoneuse.chat.ChatExport.saveToDownloads(context, AppGraph.chats) },
             countExpired = { days -> AppGraph.expiredConversations(days) },
         )
@@ -754,18 +629,6 @@ private fun AppRoot(
                     modifier = Modifier.widthIn(max = 640.dp),
                 )
             }
-            Screen.SKYDIVE -> Box(Modifier.fillMaxSize().windowInsetsPadding(topInsets), contentAlignment = Alignment.TopCenter) {
-                SkydiveScreen(
-                    goal = skydiveGoal,
-                    onGoal = { skydiveGoal = it },
-                    resumeTick = resumeTick,
-                    onBack = { screen = Screen.CHAT },
-                    modifier = Modifier.widthIn(max = 640.dp),
-                )
-            }
-            Screen.NUDGES -> Box(Modifier.fillMaxSize().windowInsetsPadding(topInsets), contentAlignment = Alignment.TopCenter) {
-                NudgeSettingsScreen(onBack = { screen = Screen.SETTINGS }, modifier = Modifier.widthIn(max = 640.dp))
-            }
             Screen.CONNECTORS -> Box(Modifier.fillMaxSize().windowInsetsPadding(topInsets), contentAlignment = Alignment.TopCenter) {
                 ConnectorsScreen(
                     connectors = AppGraph.connectors,
@@ -776,15 +639,6 @@ private fun AppRoot(
             }
             Screen.SETTINGS -> Box(Modifier.fillMaxSize().windowInsetsPadding(topInsets), contentAlignment = Alignment.TopCenter) {
                 settingsPane(Modifier.widthIn(max = 640.dp))
-            }
-            Screen.DIGEST -> Box(Modifier.fillMaxSize().windowInsetsPadding(topInsets), contentAlignment = Alignment.TopCenter) {
-                DigestScreen(
-                    onBack = { screen = digestFrom },
-                    // 답장 쓰기 and the rest start a new conversation, shown in the chat.
-                    onPrompt = { text -> vm.startCardPrompt(text).also { started -> if (started) screen = Screen.CHAT } },
-                    resumeTick = resumeTick,
-                    modifier = Modifier.widthIn(max = 640.dp),
-                )
             }
             // Board UnfoldedSettings: wide screens keep the settings list beside the memory pane.
             Screen.MEMORY -> if (wide) {
@@ -894,6 +748,9 @@ private fun AppRoot(
         }
     }
 
+    if (liveSheetOpen) {
+        SkydiveSheet(microphone, onMicrophone = { microphone = it; SkydiveRuntime.enableMicrophone(context) }, onDismiss = { liveSheetOpen = false })
+    }
     if (sheetOpen) {
         ModelSheet(
             model = model,

@@ -14,7 +14,7 @@ class ParcelCardTest {
         )
         val card = (r as CardParse.Ok).card as ParcelCard
         assertEquals("out_for_delivery", card.status)
-        assertEquals(com.phoneuse.understand.ParcelStage.OUT_FOR_DELIVERY, card.stage())
+        assertEquals(ParcelStage.OUT_FOR_DELIVERY, card.stage())
         assertEquals(2, card.events.size)
         val summary = CardJson.summary(card)
         assertEquals("택배: out_for_delivery 123456789012, 단계 2개 17:42 06:10", summary)
@@ -32,8 +32,8 @@ class ParcelCardTest {
 
     @Test fun parcelCardStoredBeforeStageIdsStillReadsItsStage() {
         // Cards saved by earlier versions carry the Korean stage name.
-        assertEquals(com.phoneuse.understand.ParcelStage.DELIVERED, ParcelCard("x", "도착").stage())
-        assertEquals(com.phoneuse.understand.ParcelStage.IN_TRANSIT, ParcelCard("x", "이동 중").stage())
+        assertEquals(ParcelStage.DELIVERED, ParcelCard("x", "도착").stage())
+        assertEquals(ParcelStage.IN_TRANSIT, ParcelCard("x", "이동 중").stage())
     }
 
     @Test fun parcelCardCarrierStaysOutOfTheHistory() {

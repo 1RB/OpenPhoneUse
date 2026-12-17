@@ -36,7 +36,15 @@ internal class SkydiveAccount(private val settings: SettingsStore, private val l
     /** The signed-in account as shown on screen; null when signed out. */
     val label: StateFlow<String?> = _label.asStateFlow()
 
-    suspend fun load() = mutex.withLock { _label.value = read()?.let(::describe) }
+    private val _loaded = MutableStateFlow(false)
+
+    /** False until the stored sign-in was read, so the screen does not ask for one too early. */
+    val loaded: StateFlow<Boolean> = _loaded.asStateFlow()
+
+    suspend fun load() = mutex.withLock {
+        _label.value = read()?.let(::describe)
+        _loaded.value = true
+    }
 
     suspend fun save(tokens: ChatGptTokens) = mutex.withLock { write(tokens) }
 

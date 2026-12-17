@@ -63,7 +63,7 @@
 <td align="center" width="25%"><img src="docs/media/en/screen-chat.png" alt="展示智能体执行步骤、对比表格及重点说明的回答"><br><b>回答展示执行过程</b></td>
 <td align="center" width="25%"><img src="docs/media/en/screen-confirm.png" alt="付款前要求用户确认的卡片"><br><b>高风险操作先确认</b></td>
 <td align="center" width="25%"><img src="docs/media/en/screen-running.png" alt="智能体操作设置应用时显示的状态悬浮层及停止按钮"><br><b>直接操作其他应用</b></td>
-<td align="center" width="25%"><img src="docs/media/en/screen-routines.png" alt="包含“到公司后静音”等模板的例行任务页面"><br><b>例行任务与主动提醒</b></td>
+<td align="center" width="25%"><img src="docs/media/en/screen-routines.png" alt="包含“到公司后静音”等模板的例行任务页面"><br><b>例行任务</b></td>
 </tr>
 <tr>
 <td align="center" width="25%"><img src="docs/media/en/screen-model.png" alt="包含模型列表、快速模式开关和推理强度的模型选择页面"><br><b>选择模型与速度</b></td>

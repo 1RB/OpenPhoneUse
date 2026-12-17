@@ -30,14 +30,6 @@ class ChatFormatTest {
     }
 
     @Test
-    fun homeDateLine() {
-        assertEquals("11.01 일 · 저녁 7:40", homeDateLine(now, zone))
-        assertEquals("11.02 월 · 오전 9:05", homeDateLine(at(2026, 11, 2, 9, 5), zone))
-        assertEquals("11.02 월 · 새벽 12:30", homeDateLine(at(2026, 11, 2, 0, 30), zone))
-        assertEquals("11.02 월 · 오후 12:00", homeDateLine(at(2026, 11, 2, 12, 0), zone))
-    }
-
-    @Test
     fun groupsByDay() {
         val today = Conversation(1, "약국", at(2026, 11, 1, 19, 20))
         val todayEarly = Conversation(2, "PDF", at(2026, 11, 1, 0, 5))
@@ -58,11 +50,6 @@ class ChatFormatTest {
         assertEquals("토", conversationTime(at(2026, 10, 31, 9, 0), now, zone))
         assertEquals("월", conversationTime(at(2026, 10, 26, 9, 0), now, zone))
         assertEquals("10.25", conversationTime(at(2026, 10, 25, 9, 0), now, zone))
-
-        assertEquals("19:20", relativeDay(at(2026, 11, 1, 19, 20), now, zone))
-        assertEquals("어제", relativeDay(at(2026, 10, 31, 9, 0), now, zone))
-        assertEquals("6일 전", relativeDay(at(2026, 10, 26, 9, 0), now, zone))
-        assertEquals("10.25", relativeDay(at(2026, 10, 25, 9, 0), now, zone))
     }
 
     @Test
@@ -70,12 +57,8 @@ class ChatFormatTest {
         val was = Lang.korean
         Lang.korean = false
         try {
-            assertEquals("Sun, Nov 1 · 7:40 PM", homeDateLine(now, zone))
-            assertEquals("Mon, Nov 2 · 3:21 AM", homeDateLine(at(2026, 11, 2, 3, 21), zone))
             assertEquals("Sat", conversationTime(at(2026, 10, 31, 9, 0), now, zone))
             assertEquals("Oct 25", conversationTime(at(2026, 10, 25, 9, 0), now, zone))
-            assertEquals("Yesterday", relativeDay(at(2026, 10, 31, 9, 0), now, zone))
-            assertEquals("6d ago", relativeDay(at(2026, 10, 26, 9, 0), now, zone))
         } finally {
             Lang.korean = was
         }
