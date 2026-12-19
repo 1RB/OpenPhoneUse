@@ -86,10 +86,21 @@ import com.phoneuse.ui.theme.RoundBtn
 import com.phoneuse.ui.theme.pu
 import com.phoneuse.ui.theme.scrollFade
 import java.time.DayOfWeek
+import com.phoneuse.agent.ModelRetry
+import com.phoneuse.model.ModelException
+import com.phoneuse.model.ModelOptions
+import com.phoneuse.routine.AuthoredDraft
+import com.phoneuse.routine.RoutineAuthor
+import java.time.ZonedDateTime
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+
+/** How long one drafting call (with its repair attempt) may take before the user is told to try again. */
+private const val DRAFT_TIMEOUT_MS = 90_000L
 
 private val CLOCK = Regex("""([01]?\d|2[0-3]):([0-5]\d)""")
 private val RADII = listOf(150, 200, 300, 500, 1000)
@@ -103,7 +114,8 @@ private fun cooldownLabel(m: Int): String = when {
 }
 
 /**
- * One routine: 언제 (five trigger chips and each one's fields; a place on the map with its radius),
+ * One routine. On top, AI drafting ([RoutineComposer]): the user says what they want, the model drafts the
+ * routine into the form, and more words refine it. Below, the form itself: 언제 (five trigger chips and each one's fields; a place on the map with its radius),
  * 조건 (평일만, 하루 한 번, 잠금 풀려 있을 때), 할 일, and [한 번 해보기] / [루틴 저장]. Editing a saved routine adds 삭제.
  */
 @OptIn(ExperimentalLayoutApi::class)
@@ -114,6 +126,8 @@ fun RoutineBuilderScreen(
     onClose: () -> Unit,
     onSaved: () -> Unit,
     modifier: Modifier = Modifier,
+    /** What the user typed on the routine screen: drafted with the model right away. */
+    request: String? = null,
 ) {
     val c = pu
     val context = LocalContext.current
@@ -126,20 +140,91 @@ fun RoutineBuilderScreen(
     var confirmDelete by remember { mutableStateOf(false) }
     val editingSaved = d.base?.id?.takeIf { it != 0L }
     var placeNote by remember(initial) { mutableStateOf<String?>(null) }
-    // A template's "회사": look it up in the user's place memories (or the map) right away.
-    LaunchedEffect(initial) {
-        if (initial.trigger == TriggerKind.PLACE && !initial.hasPlace && initial.placeName.isNotBlank() && placesSupported) {
-            val found = try {
-                PlaceResolver(AndroidPhone.geocoder(AppGraph.http), AppGraph.memories).resolve(initial.placeName)
+    // AI drafting: what the user said so far, the box, the model's last line and a plain-language failure.
+    var said by remember(initial) { mutableStateOf(listOfNotNull(initial.sentence?.takeIf { editingSavedId(initial) != null })) }
+    var ask by remember(initial) { mutableStateOf("") }
+    var aiNote by remember(initial) { mutableStateOf<String?>(null) }
+    var aiError by remember(initial) { mutableStateOf<String?>(null) }
+    var drafting by remember { mutableStateOf(false) }
+    var failedRequest by remember { mutableStateOf<String?>(null) }
+    // A new, empty routine shows only the AI box until there is a draft or the user asks for the form.
+    var formOpen by remember(initial) { mutableStateOf(initial.hasSomethingToDo || editingSavedId(initial) != null) }
+
+    /** A place named but not picked ("회사"): look it up in the user's place memories, then the map. */
+    suspend fun findPlace(name: String) {
+        if (!placesSupported || name.isBlank()) return
+        val found = try {
+            PlaceResolver(AndroidPhone.geocoder(AppGraph.http), AppGraph.memories).resolve(name)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        }
+        if (found != null && !d.hasPlace && d.trigger == TriggerKind.PLACE) {
+            d = d.copy(lat = found.lat, lng = found.lng)
+            placeNote = listOfNotNull(PlaceResolver.label(found.from), found.address).joinToString(" · ")
+        }
+    }
+
+    fun draftWith(extra: String) {
+        val text = extra.trim()
+        if (text.isEmpty() || drafting) return
+        val requests = said + text
+        // Refine what is on screen once there is a draft (or a saved routine); otherwise start fresh.
+        val base = d.takeIf { said.isNotEmpty() || it.hasSomethingToDo || it.base != null }
+        drafting = true
+        aiError = null
+        scope.launch {
+            val result: Pair<AuthoredDraft.Ok?, String?> = try {
+                val backend = AppGraph.runner.resolveBackend()
+                if (backend == null) {
+                    null to tr("Connect a model in Settings first, then try again.", "먼저 설정에서 모델을 연결한 뒤 다시 시도해 주세요.")
+                } else {
+                    val model = backend.client(ModelOptions(backend.selection.main, fast = false, effort = "low"), AppGraph.http)
+                    try {
+                        when (val r = withTimeout(DRAFT_TIMEOUT_MS) { withContext(Dispatchers.IO) { RoutineAuthor.draft(model, requests, base, ZonedDateTime.now()) } }) {
+                            is AuthoredDraft.Ok -> r to null
+                            is AuthoredDraft.Invalid -> null to r.message
+                        }
+                    } finally {
+                        model.endRun()
+                    }
+                }
+            } catch (e: TimeoutCancellationException) {
+                null to tr("The model took too long. Please try again.", "모델 응답이 너무 오래 걸려요. 다시 시도해 주세요.")
             } catch (e: CancellationException) {
                 throw e
+            } catch (e: ModelException) {
+                null to ModelRetry.message(e)
             } catch (e: Exception) {
-                null
+                null to tr("Couldn't make the draft. Please try again.", "초안을 만들지 못했어요. 다시 시도해 주세요.")
             }
-            if (found != null && !d.hasPlace) {
-                d = d.copy(lat = found.lat, lng = found.lng)
-                placeNote = listOfNotNull(PlaceResolver.label(found.from), found.address).joinToString(" · ")
+            drafting = false
+            val ok = result.first
+            if (ok == null) {
+                aiError = result.second
+                failedRequest = text
+                return@launch
             }
+            failedRequest = null
+            said = requests
+            ask = ""
+            aiNote = ok.note
+            d = ok.draft
+            clock = RoutineText.clock(ok.draft.hour, ok.draft.minute)
+            placeResults = emptyList()
+            placeNote = null
+            formOpen = true
+            ok.placeToFind?.let { findPlace(it) }
+        }
+    }
+
+    // Typed on the routine screen: draft it right away. A template-like draft naming a place gets it looked up.
+    LaunchedEffect(initial, request) {
+        if (!request.isNullOrBlank()) {
+            draftWith(request)
+        } else if (initial.trigger == TriggerKind.PLACE && !initial.hasPlace && initial.placeName.isNotBlank()) {
+            findPlace(initial.placeName)
         }
     }
 
@@ -194,7 +279,27 @@ fun RoutineBuilderScreen(
             Modifier.weight(1f).scrollFade().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            d.sentence?.let { Text("“$it”", fontSize = 14.sp, color = c.textSub) }
+            RoutineComposer(
+                value = ask,
+                onChange = { ask = it },
+                said = said,
+                note = aiNote,
+                error = aiError,
+                drafting = drafting,
+                onSend = { draftWith(ask) },
+                onRetry = failedRequest?.let { f -> { draftWith(f) } },
+                refining = said.isNotEmpty() || d.hasSomethingToDo,
+            )
+            if (!formOpen) {
+                Text(
+                    tr("Or set it up yourself", "직접 설정할게요"),
+                    Modifier.align(Alignment.CenterHorizontally).clip(RoundedCornerShape(16.dp)).clickable(role = Role.Button) { formOpen = true }
+                        .heightIn(min = 40.dp).wrapContentHeight().padding(horizontal = 12.dp),
+                    fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = c.textSub,
+                )
+                return@Column
+            }
+            if (said.isEmpty()) d.sentence?.let { Text("“$it”", fontSize = 14.sp, color = c.textSub) }
             Field(d.title, { d = d.copy(title = it) }, tr("Name (e.g. Work mode)", "이름 (예: 일 모드)"), Modifier.fillMaxWidth())
 
             Cap(tr("When", "언제"))
@@ -355,18 +460,20 @@ fun RoutineBuilderScreen(
                 }
             }
         }
-        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (formOpen) Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Kept tappable on an empty draft: the tap says what is missing in plain words ("할 일을 먼저 적어 주세요").
+            val ready = !drafting
             PuButton(tr("Try once", "한 번 해보기"), {
                 built()?.let {
                     system.tryOnce(it)
                     Toast.makeText(context, tr("Running once", "한 번 실행할게요"), Toast.LENGTH_SHORT).show()
                 }
-            }, Modifier.weight(1f), kind = ButtonKind.OUTLINE)
+            }, Modifier.weight(1f), kind = ButtonKind.OUTLINE, height = 48.dp, fontSize = 15, enabled = ready)
             PuButton(tr("Save routine", "루틴 저장"), {
                 built()?.let {
                     scope.launch { if (system.edit { save(it) }) onSaved() else Toast.makeText(context, tr("Couldn't save", "저장하지 못했어요"), Toast.LENGTH_SHORT).show() }
                 }
-            }, Modifier.weight(2f), kind = ButtonKind.PRIMARY)
+            }, Modifier.weight(2f), kind = ButtonKind.PRIMARY, height = 48.dp, fontSize = 15, enabled = ready)
         }
     }
 
@@ -466,3 +573,6 @@ private fun DayPicker(days: Collection<DayOfWeek>, onToggle: (DayOfWeek) -> Unit
         }
     }
 }
+
+/** The saved routine's id, or null for a new one. */
+private fun editingSavedId(d: RoutineDraft): Long? = d.base?.id?.takeIf { it != 0L }

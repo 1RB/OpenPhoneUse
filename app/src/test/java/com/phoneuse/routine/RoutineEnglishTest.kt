@@ -31,10 +31,8 @@ class RoutineEnglishTest {
         assertEquals("1 h 30 min", RoutineText.minutes(90))
     }
 
-    @Test fun templatesAreEnglish() {
-        val first = RoutineTemplates.all.first()
-        assertEquals("Morning briefing", first.title)
-        assertEquals("Morning briefing", first.draft.title)
+    @Test fun draftProblemsAreEnglish() {
+        assertEquals(RoutineParse.Error("Write what the routine should do first"), RoutineDraft().toRoutine())
     }
 
     @Test fun placeSourceLabelsTranslateStoredValues() {
@@ -50,14 +48,5 @@ class RoutineEnglishTest {
         Lang.korean = true
         assertEquals("직접 지정", PlaceResolver.label("Set by you"))
         assertEquals("기억에서", PlaceResolver.label("기억에서"))
-    }
-
-    @Test fun parcelTemplateFollowsRegionNotLanguage() {
-        fun parcel() = RoutineTemplates.all.single { it.draft.trigger == TriggerKind.NOTIFICATION }
-        Region.country = "KR"
-        assertEquals("택배", parcel().draft.notifKeyword)
-        Region.country = "US"
-        assertEquals("deliver", parcel().draft.notifKeyword)
-        assertEquals("When a 'deliver' notification arrives · courier, expected arrival, what to do", parcel().description)
     }
 }

@@ -1,6 +1,5 @@
 package com.phoneuse.routine
 
-import com.phoneuse.i18n.Region
 import com.phoneuse.i18n.tr
 import java.time.DayOfWeek
 
@@ -64,31 +63,40 @@ data class RoutineDraft(
 ) {
     val hasPlace: Boolean get() = lat != null && lng != null
 
-    fun toRoutine(): RoutineParse {
-        if (trigger == TriggerKind.PLACE && !hasPlace) return RoutineParse.Error(tr("Pick a place", "장소를 골라 주세요"))
+    /** The trigger as typed, without checks; an unpicked place has 0,0 (see [toModelJson]). */
+    private fun sketchTrigger(): Trigger = when (trigger) {
+        TriggerKind.TIME -> Trigger.Time(hour, minute, timeDays)
+        TriggerKind.PLACE -> Trigger.Place(placeName.trim().ifEmpty { tr("Place", "장소") }, lat ?: 0.0, lng ?: 0.0, radiusM, edge)
+        TriggerKind.NOTIFICATION -> Trigger.Notification(notifPackage.trim().ifEmpty { null }, notifKeyword.trim().ifEmpty { null })
+        TriggerKind.DEVICE -> Trigger.Device(deviceKind, deviceDetail.trim().ifEmpty { null })
+        TriggerKind.BEFORE_EVENT -> Trigger.BeforeEvent(eventMinutes)
+    }
+
+    /**
+     * What an "ask" routine sends the agent: the typed request, or, when only steps are there (a draft whose
+     * request box was left empty), the steps as one request, so a step list alone is never an empty prompt.
+     */
+    val effectivePrompt: String
+        get() = prompt.trim().ifEmpty { steps.joinToString(". ") { it.text.trim() }.trim() }
+
+    private fun sketchAction(): RoutineAction = when (action) {
+        ActionKind.ASK -> RoutineAction.Ask(effectivePrompt, needsDevice || steps.any { it.device }, steps)
+        ActionKind.NOTIFY -> RoutineAction.Notify(notifyText.trim())
+        ActionKind.OPEN_APP -> RoutineAction.OpenApp(appPackage.trim(), appLabel.trim().ifEmpty { null })
+    }
+
+    /** The routine as typed, without checks (for [toRoutine] and for showing the model the current draft). */
+    private fun sketch(): Routine {
+        val t = sketchTrigger()
+        val a = sketchAction()
         val skipConfirm = sendWithoutConfirm && action == ActionKind.ASK
-        if (skipConfirm && (sendTo.isBlank() || sendBody.isBlank())) {
-            return RoutineParse.Error(tr("To send without confirming, enter a recipient and a message", "확인 없이 보내려면 받는 사람과 보낼 내용을 적어 주세요"))
-        }
-        val t: Trigger = when (trigger) {
-            TriggerKind.TIME -> Trigger.Time(hour, minute, timeDays)
-            TriggerKind.PLACE -> Trigger.Place(placeName.trim().ifEmpty { tr("Place", "장소") }, lat!!, lng!!, radiusM, edge)
-            TriggerKind.NOTIFICATION -> Trigger.Notification(notifPackage.trim().ifEmpty { null }, notifKeyword.trim().ifEmpty { null })
-            TriggerKind.DEVICE -> Trigger.Device(deviceKind, deviceDetail.trim().ifEmpty { null })
-            TriggerKind.BEFORE_EVENT -> Trigger.BeforeEvent(eventMinutes)
-        }
-        val a: RoutineAction = when (action) {
-            ActionKind.ASK -> RoutineAction.Ask(prompt.trim(), needsDevice, steps)
-            ActionKind.NOTIFY -> RoutineAction.Notify(notifyText.trim())
-            ActionKind.OPEN_APP -> RoutineAction.OpenApp(appPackage.trim(), appLabel.trim().ifEmpty { null })
-        }
         val old = base?.conditions ?: Conditions()
         val conditions = old.copy(
             days = if (weekdaysOnly) WEEKDAYS else old.days?.takeIf { it != WEEKDAYS },
             onlyWhenUnlocked = onlyUnlocked,
             cooldownMin = cooldownMin,
         )
-        val draft = (base ?: Routine(title = "", trigger = t, action = a)).copy(
+        return (base ?: Routine(title = "", trigger = t, action = a)).copy(
             title = title.trim().ifEmpty { defaultTitle(t, a) },
             trigger = t,
             conditions = conditions,
@@ -98,11 +106,61 @@ data class RoutineDraft(
             sendBody = sendBody.trim().takeIf { skipConfirm },
             sentence = sentence ?: base?.sentence,
         )
-        // The same checks as routine JSON (radius, package names, lengths…), then the stored fields back.
-        return when (val checked = RoutineJson.parse(RoutineJson.encode(draft), fromModel = false)) {
-            is RoutineParse.Ok -> RoutineParse.Ok(checked.routine)
-            is RoutineParse.Error -> checked
+    }
+
+    /**
+     * The first thing the user still has to fill in, in plain words (never a JSON field name), or null when
+     * the draft is complete enough to check. A new routine starts with nothing to do, so this is what
+     * [한 번 해보기] and [루틴 저장] say instead of the JSON validator's "action.prompt is empty".
+     */
+    fun missing(): String? {
+        if (trigger == TriggerKind.PLACE && !hasPlace) return tr("Pick a place", "장소를 골라 주세요")
+        if (trigger == TriggerKind.NOTIFICATION && notifPackage.isBlank() && notifKeyword.isBlank()) {
+            return tr("Choose which app's notifications, or a word they contain", "어떤 앱의 알림인지, 또는 알림에 들어 있는 말을 정해 주세요")
         }
+        if (title.trim().length > Routine.MAX_TITLE) return tr("The name can be at most ${Routine.MAX_TITLE} characters", "이름은 ${Routine.MAX_TITLE}자까지 쓸 수 있어요")
+        when (action) {
+            ActionKind.ASK -> {
+                if (effectivePrompt.isEmpty()) return tr("Write what the routine should do first", "할 일을 먼저 적어 주세요")
+                if (effectivePrompt.length > Routine.MAX_PROMPT) return tr("What to do can be at most ${Routine.MAX_PROMPT} characters", "할 일은 ${Routine.MAX_PROMPT}자까지 쓸 수 있어요")
+            }
+            ActionKind.NOTIFY -> if (notifyText.isBlank()) return tr("Write the notification text", "알림으로 보낼 내용을 적어 주세요")
+            ActionKind.OPEN_APP -> if (appPackage.isBlank()) return tr("Choose the app to open", "열 앱을 골라 주세요")
+        }
+        if (sendWithoutConfirm && action == ActionKind.ASK && (sendTo.isBlank() || sendBody.isBlank())) {
+            return tr("To send without confirming, enter a recipient and a message", "확인 없이 보내려면 받는 사람과 보낼 내용을 적어 주세요")
+        }
+        return null
+    }
+
+    /** Whether there is anything to try or save yet (the buttons stay off on an empty new routine). */
+    val hasSomethingToDo: Boolean
+        get() = when (action) {
+            ActionKind.ASK -> effectivePrompt.isNotEmpty()
+            ActionKind.NOTIFY -> notifyText.isNotBlank()
+            ActionKind.OPEN_APP -> appPackage.isNotBlank()
+        }
+
+    fun toRoutine(): RoutineParse {
+        missing()?.let { return RoutineParse.Error(it) }
+        // The same checks as routine JSON (radius, package names, lengths…), then the stored fields back.
+        return when (val checked = RoutineJson.parse(RoutineJson.encode(sketch()), fromModel = false)) {
+            is RoutineParse.Ok -> RoutineParse.Ok(checked.routine)
+            is RoutineParse.Error -> RoutineParse.Error(
+                tr("Some of this routine's settings can't be used. Check them and try again", "루틴 설정 중에 쓸 수 없는 값이 있어요. 확인하고 다시 시도해 주세요"),
+            )
+        }
+    }
+
+    /**
+     * The draft as routine JSON for the model to refine ("주말엔 빼줘"): what the user sees, unchecked. A place
+     * not picked yet goes by name only, without coordinates.
+     */
+    fun toModelJson(): kotlinx.serialization.json.JsonObject {
+        val o = RoutineJson.encode(sketch(), forModel = true)
+        if (trigger != TriggerKind.PLACE || hasPlace) return o
+        val t = (o["trigger"] as kotlinx.serialization.json.JsonObject).filterKeys { it != "lat" && it != "lng" }
+        return kotlinx.serialization.json.JsonObject(o + ("trigger" to kotlinx.serialization.json.JsonObject(t)))
     }
 
     companion object {
@@ -140,80 +198,4 @@ data class RoutineDraft(
             is RoutineAction.Ask -> a.steps.firstOrNull()?.text ?: a.prompt
         }.ifBlank { RoutineText.whenText(t) }.take(Routine.MAX_TITLE)
     }
-}
-
-/** A starting point on the routine screen; place templates still need the place picked. */
-data class RoutineTemplate(val title: String, val description: String, val draft: RoutineDraft)
-
-/** The eight templates of the routine screen. */
-object RoutineTemplates {
-    /** Parcel notifications are written by local couriers, so the word follows the device region, not the app language. */
-    fun parcelKeyword(): String = if (Region.country == "KR") "택배" else "deliver"
-
-    val all: List<RoutineTemplate> get() = listOf(
-        RoutineTemplate(
-            tr("Morning briefing", "아침 브리핑"), tr("Daily 07:30 · weather, today's schedule, important overnight notifications", "매일 07:30 · 날씨, 오늘 일정, 밤사이 중요한 알림"),
-            RoutineDraft(
-                title = tr("Morning briefing", "아침 브리핑"), trigger = TriggerKind.TIME, hour = 7, minute = 30,
-                prompt = tr("Give me a short briefing: today's weather, today's schedule and the important notifications that came overnight.", "오늘 날씨, 오늘 일정, 밤사이 온 중요한 알림을 짧게 브리핑해줘."),
-                steps = listOf(RoutineStep(tr("Weather", "날씨")), RoutineStep(tr("Today's schedule", "오늘 일정")), RoutineStep(tr("Important notifications", "중요한 알림"))),
-            ),
-        ),
-        RoutineTemplate(
-            tr("Commute music", "퇴근길 음악"), tr("When I leave work · my usual playlist in the music app", "회사를 떠나면 · 음악 앱에서 늘 듣던 재생목록"),
-            RoutineDraft(
-                title = tr("Commute music", "퇴근길 음악"), trigger = TriggerKind.PLACE, placeName = tr("Work", "회사"), edge = PlaceEdge.EXIT, weekdaysOnly = true, cooldownMin = Conditions.ONCE_A_DAY,
-                prompt = tr("Open the music app and play the playlist I listen to most.", "음악 앱을 열고 내가 자주 듣는 재생목록을 틀어줘."), needsDevice = true,
-                steps = listOf(RoutineStep(tr("Open the music app", "음악 앱 열기"), true), RoutineStep(tr("Play the playlist", "재생목록 틀기"), true)),
-            ),
-        ),
-        RoutineTemplate(
-            tr("Silent mode at work", "회사 도착 시 무음"), tr("When I arrive at work · silent mode, today's meetings", "회사에 도착하면 · 무음, 오늘 회의 알려주기"),
-            RoutineDraft(
-                title = tr("Work mode", "일 모드"), trigger = TriggerKind.PLACE, placeName = tr("Work", "회사"), edge = PlaceEdge.ENTER, weekdaysOnly = true, cooldownMin = Conditions.ONCE_A_DAY,
-                prompt = tr("Switch the phone to silent (Do Not Disturb) and tell me when today's meetings are.", "폰을 무음(방해 금지)으로 바꾸고, 오늘 회의 시간을 알려줘."), needsDevice = true,
-                steps = listOf(RoutineStep(tr("Turn on silent mode", "무음 켜기"), true), RoutineStep(tr("Tell me today's meeting times", "오늘 회의 시간 알려주기"))),
-            ),
-        ),
-        RoutineTemplate(
-            tr("Plan tomorrow when charging", "충전 시작하면 내일 일정 정리"), tr("When charging starts (once a day) · summary of tomorrow's schedule", "충전을 시작하면 (하루 한 번) · 내일 일정 요약"),
-            RoutineDraft(
-                title = tr("Prep for tomorrow", "내일 준비"), trigger = TriggerKind.DEVICE, deviceKind = DeviceKind.CHARGER_CONNECTED, cooldownMin = Conditions.ONCE_A_DAY,
-                prompt = tr("Lay out tomorrow's schedule in time order and tell me if there is anything to prepare.", "내일 일정을 시간순으로 정리하고, 준비할 것이 있으면 알려줘."),
-                steps = listOf(RoutineStep(tr("Organize tomorrow's schedule", "내일 일정 정리"))),
-            ),
-        ),
-        RoutineTemplate(
-            tr("Playlist when earphones connect", "이어폰 연결하면 플레이리스트"), tr("When earphones are plugged in or connected · play my playlist", "이어폰을 꽂거나 연결하면 · 재생목록 틀기"),
-            RoutineDraft(
-                title = tr("Earphone music", "이어폰 음악"), trigger = TriggerKind.DEVICE, deviceKind = DeviceKind.HEADSET_PLUGGED,
-                prompt = tr("Open the music app and play my playlist.", "음악 앱을 열고 내 재생목록을 틀어줘."), needsDevice = true,
-                steps = listOf(RoutineStep(tr("Play the playlist", "재생목록 틀기"), true)),
-            ),
-        ),
-        RoutineTemplate(
-            tr("Sort parcel messages", "택배 문자 오면 정리"), tr("When a '${parcelKeyword()}' notification arrives · courier, expected arrival, what to do", "'${parcelKeyword()}' 알림이 오면 · 택배사, 도착 예정, 할 일"),
-            RoutineDraft(
-                title = tr("Parcel summary", "택배 정리"), trigger = TriggerKind.NOTIFICATION, notifKeyword = parcelKeyword(),
-                prompt = tr("Sort out this parcel notification: courier, expected arrival, and what I need to do.", "이 택배 알림을 정리해줘: 택배사, 도착 예정, 내가 할 일."),
-                steps = listOf(RoutineStep(tr("Summarize parcel info", "택배 정보 정리"))),
-            ),
-        ),
-        RoutineTemplate(
-            tr("Leave-now alert 1 hour before", "일정 1시간 전 출발 알림"), tr("1 hour before an event with a location · route and departure time", "장소 있는 일정 1시간 전 · 가는 길과 출발 시간"),
-            RoutineDraft(
-                title = tr("Leave-now alert", "출발 알림"), trigger = TriggerKind.BEFORE_EVENT, eventMinutes = 60,
-                prompt = tr("Tell me how to get to this event's location and when I should leave.", "이 일정 장소까지 가는 방법과 언제 출발하면 되는지 알려줘."),
-                steps = listOf(RoutineStep(tr("Find the route", "가는 길 찾기")), RoutineStep(tr("Tell me when to leave", "출발 시간 알려주기"))),
-            ),
-        ),
-        RoutineTemplate(
-            tr("11 PM notification summary", "밤 11시 알림 요약"), tr("Daily 23:00 · summary of today's notifications", "매일 23:00 · 오늘 받은 알림 요약"),
-            RoutineDraft(
-                title = tr("Notification summary", "알림 요약"), trigger = TriggerKind.TIME, hour = 23, minute = 0,
-                prompt = tr("Summarize the notifications I got today. Put the ones that need a reply first.", "오늘 받은 알림을 요약해줘. 답장이 필요한 것을 먼저."),
-                steps = listOf(RoutineStep(tr("Only the ones needing a reply, on top", "답장 필요한 것만 위로")), RoutineStep(tr("Summarize the rest", "나머지 요약"))),
-            ),
-        ),
-    )
 }
