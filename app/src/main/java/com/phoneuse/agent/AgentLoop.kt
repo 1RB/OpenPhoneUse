@@ -13,10 +13,14 @@ import com.phoneuse.model.InputItem
 import com.phoneuse.model.ModelClient
 import com.phoneuse.model.ModelException
 import com.phoneuse.model.ModelTurn
+import com.phoneuse.model.StreamedLaunch
+import com.phoneuse.model.LaunchObserver
+import com.phoneuse.memory.NavigationPath
 import com.phoneuse.model.WebSearchCall
 import com.phoneuse.screen.CompressedScreen
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
@@ -92,6 +96,7 @@ sealed interface AgentEvent {
         val summary: String = "",
         /** This run's route to replay next time, when it can be (see RouteRecorder); null otherwise. */
         val route: RouteRecorder.Recorded? = null,
+        val navigation: NavigationPath? = null,
     ) : AgentEvent
     data class Usage(val step: Int, val inputTokens: Int, val outputTokens: Int, val millis: Long, val cachedTokens: Int = 0) : AgentEvent
     /** [stayInApp]: the model's finish said the result is the other app on screen (see ReturnPolicy). */
@@ -121,6 +126,9 @@ class SteeringQueue {
     }
 
     @Synchronized fun close() { closed = true }
+
+    // A step note describes a completed action. Finish resolves its own race via closeIfEmpty.
+    internal fun supersedes(tool: String) = tool != StepNoteModule.NAME && tool != "finish" && pending()
 
     /** Whether an instruction is waiting (it stays queued). */
     @Synchronized fun pending(): Boolean = queue.isNotEmpty()
@@ -157,6 +165,9 @@ class AgentLoop(
      * run that finishes well hands its own route to the runner with [AgentEvent.DeviceTaskDone].
      */
     private val routes: com.phoneuse.memory.AppRouteStore? = null,
+    enablePlans: Boolean = false,
+    private val lookupModel: ModelClient? = null,
+    private val prefetchLaunch: Boolean = true,
 ) {
     private val helper = helperModel?.let { Helper(it, executor) }
 
@@ -166,7 +177,11 @@ class AgentLoop(
      * the helper fails, and a note the run no longer asks for is ignored), so the tool list, and with it the prompt
      * cache, never changes.
      */
-    private val tools = executor.specs
+    private val plans = if (enablePlans) ModelPlans(executor, steering) else null
+    private val runInstructions = if (plans == null) instructions else instructions + ModelPlans.GUIDANCE +
+        "\nPhone UI locale: ${java.util.Locale.getDefault().toLanguageTag()}. Match launcher names and labels in this locale. Reply in the user's language."
+    private val tools = plans?.specs.orEmpty() + executor.specs
+        .map { if (plans != null) ActionReceipt.offer(it) else it }
         .filter { (it.name != "delegate" || helper != null) && (it.name != StepNoteModule.NAME || describePreviousStep) } +
         listOfNotNull(RouteReplay.SPEC.takeIf { routes != null })
 
@@ -192,11 +207,12 @@ class AgentLoop(
         note: String? = null,
     ): Flow<AgentEvent> = flow {
         val failure = try {
+            executor.steering = steering
             if (attached) executor.markThirdParty()
             // The user's own words, which a send's user_authorized is checked against once the run read other text.
             // A message with attachments may carry file text the user did not write, so it does not count.
             if (!attached) executor.userSaid(message)
-            loop(history, message, observeFirst, images, note)
+            loop(history, message, observeFirst, images, note, attached)
             return@flow
         } catch (e: CancellationException) {
             throw e
@@ -208,6 +224,9 @@ class AgentLoop(
             AgentEvent.Failed(tr("Error: ${e.message}", "오류: ${e.message}"))
         } finally {
             steering.close()
+            executor.steering = null
+            model.endRun()
+            lookupModel?.endRun()
         }
         emit(failure)
     }
@@ -220,13 +239,21 @@ class AgentLoop(
         observeFirst: Boolean,
         images: List<InputItem.UserImage>,
         note: String?,
+        attached: Boolean,
     ) {
         val input = ArrayList<InputItem>(history)
         val progress = StepProgress { emit(it) }
         val observations = StepObservations(describePreviousStep)
         note?.takeIf { it.isNotBlank() }?.let { input += InputItem.DeveloperText(it) }
         // Routes that match the request, listed once before it.
+        var navigation = emptyList<NavigationPath>()
         routes?.let { r ->
+            if (plans != null && appTips != null) {
+                executor.trail = NavigationTrail()
+                val paths = runCatching { r.recentNavigation() }.getOrDefault(emptyList())
+                navigation = paths
+                NavigationPath.note(paths)?.let { input += InputItem.UserText(it) }
+            }
             val offered = runCatching { r.topRoutes(message, ROUTES_OFFERED) }.getOrDefault(emptyList())
             // Its labels come from apps' screens: the user role, like app tips, never the developer's.
             com.phoneuse.memory.AppRoutes.note(offered)?.let { input += InputItem.UserText(it) }
@@ -236,13 +263,14 @@ class AgentLoop(
         // Only results that carry a screen (ToolResult.screen) count, never text that merely looks like one.
         var screenAt = -1
         var shownScreen: CompressedScreen? = null
+        val transfers = TransferHarness()
         fun addOutput(item: InputItem, screen: CompressedScreen?) {
             if (screen != null) {
                 shownScreen?.let { if (screenAt >= 0) input[screenAt] = elideScreen(input[screenAt], it) }
                 screenAt = input.size
                 shownScreen = screen
             }
-            input += item
+            input += if (screen != null) transfers.observed(item, screen) else item
         }
         // Where the run has been: a revisited screen says so, and the same step going round in a loop is named,
         // then refused (see ScreenJournal).
@@ -324,25 +352,46 @@ class AgentLoop(
             }
         }
 
+        val lookup = lookupModel?.takeIf {
+            plans?.supports(ModelPlans.UI) == true && history.isEmpty() && !observeFirst && !attached &&
+                images.isEmpty() && message.length in 1..800 && note.isNullOrBlank()
+        }?.let { LookupPlanner(it, message, navigation) }
+        var planner: LookupPlanner? = null
         var step = 0
         // The screen of the last step may still change (see Speculation); the next model call watches it.
         var watch: ScreenWatch? = null
         var overflowRetried = false
         while (true) {
-            addSteering(input)
+            val steered = addSteering(input)
+            if (steered) {
+                transfers.instructionChanged()
+                planner = null
+                plans?.discardCorrection()
+            }
             if (step >= maxSteps) throw Fail(tr("Step limit exceeded", "단계 한도 초과"))
             step++
             emit(AgentEvent.Thinking)
             trimToBudget()
 
+            plans?.clearLaunch()
             val started = System.nanoTime()
+            var launchedAt = 0L
             var restarts = 0
             var turn: ModelTurn
             val acceptedInputChars: Int
             while (true) {
                 val request = observations.requestInput(input)
                 val next = try {
-                    streamTurn(request, watch.takeIf { restarts < Speculation.MAX_RESTARTS })
+                    streamTurn(request, planner, step == 1 && lookup != null && !steered, watch.takeIf { restarts < Speculation.MAX_RESTARTS },
+                        if (plans == null || step != 1 || current != null || deviceUsed || attached) null else { directive ->
+                            if (launchedAt == 0L && !steering.pending()) {
+                                if (!deviceUsed) {
+                                    emit(AgentEvent.DeviceUse)
+                                    deviceUsed = true
+                                }
+                                if (plans.start(directive)) launchedAt = System.nanoTime()
+                            }
+                        })
                 } catch (e: Overflow) {
                     // Too long for the model after all: cut down to the last couple of steps and try once more.
                     if (overflowRetried || !compact(MIN_KEEP_STEPS)) throw Fail(ModelRetry.message(e.error))
@@ -352,10 +401,12 @@ class AgentLoop(
                 }
                 if (next != null) {
                     turn = next
-                    acceptedInputChars = instructions.length + textSize(request)
+                    acceptedInputChars = planner?.inputChars ?: (runInstructions.length + textSize(request))
                     break
                 }
                 // The screen changed after the model was sent it: show the new one and ask again.
+                plans?.discardCorrection()
+                planner = null
                 restarts++
                 val observed = executor.observe()
                 observations.refresh(if (executor.canDescribeScreen(observed)) observed.screen else null)
@@ -364,6 +415,22 @@ class AgentLoop(
                 watch = executor.takeWatch()
             }
             watch = null
+            // A committed launch may survive an interrupted network stream. Never bind it to
+            // another call, a retry with a new call ID, or a parallel operation.
+            if (launchedAt != 0L && (turn.calls.size != 1 || !plans!!.accepts(turn.calls.single()))) {
+                plans?.clearLaunch()
+                throw Fail(tr("The app opened but the plan changed. No taps ran.", "앱을 연 뒤 계획이 변경되어 터치하지 않고 멈췄어요."))
+            }
+            // There is no classifier round trip. The ordinary assistant can select a guarded
+            // lookup just like any other tool. Invalid proposals cannot enter the write path.
+            if (step == 1 && !steered && lookup != null && turn.calls.singleOrNull()?.name == LookupPlanner.NAME) {
+                val bound = lookup.start(turn.calls.single())
+                if (bound != null) {
+                    planner = lookup
+                    turn = turn.copy(calls = listOf(bound))
+                }
+            }
+            if (turn.calls.singleOrNull()?.name != ModelPlans.UI) plans?.discardCorrection()
             val runs = runnable(turn.calls)
             // A call after finish won't run, including when steering supersedes that finish.
             val finishAt = runs.indexOfFirst { it.name == "finish" }
@@ -374,7 +441,8 @@ class AgentLoop(
             turn.usage?.let { emit(AgentEvent.Usage(step, it.inputTokens, it.outputTokens, millis, it.cachedTokens)) }
             val timing = StepTimings(
                 step, millis, turn.firstByteMs, turn.firstOutputMs, turn.usage?.inputTokens,
-                acceptedInputChars, restarts = restarts,
+                acceptedInputChars, restarts = restarts, transport = turn.transport,
+                launchOverlapMs = if (launchedAt == 0L) null else (System.nanoTime() - launchedAt) / 1_000_000,
             )
             executor.clock.reset()
             val toolsStarted = System.nanoTime()
@@ -386,7 +454,7 @@ class AgentLoop(
                     timing.copy(
                         tools = toolNames, toolMs = (System.nanoTime() - toolsStarted) / 1_000_000,
                         settleMs = c.settleMs, settle = c.settle, readMs = c.readMs, shotMs = c.shotMs,
-                        screenChars = c.screenChars,
+                        screenChars = c.screenChars, launchFrame = c.launchFrame,
                     ),
                 )
             }
@@ -395,6 +463,12 @@ class AgentLoop(
                 emit(AgentEvent.Sources(turn.citations, turn.searches, turn.deferredSearchResults))
             }
 
+            if (planner != null && turn.calls.isEmpty()) {
+                planner = null
+                toolNames += "handoff"
+                reportTimings()
+                continue
+            }
             stepStarts += input.size
             if (turn.calls.isEmpty()) {
                 reportTimings()
@@ -426,6 +500,13 @@ class AgentLoop(
                     addOutput(InputItem.FunctionOutput(call.callId, if (ended) AFTER_FINISH else ONE_ACTION), null)
                     continue
                 }
+                // A response can be for an instruction the user has already changed. Acknowledge
+                // each stale call without dispatching it. Finish has its own closeIfEmpty handshake.
+                if (steering.supersedes(call.name)) {
+                    input += call
+                    addOutput(InputItem.FunctionOutput(call.callId, AFTER_FINISH), null)
+                    continue
+                }
                 if (!deviceUsed && (call.name in ToolExecutor.DEVICE_TOOLS || call.name == "delegate")) {
                     // Before the helper's first look as well: the touch blocker and the service check come first.
                     emit(AgentEvent.DeviceUse)
@@ -447,6 +528,12 @@ class AgentLoop(
                         continue
                     }
                 }
+                transfers.refusal(call)?.let { refusal ->
+                    recorder.loopSeen()
+                    input += call
+                    addOutput(InputItem.FunctionOutput(call.callId, refusal), null)
+                    continue
+                }
                 // A refused call did nothing, so it gets no row.
                 val actionId = if (call.name !in QUIET_TOOLS) progress.start(description, call) else null
 
@@ -466,13 +553,25 @@ class AgentLoop(
                     continue
                 }
                 val onFact: suspend (ActionFact) -> Unit = { progress.recordFact(actionId, it) }
-                val result = if (call.name == RouteReplay.TOOL && routes != null) {
+                val result = if (plans != null && plans.supports(call.name)) {
+                    // A verified plan may finish the run. Never silently drop another requested operation.
+                    if (turn.calls.any { it !== call && it.name != PlanModule.NAME && it.name != StepNoteModule.NAME })
+                        ToolResult("STOPPED: plans must be sent alone. This plan did not run.", null, null, null, fact = ActionFact.Failed)
+                    else withActionFacts(onFact) { record -> plans.run(call, current, planner != null, if (step == 1 && !steered) message else "", record) }
+                } else if (call.name == RouteReplay.TOOL && routes != null) {
                     withActionFacts(onFact) { record -> RouteReplay.run(call, current, routes, executor, recorder, record) }
                 } else {
                     executor.execute(call, current, onFact = onFact)
                         .also { recorder.step(call, screenBefore, it.output) }
+                        .let { if (plans != null && turn.calls.size == 1) ActionReceipt.finish(call, it) else it }
                 }
                 progress.complete(actionId, call.name, result, observations)
+                if (planner != null && result.finishedSummary == null) {
+                    val s = result.screen
+                    val active = planner
+                    if (s == null || !executor.canDescribeScreen(result) ||
+                        !(plans?.pendingCaption(s)?.let(active::askAbout) ?: active.observe(s, executor.menuTitles(s)))) planner = null
+                }
                 result.plan?.let { emit(AgentEvent.PlanUpdated(it)) }
                 // Debug builds only: arguments and outputs carry typed text, messages and screen contents.
                 if (BuildConfig.DEBUG) {
@@ -480,7 +579,7 @@ class AgentLoop(
                 }
                 // The user wrote while the run was finishing: it goes on with the new instruction instead.
                 val overridden = result.finishedSummary != null && !steering.closeIfEmpty()
-                val output = if (overridden) NOT_FINISHED else result.output
+                val output = if (overridden) NOT_FINISHED else transfers.record(call, result)
                 input += call
                 val from = screenBefore.takeIf { call.name in LOOP_GUARDED }
                 addOutput(InputItem.FunctionOutput(call.callId, annotate(output, step, journalAction, result.screen, from)), result.screen)
@@ -490,7 +589,9 @@ class AgentLoop(
                 result.remembered?.let { emit(AgentEvent.Remembered(it)) }
                 result.forgotten?.let { emit(AgentEvent.Forgot(it)) }
                 if (appTips != null && call.name in TIP_ACTIONS &&
-                    !result.output.startsWith("ERROR") && !result.output.startsWith("CANCELLED")
+                    !result.output.startsWith("ERROR") && !result.output.startsWith("CANCELLED") &&
+                    !result.output.startsWith("STOPPED") &&
+                    (plans == null || call.name != "tap" || !result.output.startsWith("OK (no visible change)"))
                 ) {
                     // Opening an app counts for the app it opened; other actions for the app they acted in.
                     val pkg = if (call.name == "open_app" || call.name == "open_uri") current?.packageName else before
@@ -500,7 +601,10 @@ class AgentLoop(
                 addTips(input, result.screen, tipped)
                 if (appTips != null && result.finishedSummary != null && result.finishedOk && !overridden) {
                     // The app with the most actions; the later one on a tie.
-                    actions.entries.toList().asReversed().maxWithOrNull(compareBy { it.value.size })
+                    val path = executor.trail?.result(current?.let { executor.numberField(it)?.first })?.takeIf { it.pkg !in NO_TIP_PACKAGES && current?.packageName == it.pkg }
+                    if (path != null) {
+                        emit(AgentEvent.DeviceTaskDone(path.pkg, path.targets, navigation = path))
+                    } else actions.entries.toList().asReversed().maxWithOrNull(compareBy { it.value.size })
                         ?.let { (pkg, list) ->
                             emit(AgentEvent.DeviceTaskDone(pkg, list.toList(), result.finishedSummary, route = recorder.route().takeIf { routes != null }))
                         }
@@ -524,11 +628,13 @@ class AgentLoop(
     }
 
     /** Adds the user's instructions sent while the run works, as user messages; they count as the user's words. */
-    private fun addSteering(input: MutableList<InputItem>) {
-        for (text in steering.drain()) {
+    private fun addSteering(input: MutableList<InputItem>): Boolean {
+        val updates = steering.drain()
+        for (text in updates) {
             executor.userSaid(text)
             input += InputItem.UserText(STEERING_PREFIX + text)
         }
+        return updates.isNotEmpty()
     }
 
     /** Characters of text and reasoning in [input] (images not counted), for the trim budget. */
@@ -619,15 +725,19 @@ class AgentLoop(
      * one the model was sent for [ScreenWatch.windowMs]; if it changes within that time, the call is cancelled and this
      * returns null (the caller shows the new screen and asks again).
      */
-    private suspend fun FlowCollector<AgentEvent>.streamTurn(input: List<InputItem>, watch: ScreenWatch?): ModelTurn? = coroutineScope {
-        val events = Channel<AgentEvent>(Channel.UNLIMITED)
+    private suspend fun FlowCollector<AgentEvent>.streamTurn(
+        input: List<InputItem>, planner: LookupPlanner?, offerLookup: Boolean, watch: ScreenWatch?, launchApp: (suspend (StreamedLaunch) -> Unit)?,
+    ): ModelTurn? = coroutineScope {
+        val events = Channel<Any>(Channel.UNLIMITED)
+        val observer = if (launchApp == null) kotlin.coroutines.EmptyCoroutineContext else
+            LaunchObserver { events.trySend(it) }
         val streamed = AtomicBoolean(false)
         val changed = AtomicBoolean(false)
         val watching = AtomicBoolean(watch != null)
-        val turn = async {
+        val turn = async(observer) {
             try {
                 callModel(
-                    input,
+                    input, planner, offerLookup,
                     onTextDelta = {
                         streamed.set(true)
                         events.trySend(AgentEvent.TextDelta(it))
@@ -648,6 +758,7 @@ class AgentLoop(
         var same = watch?.hash
         /** Whether the live screen differs from the one shown, digits aside; null when it cannot be read. */
         suspend fun differs(w: ScreenWatch): Boolean? {
+            w.matches?.let { return executor.regionChanged(w.areas, it) }
             val live = executor.liveScreenHash() ?: return null
             if (live == w.hash || live == same) return false
             val print = w.print ?: return true
@@ -657,9 +768,16 @@ class AgentLoop(
         }
         val watcher = watch?.let { w ->
             launch {
+                var revision = w.revision
+                var quiet = 0
                 withTimeoutOrNull(w.windowMs) {
                     while (true) {
-                        delay(Speculation.POLL_MS)
+                        val next = executor.awaitScreenChange(revision)
+                        // Poll occasionally even on event-capable devices. A quiet surface
+                        // can update without publishing an accessibility event.
+                        if (revision != 0L && next == revision && ++quiet < 4) continue
+                        quiet = 0
+                        revision = next
                         val d = differs(w) ?: break
                         if (d) {
                             changed.set(true)
@@ -671,7 +789,16 @@ class AgentLoop(
                 watching.set(false)
             }
         }
-        for (event in events) emit(event)
+        var prefetch: Job? = null
+        for (event in events) when (event) {
+            is AgentEvent -> emit(event)
+            is StreamedLaunch -> if (launchApp != null && !turn.isCompleted && !changed.get()) {
+                launchApp(event)
+                if (prefetchLaunch && prefetch == null && !turn.isCompleted) prefetch = launch { plans?.prefetchLaunch() }
+            }
+        }
+        // No concurrent controller access once execution begins. Never wait for a timer.
+        prefetch?.cancelAndJoin()
         val result = try {
             turn.await()
         } catch (e: CancellationException) {
@@ -695,12 +822,15 @@ class AgentLoop(
 
 
     private suspend fun callModel(
-        input: List<InputItem>,
+        input: List<InputItem>, planner: LookupPlanner?, offerLookup: Boolean,
         onTextDelta: (String) -> Unit,
         onSearch: (WebSearchCall) -> Unit,
         onRetry: () -> Unit,
     ): ModelTurn = try {
-        ModelRetry.call(onRetry, random) { model.next(instructions, input, tools, onTextDelta, onSearch) }
+        ModelRetry.call(onRetry, random) {
+            planner?.next() ?: model.next(runInstructions, input,
+                if (offerLookup) tools + LookupPlanner.spec else tools, onTextDelta, onSearch)
+        }
     } catch (e: ModelException) {
         val status = e.status
         when {
@@ -838,7 +968,7 @@ class AgentLoop(
          * Calls that act on the phone or end the turn's work: only the first of them in a turn runs, since the
          * others were chosen on a screen it may change (or after a question not yet answered).
          */
-        private val SINGLE: Set<String> = ToolExecutor.DEVICE_TOOLS + setOf("delegate", "ask_user", "hand_to_user", "finish")
+        private val SINGLE: Set<String> = ToolExecutor.DEVICE_TOOLS + setOf("delegate", "ask_user", "hand_to_user", "finish", ModelPlans.DEVICE)
 
         /**
          * The calls of a turn that run: every update_plan and data tool (in order), and the first call that acts on
@@ -881,7 +1011,7 @@ class AgentLoop(
         const val ROUTES_OFFERED = 3
 
         /** Actions that work inside an app, as opposed to only opening one. */
-        val WORK_TOOLS = TIP_ACTIONS - setOf("open_app", "open_uri") + "delegate" + RouteReplay.TOOL
+        val WORK_TOOLS = TIP_ACTIONS - setOf("open_app", "open_uri") + "delegate" + SwipePlan.NAME + RouteReplay.TOOL
 
         /** Fields whose input must never be kept, even as a label. */
         val SECRET_FIELD = Regex("(?i)(?<![a-z])(otp|pin|passcode|password|passwd|cvc|cvv|code)(?![a-z])|인증|비밀번호|보안|코드")
@@ -902,6 +1032,9 @@ class AgentLoop(
             "rotate" to ("Rotate" to "회전"), "two_finger_swipe" to ("Two-finger swipe" to "두 손가락 스와이프"), "press_key" to ("Key" to "키"),
             "open_app" to ("Open app" to "앱 열기"), "open_uri" to ("Open link" to "링크 열기"),
             "list_apps" to ("App list" to "앱 목록"), "screenshot" to ("Screenshot" to "스크린샷"), "wait" to ("Wait" to "대기"),
+            FormPlan.NAME to ("Fill form without submitting" to "양식 입력 및 확인"),
+            SwipePlan.NAME to ("Swipe sequence" to "연속 스와이프"),
+            ModelPlans.UI to ("Follow screen plan" to "화면 동작 실행"), ModelPlans.DEVICE to ("Check device state" to "기기 상태 확인"),
             "batch" to ("Action sequence" to "연속 동작"), "ask_user" to ("Question" to "질문"),
             "hand_to_user" to ("Hand over to you" to "사용자에게 넘김"), "finish" to ("Done" to "완료"),
             "remember" to ("Remember" to "기억"), "forget" to ("Forget" to "기억 지우기"), "recall" to ("Recall" to "기억 찾기"),

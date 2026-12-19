@@ -13,7 +13,7 @@ This note explains how a request becomes taps on the phone. Paths below are rela
      [Model providers](#model-providers).
    - It picks the model options: model, reasoning effort, fast tier.
    - It builds the prompt (`agent/AgentPrompt`).
-2. **Loop.** `agent/AgentLoop` repeats the following until `finish`, a text-only answer, or the step limit:
+2. **Loop.** `agent/AgentLoop` repeats the following until `finish`, a verified plan result, a text-only answer, or the step limit:
    - Stream a model turn.
    - Run its tool calls.
    - Append the results.
@@ -46,7 +46,8 @@ This note explains how a request becomes taps on the phone. Paths below are rela
 
 ## Screen representation
 
-Every screen read goes to the model in two forms (vision first): a text list and a marked screenshot.
+When vision is enabled, ordinary screen results include a text list and a marked screenshot.
+Intermediate screens verified inside a plan stay on the device. They still require a capture check.
 
 `screen/TreeCompressor` keeps visible elements that have text or can be acted on. Children's text is folded into
 their actionable parent. Each element becomes one line, for example:
@@ -62,7 +63,7 @@ app: com.coupang.mobile | screen 1080x2400 | list continues below (more-below): 
   has content it has not seen.
 - `screen/ScreenBusy` detects loading indicators, so the agent does not act on a half-drawn screen.
 
-**Marked screenshot (Set-of-Mark).** `ToolExecutor` attaches a screenshot to every screen it returns, and
+**Marked screenshot (Set-of-Mark).** For ordinary vision results, `ToolExecutor` attaches a screenshot and
 `AgentLoop` adds it to the input (`addImage`). Each element you can act on is outlined and tagged with its list
 number. `agent/MarkLayout` places the tags (pure geometry, tested on the JVM; at most 120 tags per image) and
 `service/MarkPainter` draws them, so the model reads layouts, icons, charts and games from the picture and still acts
@@ -73,6 +74,61 @@ attempt. `screenshot` remains a tool for a fresh look.
 
 ## Speed
 
+- **Model-generated plans (`agent/ModelPlans`).** For user-initiated app runs with OpenAI fast mode,
+  the first decision always comes from the selected model. A plan is a single tool call. Its arguments
+  carry the steps and the evidence needed to finish. No command parser reads the user's message to
+  choose the work. Existing risk and authorization checks remain in the executor.
+  - `agent/LookupPlanner` offers a small navigation schema and a handoff to the full assistant.
+    Eligible requests are short first messages in fast mode without attachments, selected memory
+    notes, tainted history or external connector tools. High reasoning effort skips this path.
+    The same selected GPT uses low reasoning effort on these turns. A handoff costs a model turn.
+    The full agent keeps its configured effort and tools. A draft answer alone cannot finish a task.
+  - The compact planner proposes exact button titles and optional equivalent numeric captions.
+    Later menus supply untrusted button titles. Once bound, the answer template is fixed. The
+    executor checks package, session, visibility, uniqueness and risk again on the live target.
+    Eligible menu buttons use accessibility clicks, with a touch only if the click was unavailable.
+    A successful click in a plan is never repeated as a coordinate tap. An unexpected field on
+    a stable page can be checked by GPT with the caption alone. Returning its value requires
+    the exact caption, a new capture check and an identical live screen.
+  - A completed lookup plan can prepare one empty WebSocket for up to 30 seconds. It carries
+    no response ID or chat input. The next request must match the endpoint and all auth headers.
+    The timing log marks this connection as `ws-ready`. Used sockets close at the end of each run.
+    See the [original-build comparison](../bench/reports/2026-12-17-compact.md).
+  - `ui_plan` can open an app or link, or resume on an observed screen. It follows up to eight taps
+    in one app. Each tap needs an unambiguous visible target. For navigation the model may give
+    three alternative exact titles. The entire set must resolve to one live target. Alternatives
+    cannot operate checkable controls or specify an effect or risk. An optional guard must be in
+    the same window. The executor checks the live target again after any confirmation. A navigation
+    step must reveal the next button or its guard. A label already on the old screen cannot prove
+    that the app moved, even if other parts of the screen changed.
+  - A switch needs an explicit desired state. Tapping a radio option implies selection. A control
+    already in the requested state is left alone. Completion requires a checked state or a new visible
+    label and a stable, capture-permitted observation. Opening alone and partial paths return a
+    screen to the model for the next decision. A match on the event-driven path must survive
+    two identical complete tree reads with no intervening revision. The first read is immediate.
+    The second follows a 64 ms quiet interval for taps or 96 ms for launches. Other final
+    observations require a second protected read. A resume needs a previously observed app and
+    a fresh checked read. It does not wait through another launch.
+  - On an eligible first turn, `model/StreamedLaunch` reads a complete leading `launch` field in
+    the model's streamed tool arguments. A unique installed app may open without clearing its
+    state while GPT finishes generating the plan. A token binds this to a single call and session.
+    If streaming breaks, the app can remain open. Taps, links and writes wait for full validation.
+    The launch overlap in the timing log is inside model time.
+  - With app tips enabled, `agent/NavigationTrail` records same-app menu changes when the tapped
+    title becomes the new heading. A successful task may save the ordered titles and an optional
+    numeric caption in app tips. Up to six recent paths go to GPT as untrusted observations.
+    Only GPT selects steps. The executor resolves each target on the current screen. Clearing
+    app tips removes these paths. A `read_number` binding requires one new, stable, capture-allowed
+    static field matching the model's caption. The navigation record never stores its value.
+  - `device_plan` renders measured scalar fields from `device_status`. It can also request absolute
+    stream levels. Each write must reach the requested hardware step, and the final measurements
+    must agree. A missing binding prevents the writes.
+  - Invalid plans cannot dispatch taps or writes. A stale screen, ambiguous control or failed readback stops
+    the remaining steps. The model receives the observation and progress so it can replan. A refusal
+    stops the UI plan. Other tasks retain the ordinary tool loop.
+  - [Benchmarks and limits](../bench/reports/2026-12-17-plans.md) include the Android device checks
+    and a separate test app with generated labels. The [navigation benchmark](../bench/reports/2026-12-17-navigation.md)
+    separates first use from repeat visits.
 - **Settling (`service/IdleWaiter`).** After an action, a wait ends at the first of these:
   - no UI event within 600 ms (the action had no visible effect);
   - 150 ms of quiet;
@@ -80,7 +136,8 @@ attempt. `screenshot` remains a tool for a fresh look.
   - a 1.5 s cap.
 - **Batches.** `batch` runs several steps in one model call.
   - A step can name its element by `index`, which refers to the screen the model saw.
-  - A step can instead name it by `target`. The agent waits 150 ms between tree reads, for up to 3 s of waiting,
+  - A step can instead name it by `target`. A screen change wakes the agent early. Otherwise it waits up to
+    150 ms between tree reads, for up to 3 s of waiting,
     and checks capture when the label appears. Tree reads and the final capture add to the elapsed time.
   - Rotation and two-finger swipe use coordinates from the initial screen and can only run as the first step.
   - Either way, one model call can go through several screens.
@@ -91,8 +148,8 @@ attempt. `screenshot` remains a tool for a fresh look.
   - If the element is gone, the executor returns `STOPPED` with the fresh screen.
   - It never taps something that moved.
 - **Speculation (`agent/ScreenWatch`, `AgentLoop`).** The next model call starts as soon as the screen looks
-  settled, before the full settle window has passed. While the model thinks, the loop polls the live screen
-  (every 120 ms) and compares it with the one the model was sent; if it changes within the remaining window, the
+  settled, before the full settle window has passed. While the model thinks, the loop checks the live screen
+  on change events or after 120 ms. If it differs from the screen sent to the model within the remaining window, the
   call is cancelled and sent again with the new screen (at most twice per step, after which the step waits as
   before). The model never acts on a screen older than a full settle would have given it. The benchmark runner's
   `--spec off` switches this off for comparison.
@@ -104,16 +161,17 @@ attempt. `screenshot` remains a tool for a fresh look.
 
 | Provider | Sign-in | Client | Default model | Helper model |
 |---|---|---|---|---|
-| ChatGPT plan | `auth/PlanAuth`: OpenAI's "Sign in with ChatGPT" plan usage on `api.openai.com`. | `OpenAiResponsesClient` | `gpt-6.2-sol`, fast mode on | `gpt-6-luna` |
+| ChatGPT plan | `auth/PlanAuth`: OpenAI's "Sign in with ChatGPT" plan usage on `api.openai.com`. | `OpenAiResponsesClient` | Auto, fast mode on | `gpt-6-luna` |
 | OpenAI API key | `auth/ApiKeyAuth` | `OpenAiResponsesClient` | same | same |
 | Claude | API key | `model/ClaudeClient`, on Anthropic's Java SDK | `claude-opus-5-5` | `claude-haiku-5-5` |
 | Grok, Gemini | API key | `model/ChatCompletionsClient` (their Chat Completions endpoints) | `grok-4`, `gemini-flash-latest` until you pick one | none |
 
 - Fast mode is OpenAI's priority tier (`service_tier`), so only the two OpenAI modes use it. The plan route can refuse it (`subscription_sharing_unsupported_capability` naming the field); the client then retries without it and does not send it to that model again this session.
 - Hosted web search is offered for OpenAI and Claude, not for Grok or Gemini.
-- Keys are stored in `SecretBox`. Each provider keeps its own chosen model.
+- Keys are stored in `SecretBox`. Manual choices persist per sign-in mode and per compatible server URL. Existing shared OpenAI choices apply until each mode gets its own selection.
+- Auto ranks versioned GPT, Astra, Sol and Terra IDs numerically, preferring Astra at equal versions. It excludes previews, dated snapshots and specialist variants. It uses the last compatible catalog choice or `gpt-6.3-astra` before discovery. Other providers keep their family-specific defaults. The app refreshes on launch, account changes, manual refresh and resume in a new six-hour window.
 
-## Sol + Luna helper
+## Main model and helper
 
 `agent/Helper` runs the `delegate` tool. It works like this:
 

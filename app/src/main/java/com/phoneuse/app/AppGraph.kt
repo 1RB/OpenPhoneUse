@@ -189,6 +189,7 @@ object AppGraph {
     suspend fun wipeAll(context: Context): List<String> {
         val app = context.applicationContext
         return scope.async {
+            withContext(Dispatchers.Main.immediate) { com.phoneuse.auth.PlanSignIn.cancelAndWait() }
             runner.stopAndWait()
             withContext(Dispatchers.Main.immediate) {
                 ConversationDrafts.clear()

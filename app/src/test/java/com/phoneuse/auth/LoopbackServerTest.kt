@@ -47,9 +47,24 @@ class LoopbackServerTest {
         val code = async(Dispatchers.IO) { LoopbackServer(port, 5_000).awaitCode("s") }
         get(port, "/auth/callback?code=c1&state=s").use {
             assertEquals(200, it.code)
-            assertTrue(it.body!!.string().contains("로그인 코드를 받았어요. OpenPhoneUse로 돌아가 로그인을 마치고 결과를 확인해 주세요."))
+            assertEquals("no-store", it.header("Cache-Control"))
+            assertEquals("no-referrer", it.header("Referrer-Policy"))
+            val html = it.body!!.string()
+            assertTrue(html.contains("로그인 코드"))
+            assertTrue(!html.contains("c1"))
         }
         assertEquals("c1", code.await())
+    }
+
+    @Test fun idleBrowserPreconnectDoesNotBlockTheRedirect() = runBlocking {
+        val listener = LoopbackServer(0, 5_000)
+        listener.open()
+        val port = listener.localPort
+        val code = async(Dispatchers.IO) { listener.awaitCode("s") }
+        java.net.Socket("127.0.0.1", port).use {
+            get(port, "/auth/callback?code=good&state=s").close()
+            assertEquals("good", withTimeout(2_000) { code.await() })
+        }
     }
 
     @Test fun ignoresOtherPathsUntilCallback() = runBlocking {
@@ -66,6 +81,7 @@ class LoopbackServerTest {
         get(port, "/auth/callback?code=c1&state=other").use { assertEquals(404, it.code) }
         get(port, "/auth/callback?error=access_denied&state=other").use { assertEquals(404, it.code) }
         get(port, "/auth/callback?error=access_denied").use { assertEquals(404, it.code) }
+        get(port, "/auth/callback?code=c1&state=s&state=other").use { assertEquals(404, it.code) }
         get(port, "/auth/callback?code=c3&state=s").close()
         assertEquals("c3", code.await())
     }

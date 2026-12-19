@@ -22,7 +22,7 @@
 ![Tests](https://img.shields.io/badge/unit%20tests-1708%20passing-brightgreen)
 [![Benchmark](https://img.shields.io/badge/benchmark-94.5%2F100-orange)](#벤치마크)
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
-[![Website](https://img.shields.io/badge/%EC%9B%B9%EC%82%AC%EC%9D%B4%ED%8A%B8-joungminsung.github.io%2FOpenPhoneUse-ff5a2a)](https://joungminsung.github.io/OpenPhoneUse/)
+[![Website](https://img.shields.io/badge/%EC%9B%B9%EC%82%AC%EC%9D%B4%ED%8A%B8-joungminsung.github.io%2FOpenPhoneUse-ff5a2a)](https://joungminsung.github.io/OpenPhoneUse/ko/)
 [![Downloads](https://joungminsung.github.io/OpenPhoneUse/badges/downloads.svg)](https://github.com/joungminsung/OpenPhoneUse/releases)
 ![Views](https://hits.sh/github.com/joungminsung/OpenPhoneUse.svg?label=views&color=4c8bf5)
 
@@ -38,7 +38,7 @@
 
 ## 내 폰을 대신 써 주는 안드로이드 AI 에이전트
 
-평소 말하듯 시키면 됩니다. 예를 들어 "잘 준비해 줘: 다크 모드 켜고, 아침 6시 30분 알람 맞추고, 방해 금지 모드 켜 줘"라고 하면, OpenPhoneUse가 화면을 읽고 무엇을 할지 정한 뒤 사람처럼 앱을 다룹니다. 컴퓨터를 대신 다루는 "computer use" 에이전트의 휴대폰 버전, 즉 **폰 유즈(phone use) 에이전트**이자 **모바일 GUI 에이전트**이고, 앱 쪽에서 연동을 따로 지원하지 않아도 됩니다.
+평소 말하듯 시키면 됩니다. 예를 들어 "잘 준비해 줘: 다크 모드 켜고, 아침 6시 30분 알람 맞추고, 방해 금지 모드 켜 줘"라고 하면, OpenPhoneUse가 화면을 읽고 무엇을 할지 정한 뒤 사람처럼 앱을 다룹니다. 컴퓨터를 대신 다루는 "computer use" 에이전트의 휴대폰 버전, 즉 **모바일 유즈(mobile use) 에이전트**이자 **폰 에이전트**(모바일 GUI 에이전트)이며, 앱 쪽에서 연동을 따로 지원하지 않아도 됩니다.
 
 - **폰 하나로 동작합니다.** PC, 루트, ADB, Shizuku가 필요 없습니다. 접근성 서비스 하나를 켜고 모델에 로그인하면 끝입니다.
 - **이미 깔려 있는 앱을 그대로 씁니다.** 접근성 트리와 스크린샷을 함께 읽기 때문에 게임, 지도, 차트처럼 그려진 화면도 다룹니다.
@@ -112,6 +112,17 @@
 
 필요 조건: 안드로이드 11 이상, 그리고 ChatGPT 계정 또는 위 제공자 중 한 곳의 API 키. 직접 빌드하려면 [소스에서 빌드](#소스에서-빌드)를 보세요.
 
+## Gemini Live로 화면을 보며 대화하기
+
+채팅 상단에서 **Live**를 누르세요. [Gemini Live 1](https://aistudio.google.com/docs/models/gemini-live-1)을 쓰는 선택 기능입니다. 일반 채팅에 선택한 모델은 유지됩니다. 접근성 서비스, 스크린샷 허용, 마이크 권한, Live를 사용할 수 있는 Gemini API 키가 필요합니다. 처음 입력한 키는 기기의 기존 Gemini 설정에 암호화해 저장합니다.
+
+1. **화면 안내** 또는 **승인 후 조작**을 선택하고 **공유하고 시작**을 누르세요.
+2. 다른 앱을 열고 “여기서 검색하려면 어디를 눌러야 해?”라고 말해 보세요. 안내 모드에서는 위치를 동그라미로 표시하고 음성으로 답합니다. 바의 마이크 버튼으로 음소거하고 줄 모양 버튼으로 글을 보낼 수도 있습니다.
+3. 조작 모드에서는 탭, 밀기, 입력란 내용 바꾸기, 뒤로 가기를 한 번에 하나씩 요청할 수 있습니다. 위치와 입력 내용을 검토하고 **한 번 허용**을 누르세요. 15초가 지나면 요청이 취소됩니다. 기존 안전 검사가 별도 확인을 요구하는 동작은 직접 처리하세요.
+4. 화살표로 바를 위아래로 옮기고 **종료**로 연결을 끊으세요. 화면을 끄거나 잠가도 종료됩니다.
+
+**공유 범위와 비용** · 세션 중 마이크 소리, 보낸 글, 전체 화면 JPEG(초당 최대 1장), 동작 결과가 Google에 직접 전송됩니다. 알림과 다른 창도 보일 수 있습니다. 민감한 내용을 열기 전에 종료하세요. 음소거는 화면 공유를 멈추지 않으며, 화면 공유 대기 중에도 마이크가 켜져 있으면 소리가 전송됩니다. 앱은 Live 녹음, 화면 이미지, 대화를 저장하지 않습니다. Google API 사용료가 발생할 수 있습니다.
+
 ## 동작 원리
 
 <p align="center"><img src="docs/media/architecture.svg" alt="구조도: 에이전트 루프가 화면을 모델에 보내고 도구 호출을 받아, 도구 실행기가 실제 화면과 위험도를 검사한 뒤 접근성 서비스가 실행" width="100%"></p>
@@ -123,7 +134,7 @@
 5. **긴 작업은 계획표로.** `update_plan`으로 에이전트가 스스로 체크리스트를 만들고 진행하면서 표시합니다. 추론 내용은 단계 사이에 이어지고 오래된 화면은 한 줄 요약으로 줄어들기 때문에, 50단계짜리 작업에서도 목표를 놓치지 않습니다.
 6. **리서치.** 질문에는 제공자(OpenAI 또는 Claude)의 호스팅 웹 검색으로 답합니다. 답변 아래의 검색 요약을 누르면 제공자가 알려 준 검색어와 인용된 페이지 중 결과 카드에 없는 페이지를 볼 수 있습니다. 페이지를 직접 읽거나 써야 할 때는 폰의 크롬을 열어 다른 앱처럼 읽습니다.
 
-모든 판단은 메인 모델(기본값은 빠른 모드를 켠 GPT-6.2 Sol)이 내립니다. 긴 목록을 스크롤하며 이름과 가격을 모으는 것 같은 반복 작업은 `delegate` 도구로 가벼운 도우미 모델에게 맡길 수 있고, 도우미도 똑같은 안전 검사를 거칩니다. 하네스 전체를 이 앱을 위해 Kotlin으로 직접 작성했으며 LangChain 같은 에이전트 프레임워크는 쓰지 않습니다. 자세한 내용은 **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)**(영어)를 참고하세요.
+모든 판단은 메인 모델(기본 설정은 자동 선택과 빠른 모드)이 내립니다. 긴 목록을 스크롤하며 이름과 가격을 모으는 것 같은 반복 작업은 `delegate` 도구로 가벼운 도우미 모델에게 맡길 수 있고, 도우미도 똑같은 안전 검사를 거칩니다. 하네스 전체를 이 앱을 위해 Kotlin으로 직접 작성했으며 LangChain 같은 에이전트 프레임워크는 쓰지 않습니다. 자세한 내용은 **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)**(영어)를 참고하세요.
 
 ## 안전과 개인정보
 
@@ -210,8 +221,11 @@ PC로 조작하는 에이전트는 연구나 여러 기기를 돌릴 때 좋고,
 ### OpenPhoneUse는 무엇인가요?
 OpenPhoneUse는 AI 에이전트가 사람처럼 휴대폰을 조작하게 해 주는 오픈소스 안드로이드 앱입니다. 안드로이드 접근성 서비스로 화면을 읽고 스크린샷도 함께 보면서, 말로 설명한 작업을 끝내기 위해 누르고, 입력하고, 스크롤하고, 앱을 오갑니다. "computer use"를 안드로이드에, 그것도 폰 안에서 구현한 것입니다.
 
-### 폰 유즈(phone use) 에이전트란 무엇인가요?
-폰 유즈 에이전트는 앱마다 따로 만든 API를 호출하는 대신, 사람처럼 사용자 인터페이스를 조작해서 스마트폰의 작업을 끝내는 AI입니다. 화면을 보고, 동작(누르기, 입력, 스크롤, 앱 열기)을 정하고, 결과를 확인하고, 작업이 끝날 때까지 이를 반복합니다. OpenPhoneUse는 안드로이드 폰 안에서 직접 동작하는 오픈소스 폰 유즈 에이전트입니다.
+### 모바일 유즈(mobile use)와 폰 에이전트란 무엇인가요?
+모바일 유즈는 AI가 사람처럼 휴대폰 화면을 직접 조작하는 방식이고, 폰 유즈(phone use)라고도 합니다. 이 방식으로 일하는 폰 에이전트는 앱마다 따로 만든 API를 호출하는 대신, 사람처럼 사용자 인터페이스를 조작해서 스마트폰의 작업을 끝내는 AI입니다. 화면을 보고, 동작(누르기, 입력, 스크롤, 앱 열기)을 정하고, 결과를 확인하고, 작업이 끝날 때까지 이를 반복합니다. OpenPhoneUse는 안드로이드 폰 안에서 직접 동작하는 오픈소스 폰 에이전트입니다.
+
+### 클릭(Click)과 무엇이 다른가요?
+둘 다 안드로이드에서 모바일 유즈를 하는 AI 앱입니다. OpenPhoneUse는 소스가 공개되어 있고, 자체 서버 없이 직접 고른 AI 모델에 연결합니다. [클릭](https://clickapp.io/)은 구글 플레이에서 설치해 무료(일일 한도)로 쓰는 서비스이고 070 번호로 통화도 합니다. [항목별 비교](https://joungminsung.github.io/OpenPhoneUse/ko/click-vs-openphoneuse/)를 보세요(2026-12-17 기준).
 
 ### 안전한가요?
 OpenPhoneUse는 먼저 묻도록 만든 앱입니다. 결제와 보안 변경은 직접 눌러야 하는 확인 카드를 항상 띄웁니다. 삭제는 직접 요청한 되돌릴 수 있는 항목 하나가 아니면 묻고, 전송은 받는 사람과 내용을 직접 말한 경우가 아니면 묻습니다. 모델은 비밀번호를 입력하지 않고, 웹페이지나 다른 앱의 글이 확인 없는 동작을 일으킬 수 없습니다. 비밀 정보는 안드로이드 키스토어로 암호화합니다. 그래도 실제 폰에서 움직이는 에이전트이니, 중요한 계정에서는 하는 일을 지켜봐 주세요.
@@ -226,7 +240,7 @@ OpenPhoneUse는 ChatGPT 요금제, OpenAI API 키, Claude, Grok, Gemini, 그리�
 - **Claude, Grok, Gemini:** 해당 제공자의 API 키를 붙여 넣습니다.
 - **기타 (OpenAI 호환):** 온라인 서비스(OpenRouter, Groq, Mistral, Together, DeepSeek, Cerebras, Fireworks, Kimi, Z.ai, Qwen, MiniMax, Hugging Face, NVIDIA, SambaNova, DeepInfra, Nebius, SiliconFlow, Cohere, Upstage, CLOVA Studio)나 폰에서 실행하는 서버(Ollama, LM Studio, vLLM, llama.cpp, Jan) 중에서 고르거나 서버 주소를 직접 넣고, 서버가 보여 주는 목록에서 모델을 고릅니다. 로컬 서버는 키가 없어도 됩니다. 모델이 도구 호출을 지원해야 하고, 이미지를 못 읽는 모델이면 모델에 보내는 화면 내용을 텍스트만으로 바꿔 주세요. http 주소는 폰 안의 서버(localhost)만 쓸 수 있고, 그 밖의 서버는 https여야 합니다.
 
-기본값은 GPT-6.2 Sol이 빠른 모드를 켜고 판단하고, 반복적인 화면 작업은 가벼운 도우미 모델이 맡는 구성입니다. 모델, 추론 강도, 빠른 모드는 앱에서 바꿀 수 있습니다. 빠른 모드는 OpenAI API 키와 ChatGPT 요금제에서 쓸 수 있습니다. 모델이나 계정에 따라 거부될 수 있는데, 그러면 앱이 빠른 모드를 빼고 요청합니다.
+ChatGPT 구독과 OpenAI API 키의 자동 모드는 계정 목록에서 지원하는 최신 범용 GPT를 선택합니다. 버전이 같으면 Astra를 우선합니다. 직접 선택한 모델은 제공사별로 저장되며 자동을 다시 선택할 때까지 유지됩니다. 기본적으로 빠른 모드가 켜져 있고, 반복적인 화면 작업은 가벼운 도우미 모델이 맡는 구성입니다. 모델, 추론 강도, 빠른 모드는 앱에서 바꿀 수 있습니다. 빠른 모드는 OpenAI API 키와 ChatGPT 요금제에서 쓸 수 있습니다. 모델이나 계정에 따라 거부될 수 있는데, 그러면 앱이 빠른 모드를 빼고 요청합니다.
 
 ### 얼마나 빠른가요?
 OpenPhoneUse는 31개 과제 벤치마크에서 GPT-6.1 Terra와 빠른 모드로 과제당 중앙값 42초, 전체 45분이 걸렸습니다. 가장 빨리 끝난 과제(사실 확인 질문)는 9초였고, 설정 과제는 27초에서 156초, 리서치 과제는 9초에서 61초 걸렸습니다. 가장 오래 걸린 과제는 2048 게임으로 약 12분이었습니다.
@@ -247,7 +261,7 @@ OpenPhoneUse 앱은 무료이고 MIT 라이선스입니다. 모델 사용료는 
 OpenPhoneUse는 안드로이드 11(API 30) 이상을 지원합니다. 삼성 갤럭시 Z 폴드와 안드로이드 에뮬레이터(API 36)에서 개발하고 테스트했으며, 폴더블용 2분할 화면과 플렉스 모드 레이아웃이 있습니다.
 
 ### LangChain 같은 에이전트 프레임워크를 쓰나요?
-아니요, OpenPhoneUse는 LangChain이나 다른 에이전트 프레임워크를 쓰지 않습니다. 에이전트 루프, 도구, 화면 읽기, 안전 검사, 모델 클라이언트를 모두 이 앱을 위해 Kotlin으로 작성했습니다. OpenAI, Grok, Gemini는 HTTP로 호출하고, Claude는 Anthropic의 Java SDK를 씁니다.
+아니요, OpenPhoneUse는 LangChain이나 다른 에이전트 프레임워크를 쓰지 않습니다. 에이전트 루프, 도구, 화면 읽기, 안전 검사, 모델 클라이언트를 모두 이 앱을 위해 Kotlin으로 작성했습니다. 일반 채팅의 OpenAI, Grok, Gemini는 HTTP로, Gemini Live는 WebSocket으로 호출하고, Claude는 Anthropic의 Java SDK를 씁니다.
 
 ### 도구를 새로 추가하려면 어떻게 하나요?
 OpenPhoneUse에 도구를 추가하려면 `ToolModule` 클래스 하나를 만들고 `ToolRegistry`에 한 줄을 추가하면 됩니다. 다섯 단계는 [기여하기](#기여하기)를 보세요.

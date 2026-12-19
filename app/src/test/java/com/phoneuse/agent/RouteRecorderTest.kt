@@ -245,4 +245,11 @@ class RouteRecorderTest {
         assertNull(RouteRecorder.fill(actions, emptyList()))
         assertEquals(3, RouteRecorder.fill(actions, listOf("a", "b"))!!.jsonArray.size)
     }
+
+    @Test fun guardedStepsCannotBecomeUnguardedRoutes() {
+        val r = RouteRecorder()
+        searchRun(r)
+        r.step(call("batch", """{"actions":[{"tool":"tap","if_visible":"홈","args":{"target":"검색"}}]}"""), home, "1. tap: OK")
+        assertNull(r.route())
+    }
 }

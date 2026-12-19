@@ -1,7 +1,8 @@
 package com.phoneuse.ui.settings
 
 import com.phoneuse.i18n.tr
-import android.content.ActivityNotFoundException
+import com.phoneuse.auth.PlanSignIn
+import com.phoneuse.auth.SignInState
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
@@ -98,7 +99,6 @@ import com.phoneuse.ui.theme.Segmented
 import com.phoneuse.ui.theme.pu
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -245,7 +245,7 @@ fun SettingsScreen(
                 ValueRow(tr("Default model", "기본 모델"), modelValue, onClick = onOpenModelSheet, first = true)
                 if (ModelProviders.supportsFast(account.mode)) SwitchRow(FAST_MODE_LABEL, tr("Faster answers, uses your plan or credits faster", "답이 빨라지고 요금제나 크레딧을 더 빨리 써요"), fast) { v -> scope.launch { settings.setFastMode(v) } }
                 ValueRow(REASONING_EFFORT_LABEL, EFFORT_OPTIONS.first { it.first == effort }.second, onClick = onOpenModelSheet)
-                SwitchRow(tr("Web search", "웹 검색"), tr("Looks things up on the web when needed and shows sources", "필요하면 웹에서 찾아보고 출처를 보여줘요"), webSearch) { v -> scope.launch { settings.setWebSearch(v) } }
+                if (ModelProviders.supportsWebSearch(account.mode)) SwitchRow(tr("Web search", "웹 검색"), tr("Looks things up on the web when needed and shows sources", "필요하면 웹에서 찾아보고 출처를 보여줘요"), webSearch) { v -> scope.launch { settings.setWebSearch(v) } }
                 SubRow(tr("Tone and name", "말투와 호칭"), styleSummary(memory.personalization), onClick = { styleDialog = true })
                 SubRow(
                     tr("Tell me about you", "나에 대해 알려주기"),
@@ -654,20 +654,23 @@ private fun AccountCard(
 ) {
     val c = pu
     val context = LocalContext.current
-    var loginJob by remember { mutableStateOf<Job?>(null) }
+    val login by PlanSignIn.state.collectAsState()
+    val busy = login == SignInState.Waiting || login == SignInState.Verifying
     var error by remember { mutableStateOf<String?>(null) }
     var keyText by remember(account.mode) { mutableStateOf("") }
+    var keyEdited by remember(account.mode) { mutableStateOf(false) }
     var keySaved by remember(account.mode) { mutableStateOf(false) }
     var signingOut by remember { mutableStateOf(false) }
     var planWelcome by rememberSaveable { mutableStateOf(false) }
     val planStore = remember(settings) { com.phoneuse.auth.SettingsPlanStore(settings) }
-    val savedAccounts by androidx.compose.runtime.produceState(emptyList<com.phoneuse.auth.PlanRegistration>(), account, loginJob) {
+    val savedAccounts by androidx.compose.runtime.produceState(emptyList<com.phoneuse.auth.PlanRegistration>(), account, login) {
         // Off the main thread: reading them decrypts with the Keystore.
         value = runCatching { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { planStore.registrations() } }.getOrDefault(value)
     }
     LaunchedEffect(account.mode) {
-        keyText = settings.providerKey(account.mode).first()
-        keySaved = false
+        if (account.mode == AuthMode.COMPATIBLE || account.mode == AuthMode.CHATGPT) return@LaunchedEffect
+        val initialKey = settings.providerKey(account.mode).first()
+        if (!keyEdited) keyText = initialKey
     }
     val openUsage = {
         runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(com.phoneuse.auth.PlanConfig.MANAGE_USAGE_URL))) }
@@ -676,35 +679,14 @@ private fun AccountCard(
     // [chosen] null registers a new account; [consent] asks the signed-in account for the plan permission again.
     val startSignIn: (com.phoneuse.auth.PlanRegistration?, Boolean) -> Unit = { chosen, consent ->
         error = null
-        loginJob = scope.launch {
-            try {
-                val current = if (consent) planStore.load() else null
-                val selected = current?.let { com.phoneuse.auth.PlanRegistration(it.clientId, it.subject, it.email) } ?: chosen
-                val signed = com.phoneuse.auth.PlanLogin(http, planStore).login(selected, consent, current?.idToken) { url ->
-                    try {
-                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-                    } catch (e: ActivityNotFoundException) {
-                        // Ends the sign-in now; otherwise it waits for a callback that can't come until the loopback times out.
-                        throw com.phoneuse.auth.AuthException(tr("Couldn't open the browser", "브라우저를 열 수 없어요"))
-                    }
-                }
-                // A run that started while the browser was up (a routine) doesn't go on under the new sign-in.
-                if (account.chatGptSignedIn) com.phoneuse.app.AppGraph.runner.stop()
-                onAccountChanged()
-                if (signed.canUsePlan && settings.claimPlanWelcome()) planWelcome = true
-                Toast.makeText(context, tr("Signed in", "로그인했어요"), Toast.LENGTH_SHORT).show()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: com.phoneuse.auth.AuthException) {
-                error = e.message ?: tr("Couldn't sign in. Please try again.", "로그인하지 못했어요. 다시 시도해 주세요.")
-            } catch (e: Exception) {
-                error = tr("Couldn't sign in. Please try again.", "로그인하지 못했어요. 다시 시도해 주세요.")
-            } finally {
-                loginJob = null
-            }
-        }
+        PlanSignIn.start(chosen, consent)
     }
 
+    LaunchedEffect(account.chatGptSignedIn, account.planEnabled, account.mode) {
+        if (account.mode == AuthMode.CHATGPT && account.chatGptSignedIn && account.planEnabled &&
+            settings.claimPlanWelcome()
+        ) planWelcome = true
+    }
     if (planWelcome) {
         AlertDialog(
             onDismissRequest = { planWelcome = false },
@@ -734,7 +716,9 @@ private fun AccountCard(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         val choose: (AuthMode) -> Unit = { mode ->
-            scope.launch {
+            if (busy || signingOut) {
+                Toast.makeText(context, tr("Finish or cancel sign-in first", "로그인을 마치거나 취소한 뒤 변경해 주세요"), Toast.LENGTH_SHORT).show()
+            } else scope.launch {
                 settings.setAuthMode(mode)
                 onAccountChanged()
             }
@@ -753,12 +737,17 @@ private fun AccountCard(
         )
         when (account.mode) {
             AuthMode.CHATGPT -> {
-                if (loginJob != null) {
+                if (busy) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         CircularProgressIndicator(Modifier.size(18.dp), color = c.text, strokeWidth = 2.dp)
                         Spacer(Modifier.width(10.dp))
-                        Text(tr("Approve in the browser on this phone, then return here. If access is denied, check the account and workspace.", "이 기기의 브라우저에서 승인 후 앱으로 돌아오세요. 접근이 거부되면 계정과 워크스페이스를 확인해 주세요."), Modifier.weight(1f), fontSize = 14.sp, color = c.text2)
-                        PuButton(tr("Cancel", "취소"), { loginJob?.cancel() }, kind = ButtonKind.OUTLINE, height = 40.dp, radius = 12.dp, fontSize = 14)
+                        val waiting = login == SignInState.Waiting
+                        Text(
+                            if (waiting) tr("Waiting for browser approval. Use the same phone profile for both apps.", "브라우저 승인을 기다리고 있어요. 앱과 브라우저를 같은 프로필에서 열어 주세요.")
+                            else tr("Verifying your sign-in…", "로그인을 확인하고 있어요…"),
+                            Modifier.weight(1f), fontSize = 14.sp, color = c.text2,
+                        )
+                        if (waiting) PuButton(tr("Cancel", "취소"), PlanSignIn::cancel, kind = ButtonKind.OUTLINE, height = 40.dp, radius = 12.dp, fontSize = 14)
                     }
                 } else if (account.chatGptSignedIn) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -818,8 +807,15 @@ private fun AccountCard(
                 } else {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(tr("ChatGPT account", "ChatGPT 계정"), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = c.text)
-                        Text(tr("Use your ChatGPT plan: the AI requests of this app use the usage included in your ChatGPT plan, managed in ChatGPT settings. You sign in in the browser.", "ChatGPT 요금제 사용: 이 앱의 AI 요청은 ChatGPT 요금제에 포함된 사용량을 쓰고, ChatGPT 설정에서 관리해요. 브라우저에서 로그인해요.") + " " + backgroundUseNote(), fontSize = 12.5.sp, lineHeight = 18.sp, color = c.textSub)
+                        Text(tr("Use your ChatGPT plan: the AI requests of this app use the usage included in your ChatGPT plan, managed in ChatGPT settings. After browser approval, the app reopens to verify sign-in.", "ChatGPT 요금제 사용: 이 앱의 AI 요청은 ChatGPT 요금제에 포함된 사용량을 쓰고, ChatGPT 설정에서 관리해요. 브라우저에서 승인하면 앱으로 돌아와 로그인을 확인해요.") + " " + backgroundUseNote(), fontSize = 12.5.sp, lineHeight = 18.sp, color = c.textSub)
                     }
+                    val secondaryProfile = remember(context) {
+                        android.os.Build.VERSION.SDK_INT >= 33 && context.getSystemService(android.os.UserManager::class.java).isProfile
+                    }
+                    if (secondaryProfile) Text(
+                        tr("This app is in a separate phone profile. If approval times out, open the app and browser in the same profile.", "별도 프로필에서 실행 중이에요. 승인 후 시간이 초과되면 앱과 브라우저를 같은 프로필에서 열어 주세요."),
+                        fontSize = 13.sp, lineHeight = 19.sp, color = c.text2,
+                    )
                     // A saved account signs in under its own registration; any other account registers its own.
                     for (saved in savedAccounts) {
                         PuButton(tr("Continue with ChatGPT", "ChatGPT로 계속하기") + " · " + saved.label(savedAccounts), { startSignIn(saved, false) }, Modifier.fillMaxWidth())
@@ -835,7 +831,7 @@ private fun AccountCard(
                         fontSize = 12.5.sp, lineHeight = 18.sp, color = c.textSub,
                     )
                 }
-                error?.let { Text(it, fontSize = 12.5.sp, color = c.danger) }
+                ((login as? SignInState.Failed)?.message ?: error)?.let { Text(it, fontSize = 13.sp, color = c.danger) }
             }
             AuthMode.COMPATIBLE -> CompatibleServerFields(settings, account, scope, onAccountChanged)
             AuthMode.API_KEY, AuthMode.CLAUDE, AuthMode.GROK, AuthMode.GEMINI -> {
@@ -858,7 +854,7 @@ private fun AccountCard(
                         if (keyText.isEmpty()) Text(ModelProviders.keyHint(account.mode), fontSize = 15.sp, color = c.textSub)
                         BasicTextField(
                             keyText,
-                            { keyText = it; keySaved = false },
+                            { keyEdited = true; keyText = it; keySaved = false },
                             singleLine = true,
                             visualTransformation = PasswordVisualTransformation(),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
@@ -895,8 +891,11 @@ private fun CompatibleServerFields(settings: SettingsStore, account: AccountInfo
     var saved by remember { mutableStateOf(false) }
     var urlError by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) {
-        urlText = settings.compatibleBaseUrl.first()
-        keyText = settings.providerKey(AuthMode.COMPATIBLE).first()
+        val (url, key) = settings.compatibleCredentials()
+        if (urlText == account.compatibleBaseUrl && keyText.isEmpty()) {
+            urlText = url
+            keyText = key
+        }
     }
     val preset = com.phoneuse.app.CompatibleEndpoints.PRESETS.firstOrNull { it.baseUrl == urlText.trim() }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {

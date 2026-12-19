@@ -21,6 +21,7 @@ aboutlibraries = "15.3.0"
 webrtc = "150.7871.10"
 
 [libraries]
+browser = { module = "androidx.browser:browser", version = "1.10.0" }
 compose-bom = { module = "androidx.compose:compose-bom", version.ref = "composeBom" }
 compose-ui = { module = "androidx.compose.ui:ui" }
 compose-foundation = { module = "androidx.compose.foundation:foundation" }

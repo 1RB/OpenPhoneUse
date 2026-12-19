@@ -108,7 +108,7 @@ fun rememberCardActionRunner(onPrompt: (String) -> Unit): (CardAction) -> Unit {
     // The caller's lambda is new on every recomposition; read the latest one instead of re-keying.
     val prompt by rememberUpdatedState(onPrompt)
     // Saveable: if the process dies while the system dialog is up, the result still finds its request.
-    var pending by rememberSaveable { mutableStateOf<ArrayList<String>?>(null) }
+    var pending by rememberSaveable { mutableStateOf<List<String>?>(null) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
         val asked = PermissionFlow.restore(pending) ?: return@rememberLauncherForActivityResult
         pending = null

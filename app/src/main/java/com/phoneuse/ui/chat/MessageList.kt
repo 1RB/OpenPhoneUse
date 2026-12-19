@@ -36,7 +36,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -96,13 +95,13 @@ internal data class MessageRow(val key: String, val message: ChatMessage?)
 
 /** The live reply and the answer that replaces it share the request's key, including after recreation. */
 internal fun messageRows(messages: List<ChatMessage>, live: Boolean): List<MessageRow> = buildList {
-    var requestId: Long? = null
+    var request: ChatMessage? = null
     for (message in messages) {
-        val key = if (message.role == MessageRole.ASSISTANT && requestId != null) "reply-$requestId" else "message-${message.id}"
+        val key = if (message.role == MessageRole.ASSISTANT && request?.conversationId == message.conversationId) "reply-${request.id}" else "message-${message.id}"
         add(MessageRow(key, message))
-        requestId = message.id.takeIf { message.role == MessageRole.USER }
+        request = message.takeIf { message.role == MessageRole.USER }
     }
-    if (live && requestId != null) add(MessageRow("reply-$requestId", null))
+    if (live && request != null) add(MessageRow("reply-${request.id}", null))
 }.asReversed()
 
 /**
@@ -117,6 +116,10 @@ fun MessageList(
     liveSteps: List<StepLog>,
     state: LazyListState,
     modifier: Modifier = Modifier,
+    current: Long? = null,
+    titles: Map<Long, String> = emptyMap(),
+    onContinue: ((Long) -> Unit)? = null,
+    onOlder: (() -> Unit)? = null,
     onCardPrompt: (String) -> Unit = {},
     liveWebSearch: ReplyExtras = ReplyExtras.NONE,
     /** Ids of the memories that still exist (null until known); a "기억했어요" line whose memory is gone shows as undone. */
@@ -128,9 +131,15 @@ fun MessageList(
     /** The card the unfolded result pane shows (PaneCard.key); it is not repeated in the conversation. */
     paneCardKey: String? = null,
 ) {
-    val onCardAction = rememberCardActionRunner(onCardPrompt)
+    val context = LocalContext.current
+    val onCardAction = key(current) { rememberCardActionRunner(onCardPrompt) }
+    val inactive: (CardAction) -> Unit = {
+        Toast.makeText(context, tr("Continue this topic to use its card", "이 주제를 이어가면 카드를 쓸 수 있어요"), Toast.LENGTH_SHORT).show()
+    }
     // Prompt buttons work only on the newest card of their kind (CardStaleness).
-    val superseded = remember(messages) { com.phoneuse.cards.CardStaleness.superseded(messages) }
+    val superseded = remember(messages, current) {
+        com.phoneuse.cards.CardStaleness.superseded(messages.filter { it.conversationId == current })
+    }
     val diagnosticControls = com.phoneuse.chat.diagnosticsEnabled(androidx.compose.ui.platform.LocalContext.current)
     val rows = remember(messages, live) { messageRows(messages, live) }
     LazyColumn(
@@ -140,20 +149,43 @@ fun MessageList(
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.Bottom),
     ) {
-        items(rows, key = { it.key }) { row ->
-            val m = row.message
-            if (m?.role == MessageRole.USER) {
-                UserMessage(m)
-            } else {
-                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    val steps = m?.steps ?: liveSteps
-                    // The runner may clear its live rows before the database publishes the saved reply.
-                    val panelState = rememberSaveableStateHolder()
-                    if (steps.isNotEmpty()) panelState.SaveableStateProvider("steps") { StepsPanel(steps, live = m == null, diagnosticControls) }
-                    if (diagnosticControls && m != null) RunExportButton(messages, m)
-                    if (m == null) LiveAnswer(streaming, liveWebSearch)
-                    else AssistantMessage(m, onCardAction, memoryIds, onForgetMemory, onOpenMemory, memoryTexts, onRestoreMemory, paneCardKey, superseded)
+        items(rows.size, key = { rows[it].key }) { index ->
+            val m = rows[index].message
+            val older = rows.getOrNull(index + 1)?.message
+            Column(Modifier.fillMaxWidth()) {
+                if (m != null && m.conversationId != current && m.conversationId != older?.conversationId && onContinue != null) {
+                    val title = titles[m.conversationId].orEmpty().ifBlank { tr("This topic", "이 주제") }
+                    Row(
+                        Modifier.fillMaxWidth().clickable(role = Role.Button) { onContinue(m.conversationId) }
+                            .heightIn(min = 48.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(title, Modifier.weight(1f), color = pu.textSub, fontSize = 13.sp,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(tr("Continue topic", "이어가기"), color = pu.accentText, fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium)
+                    }
                 }
+                if (m?.role == MessageRole.USER) {
+                    UserMessage(m)
+                } else {
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        val steps = m?.steps ?: liveSteps
+                        // The runner may clear its live rows before the database publishes the saved reply.
+                        val panelState = rememberSaveableStateHolder()
+                        if (steps.isNotEmpty()) panelState.SaveableStateProvider("steps") { StepsPanel(steps, live = m == null, diagnosticControls) }
+                        if (diagnosticControls && m != null) RunExportButton(messages.filter { it.conversationId == m.conversationId }, m)
+                        if (m == null) LiveAnswer(streaming, liveWebSearch)
+                        else AssistantMessage(m, if (m.conversationId == current) onCardAction else inactive, memoryIds, onForgetMemory, onOpenMemory, memoryTexts, onRestoreMemory, paneCardKey, superseded)
+                    }
+                }
+            }
+        }
+        if (onOlder != null) item(key = "older") {
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Text(tr("Earlier messages", "이전 대화 더 보기"), color = pu.textSub, fontSize = 14.sp,
+                    modifier = Modifier.clickable(role = Role.Button, onClick = onOlder).padding(14.dp))
             }
         }
     }

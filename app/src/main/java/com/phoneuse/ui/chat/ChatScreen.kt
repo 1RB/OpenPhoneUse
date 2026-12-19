@@ -37,6 +37,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -83,7 +84,7 @@ enum class ChatPaneLayout {
 }
 
 /**
- * The chat screen: top bar (☰, model chip, 새 대화), the home screen or the conversation,
+ * The chat screen: top bar, Today, the timeline or one focused topic,
  * a question card when the agent asks, and the composer. Lays itself out above the keyboard.
  * The composer draft ([input]) is owned by the caller so it survives moving between layouts (fold/unfold).
  */
@@ -114,9 +115,17 @@ fun ChatScreen(
     paneState: ChatPaneState = remember { ChatPaneState() },
 ) {
     val c = pu
-    val messages by vm.messages.collectAsState()
+    val topic by vm.messages.collectAsState()
+    val timeline by vm.timeline.collectAsState()
+    val view by vm.view.collectAsState()
+    val detail = view == ChatView.TOPIC
+    val progress = layout == ChatPaneLayout.PROGRESS
+    val unified = !progress && !detail
+    val messages = if (unified) timeline.messages else topic.takeIf { it.lastOrNull()?.conversationId == current }.orEmpty()
     val conversations by vm.conversations.collectAsState()
-    val live by vm.live.collectAsState()
+    val titles = remember(conversations) { conversations.associate { it.id to it.title } }
+    val topicLive by vm.live.collectAsState()
+    val live = topicLive && messages.lastOrNull()?.conversationId == current && messages.lastOrNull()?.id == topic.lastOrNull()?.id
     val running by vm.running.collectAsState()
     val runningHere by vm.runningHere.collectAsState()
     val active by vm.activeConversation.collectAsState()
@@ -133,17 +142,17 @@ fun ChatScreen(
     val store = remember { AttachmentStore(context) }
     var attachOpen by paneState::attachOpen
     val focus = remember { FocusRequester() }
-    var focusRequest by remember { mutableStateOf(0) }
+    var focusRequest by remember { mutableIntStateOf(0) }
     LaunchedEffect(focusRequest) {
         if (focusRequest > 0) runCatching { focus.requestFocus() }
     }
 
-    val home = current == null && messages.isEmpty()
-    val listState = paneState.listState(current)
+    val home = current == null && (messages.isEmpty() || view == ChatView.TODAY)
+    val listState = paneState.listState(if (unified) null else current)
     // Newest content is item 0 of the reversed list. The list keeps its position by item key, so a new
     // message would land below the screen: follow new messages and the start/end of a live answer.
     // Only for a change: coming back from flex mode keeps the position the user scrolled to.
-    val followKey = Triple(current, messages.lastOrNull()?.id, live)
+    val followKey = Triple(if (unified) null else current, messages.lastOrNull()?.id, live)
     val reveal = paneState.reveal
     LaunchedEffect(followKey, reveal) {
         if (paneState.follow.shouldFollow(followKey) && !home) listState.animateScrollToItem(0)
@@ -177,12 +186,42 @@ fun ChatScreen(
         }
     }
 
-    val progress = layout == ChatPaneLayout.PROGRESS
     Column(modifier.fillMaxSize().background(c.bg)) {
         if (progress) {
             ProgressHeader(onStop = { vm.stop() })
         } else {
             TopBar(model, fast, showMenuButton, onMenu, onModelChip, onSkydive, onNewChat = onNewChat)
+            if (timeline.messages.isNotEmpty()) {
+                val title = titles[current].orEmpty()
+                Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        when {
+                            home -> tr("Today", "오늘")
+                            current == null -> tr("New topic", "새 주제")
+                            detail -> title
+                            else -> tr("Continuing · $title", "이어가는 중 · $title")
+                        },
+                        modifier = Modifier.weight(1f), color = c.textSub, fontSize = 13.sp,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        when {
+                            home || detail -> tr("All messages", "전체 대화")
+                            current != null -> tr("View topic", "주제 보기")
+                            else -> tr("Today", "오늘")
+                        },
+                        color = c.text, fontSize = 13.sp, fontWeight = FontWeight.Medium,
+                        modifier = Modifier.clickable(role = Role.Button) {
+                            when {
+                                detail -> vm.showTimeline()
+                                current != null -> vm.select(current)
+                                home -> vm.showTimeline()
+                                else -> vm.showToday()
+                            }
+                        }.padding(vertical = 12.dp),
+                    )
+                }
+            }
         }
 
         Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -192,16 +231,20 @@ fun ChatScreen(
                 MessageList(
                     if (progress) FoldLayoutPolicy.latestExchange(messages) else messages,
                     live, streaming, liveSteps, listState, Modifier.fillMaxSize(),
+                    current = current,
+                    titles = titles,
+                    onContinue = if (unified && !running && anyCard == null) ({ id -> vm.continueTopic(id) }) else null,
+                    onOlder = if (unified && timeline.hasOlder) vm::loadOlder else null,
                     liveWebSearch = liveWebSearch,
                     memoryIds = memoryIds,
                     onForgetMemory = onForgetMemory,
                     memoryTexts = memoryTexts,
                     onRestoreMemory = onRestoreMemory,
                     onOpenMemory = onOpenMemory,
-                    paneCardKey = if (layout == ChatPaneLayout.BESIDE_RESULT) FoldLayoutPolicy.resultCard(messages)?.key else null,
+                    paneCardKey = if (layout == ChatPaneLayout.BESIDE_RESULT) FoldLayoutPolicy.resultCard(topic)?.key else null,
                     // A card button that needs the agent sends its text as the next message here.
                     onCardPrompt = { text ->
-                        if (!vm.sendCardPrompt(text)) Toast.makeText(context, tr("You can do that when the current task finishes", "지금 작업이 끝나면 할 수 있어요"), Toast.LENGTH_SHORT).show()
+                        if (!vm.sendCardPrompt(text, current)) Toast.makeText(context, tr("You can do that when the current task finishes", "지금 작업이 끝나면 할 수 있어요"), Toast.LENGTH_SHORT).show()
                     },
                 )
             }
@@ -224,7 +267,7 @@ fun ChatScreen(
                 card?.let { shown = it }
                 shown?.let { ChatCardView(it, onAnswer = { id, text -> vm.answer(id, text) }) }
             }
-            if (running && !runningHere) {
+            if (running && !runningHere && active != null) {
                 OtherRunBanner(asking = anyCard != null && card == null, onShow = { active?.let { vm.select(it) } })
             }
             if (pending.isNotEmpty() || attach.busy()) {
@@ -313,7 +356,8 @@ private fun TopBar(
             }
         }
         if (onSkydive != null) SkydiveButton(onSkydive)
-        IconBtn(PuIcons.Plus, tr("New chat", "새 대화"), onNewChat)
+        com.phoneuse.live.LiveButton()
+        IconBtn(PuIcons.Plus, tr("New topic", "새 주제"), onNewChat)
     }
 }
 

@@ -29,13 +29,17 @@ private val batchActions = buildJsonObject {
             "A step that names an element uses args.index (on the screen you saw) or " +
             "args.target, the element's visible label (button text, tab name, field hint). target works on screens " +
             "you have not seen yet: the step waits up to 3 s for the label to appear, so one batch can run through " +
-            "several screens. A step that pays, sends, deletes or changes a setting carries risk and effect in its " +
+            "several screens. type_text by target requires a unique exact editable label. A step that pays, sends, deletes or changes a setting carries risk and effect in its " +
             "args like the single tool. Stops where a target never appears, an index is gone or a step fails, and " +
             "returns the screen there.",
     )
     putJsonObject("items") {
         put("type", "object")
         putJsonObject("properties") {
+            putJsonObject("if_visible") {
+                put("type", "string")
+                put("description", "Only for tap by args.target. Both this screen label and the target must match uniquely and exactly or the batch stops.")
+            }
             putJsonObject("tool") { put("type", "string") }
             putJsonObject("args") { put("type", "object") }
         }
@@ -149,7 +153,7 @@ internal object ScreenToolSpecs {
         ),
         ToolSpec(
             "open_app",
-            "Open an app by package name, or by a part of its label.",
+            "Switch apps by package or a unique app label. Resume a visited app with fresh=false, including the app on the initial screen.",
             schema(
                 props = mapOf(
                     "package" to prop("string", "Package name."),

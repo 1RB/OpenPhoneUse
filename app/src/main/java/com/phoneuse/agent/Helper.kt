@@ -18,7 +18,7 @@ import kotlinx.serialization.json.putJsonObject
 /**
  * The fast helper behind the main model's `delegate` tool: a lighter model (Luna) does one mechanical, bounded
  * piece of phone work — scrolling a list and collecting its items, paging through results, repeating taps — and
- * reports back. The main model (Terra) keeps every judgement: it plans, reads the report and answers. The helper
+ * reports back. The main model keeps every judgement: it plans, reads the report and answers. The helper
  * acts through the same [ToolExecutor], so every risk check, confirmation and taint rule applies unchanged.
  * It keeps its own reasoning and a journal of screens between steps and judges its own progress; a model error or a
  * declined confirmation ends it early, and its step limit is the only fixed stop. Either way the main model gets the screen.
@@ -68,10 +68,9 @@ class Helper(private val model: ModelClient, private val executor: ToolExecutor)
         val tools = executor.specs.filter { it.name in TOOLS }.map(::withoutClaim) + REPORT
         var scrolls = 0
         var lastText: String? = null
+        fun stopped(steps: Int) = Result(false, "stopped: the user sent a new instruction; last note: ${lastText ?: "none"}", current, scrolls, steps)
         for (step in 1..maxSteps) {
-            if (interrupted()) {
-                return Result(false, "stopped: the user sent a new instruction; last note: ${lastText ?: "none"}", current, scrolls, step - 1)
-            }
+            if (interrupted()) return stopped(step - 1)
             // Told before its last call, so what it collected is reported instead of lost at the step limit.
             if (step == maxSteps && maxSteps > 1) input += InputItem.UserText(LAST_STEP)
             val turn = try {
@@ -83,6 +82,7 @@ class Helper(private val model: ModelClient, private val executor: ToolExecutor)
                 return Result(false, "helper unavailable (${e.message}); do this yourself", current, scrolls, step - 1)
             }
             turn.usage?.let { onUsage(it) }
+            if (interrupted()) return stopped(step)
             // A reference is for the turn right after an action. The helper is never sent one, so its own turn spends it.
             observations.clear()
             input += turn.reasoning

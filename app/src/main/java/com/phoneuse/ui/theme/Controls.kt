@@ -37,6 +37,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -119,7 +120,7 @@ fun PuSwitch(
     ) {
         Box(
             Modifier
-                .offset(x = x, y = 3.dp)
+                .offset { IntOffset(x.roundToPx(), 3.dp.roundToPx()) }
                 .size(knob)
                 .clip(CircleShape)
                 .background(if (checked) pu.onPrimary else Color.White),

@@ -221,9 +221,44 @@ class ChatDbSchemaTest {
         }
     }
 
+    @Test fun timelineMigratesTenThousandRowsAndSeeksThroughTimestampTies() {
+        db().use { c ->
+            c.exec(*v2.toTypedArray())
+            c.exec(*ChatDbSchema.migrations(2, 9).toTypedArray())
+            c.exec("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i<10000) " +
+                "INSERT INTO messages(conversation_id,role,text,steps_json,created_at) SELECT i%2+1,'USER','test','[]',i/100 FROM n")
+            c.exec(*ChatDbSchema.migrations(9, 11).toTypedArray())
+            assertEquals(listOf(10000L), c.longs("SELECT count(*) FROM messages"))
+            val anchor = TimelineCursor(99, 9961)
+            val query = TimelineSql.window(anchor)
+            val bind = TimelineSql.args(anchor) + TimelineSql.args(anchor)
+            assertEquals((10000L downTo 9920L).toList(), c.longs(query, *bind))
+            c.exec("INSERT INTO messages(conversation_id,role,text,steps_json,created_at) VALUES(1,'USER','late','[]',100)",
+                "DELETE FROM messages WHERE id = 9961")
+            assertEquals((10001L downTo 9920L).filter { it != 9961L }, c.longs(query, *bind))
+            val ids = mutableListOf<Long>()
+            var cursor: TimelineCursor? = null
+            repeat(250) {
+                val query = TimelineSql.page(cursor)
+                val page = c.longs(query, *TimelineSql.args(cursor))
+                assertEquals(if (it == 249) 40 else 41, page.size)
+                ids += page.take(40)
+                cursor = TimelineCursor(ids.last() / 100, ids.last())
+            }
+            assertEquals((10001L downTo 1L).filter { it != 9961L }, ids)
+            c.createStatement().use { st ->
+                st.executeQuery("EXPLAIN QUERY PLAN " + TimelineSql.page(cursor)).use { result ->
+                    assertTrue(result.next())
+                    val plan = result.getString(4)
+                    assertTrue(plan, "idx_messages_timeline" in plan && "SEARCH" in plan)
+                }
+            }
+        }
+    }
+
     @Test
     fun freshSchemaMatchesMigratedOne() {
-        assertEquals(10, ChatDbSchema.VERSION)
+        assertEquals(11, ChatDbSchema.VERSION)
         val messages = ChatDbSchema.create.single { it.startsWith("CREATE TABLE messages") }
         assertTrue(messages, "cards_json TEXT" in messages)
         assertTrue(messages, "steps_json TEXT NOT NULL" in messages)
@@ -234,7 +269,7 @@ class ChatDbSchemaTest {
         }
         val migrated = db().use { c ->
             c.exec(*v2.toTypedArray())
-            c.exec(*ChatDbSchema.migrations(2, 10).toTypedArray())
+            c.exec(*ChatDbSchema.migrations(2, ChatDbSchema.VERSION).toTypedArray())
             c.schema()
         }
         assertEquals(fresh, migrated)

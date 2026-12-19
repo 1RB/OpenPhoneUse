@@ -119,7 +119,7 @@ class OpenAiResponsesClient(
         verbosity: String?,
         carryReasoning: Boolean,
         searchSources: Boolean,
-    ): String =
+    ): JsonObject =
         buildJsonObject {
             put("model", options.model)
             put("instructions", instructions)
@@ -152,7 +152,7 @@ class OpenAiResponsesClient(
             if (!off("prompt_cache_key")) options.promptCacheKey?.let { put("prompt_cache_key", it) }
             if (!off("text")) verbosity?.let { v -> put("text", buildJsonObject { put("verbosity", v) }) }
             if (options.fast && !off("service_tier")) put("service_tier", "priority")
-        }.toString()
+        }
 
     private fun verbosityKey() = auth.baseUrl + "|" + options.model
 
@@ -199,8 +199,76 @@ class OpenAiResponsesClient(
         null
     }
 
+    private var socket: ResponsesSocket? = null
+    private var socketDisabled = false
+    internal var standby: SocketStandby? = null
+    private var prepared = false
+    private var completedTurn = false
+
+    override fun endRun() {
+        val last = socket ?: return
+        closeSocket()
+        if (completedTurn) standby?.prepare(streamHttp, last.request)
+    }
+
+    private fun closeSocket() {
+        socket?.close()
+        socket = null
+        prepared = false
+    }
+
+    private suspend fun socketTurn(request: Request, body: JsonObject, listener: Listener): ModelTurn? {
+        if (socket?.request?.headers != request.headers) closeSocket()
+        val session = socket ?: run {
+            val ready = standby?.take(request)
+            prepared = ready != null
+            (ready ?: ResponsesSocket(streamHttp, request)).also { socket = it }
+        }
+        var completed = false
+        try {
+            val delta = session.start(body)
+            while (true) {
+                val data = session.receive()
+                currentCoroutineContext().ensureActive()
+                if (listener.firstByteNs == 0L) listener.firstByteNs = System.nanoTime()
+                val event = try {
+                    json.parseToJsonElement(data).jsonObject
+                } catch (_: IllegalArgumentException) {
+                    throw IOException("Invalid response frame")
+                }
+                val type = (event["type"] as? JsonPrimitive)?.contentOrNull
+                val turn = handleEvent(SseEvent(type, data), listener) ?: continue
+                val response = event["response"] as? JsonObject
+                val id = (response?.get("id") as? JsonPrimitive)?.contentOrNull
+                // Multiple calls are interleaved with their outputs in our history, not on the server.
+                if (type == "response.completed" && id != null && turn.calls.size == 1 &&
+                    turn.text == null && turn.searches.isEmpty()) {
+                    session.remember(id, body, (turn.reasoning + turn.calls).map { it.toJson() })
+                }
+                completed = true
+                completedTurn = type == "response.completed"
+                val transport = if (delta) "ws-delta" else if (prepared) "ws-ready" else "ws"
+                prepared = false
+                return timed(turn, listener).copy(transport = transport)
+            }
+        } catch (e: IOException) {
+            currentCoroutineContext().ensureActive()
+            if (listener.firstOutputNs != 0L) {
+                throw ModelException(null, "WebSocket interrupted", afterOutput = true, failure = ModelFailure.NETWORK)
+            }
+        } catch (e: ModelException) {
+            if (e.afterOutput || e.code !in setOf("previous_response_not_found", "unsupported_parameter",
+                    UNSUPPORTED_CAPABILITY, "unsupported_capability", "websocket_connection_limit_reached", "invalid_request_error")) throw e
+        } finally {
+            // A cancelled speculative request must never leak frames into the next turn.
+            if (!completed) closeSocket()
+        }
+        socketDisabled = true
+        return null
+    }
+
     private suspend fun send(
-        body: String,
+        body: JsonObject,
         onTextDelta: (String) -> Unit,
         onSearch: (WebSearchCall) -> Unit,
     ): ModelTurn {
@@ -208,11 +276,17 @@ class OpenAiResponsesClient(
         while (true) {
             val builder = Request.Builder()
                 .url(auth.baseUrl + "responses")
-                .post(body.toRequestBody(JSON_MEDIA_TYPE))
             val sent = auth.headers()
             sent.forEach { (k, v) -> builder.header(k, v) }
             try {
-                return withContext(Dispatchers.IO) { cancellable(builder.build(), Listener(onTextDelta, onSearch)) }
+                return withContext(Dispatchers.IO) {
+                    val listener = Listener(onTextDelta, onSearch, coroutineContext[LaunchObserver])
+                    if (options.useSocket && !socketDisabled) {
+                        socketTurn(builder.build(), body, listener)?.let { return@withContext it }
+                    }
+                    val post = builder.post(body.toString().toRequestBody(JSON_MEDIA_TYPE)).build()
+                    cancellable(post, listener).copy(transport = "sse")
+                }
             } catch (e: ModelException) {
                 if (auth.planUsage) planFailure(e)?.let {
                     if (it.code == ModelException.PLAN_USAGE_LIMIT) auth.onUsageLimit()
@@ -227,7 +301,8 @@ class OpenAiResponsesClient(
     }
 
     /** Per-request callbacks; reports each `web_search_call` item once. Also notes when output first came. */
-    private class Listener(val onTextDelta: (String) -> Unit, private val onSearch: (WebSearchCall) -> Unit) {
+    private class Listener(val onTextDelta: (String) -> Unit, private val onSearch: (WebSearchCall) -> Unit, observer: LaunchObserver?) {
+        val decoder = observer?.let { StreamedLaunch.Decoder(it) }
         private val reported = HashSet<String>()
         /** Items from `output_item.done`, in order: a stream may complete with an empty `output`. */
         val doneItems = ArrayList<JsonElement>()
@@ -312,11 +387,15 @@ class OpenAiResponsesClient(
                 listener.output()
                 if (!delta.isNullOrEmpty()) listener.onTextDelta(delta)
             }
+            "response.function_call_arguments.delta" -> listener.decoder?.let { decoder ->
+                runCatching { json.parseToJsonElement(event.data) as? JsonObject }.getOrNull()?.let(decoder::append)
+            }
             "response.output_item.added", "response.output_item.done" -> {
                 listener.output()
                 val item = runCatching {
                     json.parseToJsonElement(event.data).jsonObject["item"] as? JsonObject
                 }.getOrNull()
+                if (item != null && type == "response.output_item.added") listener.decoder?.item(item)
                 item?.let(WebSearch::parseCall)?.let { listener.search(it, done = type == "response.output_item.done") }
                 if (item != null && type == "response.output_item.done") listener.doneItems += item
             }

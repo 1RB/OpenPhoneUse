@@ -46,7 +46,7 @@ class ChatCompletionsClientTest {
     @Test fun geminiAndCompatibleBackendsForwardTheirOwnKeyToChatPosts() = runBlocking {
         for (mode in listOf(com.phoneuse.app.AuthMode.GEMINI, com.phoneuse.app.AuthMode.COMPATIBLE)) {
             val key = "sample-" + mode.name
-            val backend = com.phoneuse.app.ModelBackend.Chat(mode, endpoint(), key)
+            val backend = com.phoneuse.app.ModelBackend.Chat(com.phoneuse.app.ModelSelection(mode, "test", null), endpoint(), key)
             val model = backend.client(ModelOptions("gemini-test", fast = false, effort = "low"), http)
             server.enqueue(sse("""{"choices":[{"delta":{"content":"ok"},"finish_reason":"stop"}]}"""))
             model.next("be helpful", listOf(InputItem.UserText("hello")), listOf(tool)) {}

@@ -8,6 +8,7 @@ on:
     branches: [main]
     paths:
       - docs/index.html
+      - docs/ko/**
       - docs/sitemap.xml
       - docs/robots.txt
       - docs/llms.txt
@@ -40,11 +41,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Collect the site
         run: |
-          mkdir -p site/media/en
+          mkdir -p site/media/en site/media/ko
           cp docs/index.html docs/sitemap.xml docs/robots.txt docs/llms.txt site/
+          cp -r docs/ko site/
           cp -r docs/media/brand site/media/
           cp docs/media/icon.png site/media/
           cp docs/media/en/hero.png site/media/en/
+          cp docs/media/ko/hero.png site/media/ko/
           touch site/.nojekyll
       - name: Download badge
         env:

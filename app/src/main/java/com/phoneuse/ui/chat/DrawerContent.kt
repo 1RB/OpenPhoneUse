@@ -95,7 +95,7 @@ fun DrawerContent(
             ) {
                 Icon(PuIcons.Plus, null, tint = c.text, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
-                Text(tr("New chat", "새 대화"), fontSize = 14.sp, fontWeight = FontWeight.Medium, color = c.text)
+                Text(tr("New topic", "새 주제"), fontSize = 14.sp, fontWeight = FontWeight.Medium, color = c.text)
             }
         }
 

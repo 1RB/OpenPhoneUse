@@ -79,6 +79,7 @@ sealed class ActionFact(
     }
 
     class Native(private val outcome: PhoneOutcome) : ActionFact(unverified = outcome.unverified) {
+        internal val volumePercent get() = outcome.volumePercent.takeIf { outcome.volumeMatched }
         override fun detail() = outcome.text
     }
 

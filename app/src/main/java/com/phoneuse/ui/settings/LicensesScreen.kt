@@ -28,7 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -47,13 +47,13 @@ import kotlinx.coroutines.withContext
 @Composable
 internal fun LicensesPage(onBack: () -> Unit, modifier: Modifier) {
     val c = pu
-    val context = LocalContext.current
+    val resources = LocalResources.current
     // null while loading; an empty list also covers a file that could not be read.
     var notices by remember { mutableStateOf<LicenseNotices?>(null) }
-    LaunchedEffect(Unit) {
+    LaunchedEffect(resources) {
         notices = withContext(Dispatchers.IO) {
             try {
-                fun raw(id: Int) = context.resources.openRawResource(id).bufferedReader().use { it.readText() }
+                fun raw(id: Int) = resources.openRawResource(id).bufferedReader().use { it.readText() }
                 Licenses.withFreefall(Licenses.parse(raw(R.raw.aboutlibraries)), raw(R.raw.license_freefall))
             } catch (e: Exception) {
                 LicenseNotices(emptyList(), emptyList())

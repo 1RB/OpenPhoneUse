@@ -39,7 +39,7 @@
 
 ## 替你操作手机的 Android AI 智能体
 
-只需自然说出你的需求。例如：*“帮我做好睡前准备：开启深色模式、设置一个早上 6:30 的闹钟，再打开勿扰模式。”* OpenPhoneUse 会读取当前屏幕、判断下一步操作，并像人一样使用手机上的应用。它是一种**用于操作手机的 AI 智能体（phone-use agent）**，相当于将电脑操作智能体（computer-use agent）应用到手机上的**移动端 GUI 智能体**，不需要各个应用专门开发适配接口。
+只需自然说出你的需求。例如：*“帮我做好睡前准备：开启深色模式、设置一个早上 6:30 的闹钟，再打开勿扰模式。”* OpenPhoneUse 会读取当前屏幕、判断下一步操作，并像人一样使用手机上的应用。它是一种**用于操作手机的 AI 智能体（mobile-use / phone-use agent）**，相当于将电脑操作智能体（computer-use agent）应用到手机上的**移动端 GUI 智能体**，不需要各个应用专门开发适配接口。
 
 - **一部手机就能运行。** 无需电脑、root、ADB 或 Shizuku。开启无障碍服务，并登录模型服务即可。
 - **直接操作已经安装的应用。** 它结合无障碍节点树和屏幕截图识别界面，游戏、地图、图表等绘制内容也能处理。
@@ -131,7 +131,7 @@
 5. **用计划清单管理长任务。** 智能体通过 `update_plan` 记录任务清单，并随着进度逐项勾选。模型的推理会在各步骤之间延续，较早的屏幕信息则压缩为单行摘要，帮助它在长达 50 步的任务中保持目标不变。
 6. **网络调研。** 对于知识查询，应用使用模型提供商（OpenAI 或 Claude）托管的网络搜索功能。点按回答下方的搜索摘要，即可查看提供商返回的搜索词，以及回答引用但未在结果卡片上列出的网页。如果需要阅读或操作网页，智能体会在手机上打开 Chrome，像操作其他应用一样浏览。
 
-所有决策都由主模型作出（默认使用开启快速模式的 GPT-6.2 Sol）。滚动长列表、收集名称和价格等重复性工作，可以通过 `delegate` 工具交给更轻量的辅助模型；辅助模型同样需要通过全部安全检查。整个智能体框架均使用 Kotlin 为本项目专门编写，不依赖 LangChain 或其他智能体框架。详见 [**docs/ARCHITECTURE.md**](docs/ARCHITECTURE.md)（英文）。
+所有决策都由主模型作出（默认自动选择模型并开启快速模式）。滚动长列表、收集名称和价格等重复性工作，可以通过 `delegate` 工具交给更轻量的辅助模型；辅助模型同样需要通过全部安全检查。整个智能体框架均使用 Kotlin 为本项目专门编写，不依赖 LangChain 或其他智能体框架。详见 [**docs/ARCHITECTURE.md**](docs/ARCHITECTURE.md)（英文）。
 
 ## 安全与隐私
 
@@ -223,7 +223,7 @@ OpenPhoneUse 是一款开源 Android 应用，可以让 AI 智能体像人一样
 
 ### 什么是手机操作 AI 智能体？
 
-手机操作 AI 智能体（phone-use agent）通过操作手机界面完成任务，而不是调用各个应用专门提供的 API。它像人一样观察屏幕、决定下一步要点击、输入、滚动还是打开应用，再检查执行结果，不断重复直到任务完成。OpenPhoneUse 就是一款直接在 Android 手机上运行的开源手机操作 AI 智能体。
+手机操作 AI 智能体（也称 mobile-use agent、phone-use agent）通过操作手机界面完成任务，而不是调用各个应用专门提供的 API。它像人一样观察屏幕、决定下一步要点击、输入、滚动还是打开应用，再检查执行结果，不断重复直到任务完成。OpenPhoneUse 就是一款直接在 Android 手机上运行的开源手机操作 AI 智能体。
 
 ### OpenPhoneUse 安全吗？
 
@@ -242,7 +242,7 @@ OpenPhoneUse 支持 ChatGPT 套餐、OpenAI API、Claude、Grok、Gemini，以�
 - **Claude、Grok 或 Gemini：** 填写对应提供商的 API 密钥。
 - **Other（兼容 OpenAI API）：** 可选择在线服务（OpenRouter、Groq、Mistral、Together、DeepSeek、Cerebras、Fireworks、Kimi、Z.ai、Qwen、MiniMax、Hugging Face、NVIDIA、SambaNova、DeepInfra、Nebius、SiliconFlow、Cohere、Upstage、CLOVA Studio）或在手机上运行的服务（Ollama、LM Studio、vLLM、llama.cpp、Jan），也可以填写其他兼容服务的基础 URL，再从服务器提供的列表中选择模型。本地服务可能无需 API 密钥。模型必须支持工具调用；不支持图像输入的模型，需要将发送给模型的屏幕内容设置为“仅文本”。只有运行在手机本机（localhost）的服务才能使用明文 HTTP，其他服务器必须使用 HTTPS。
 
-默认使用开启快速模式的 GPT-6.2 Sol 进行决策，重复性的屏幕操作则交给更轻量的辅助模型。你可以在应用中调整模型、推理强度和快速模式。ChatGPT 套餐和 OpenAI API 密钥均支持快速模式；部分模型或账户可能拒绝该选项，这时应用会在请求中去掉它。
+默认自动选择模型并开启快速模式 进行决策，重复性的屏幕操作则交给更轻量的辅助模型。你可以在应用中调整模型、推理强度和快速模式。ChatGPT 套餐和 OpenAI API 密钥均支持快速模式；部分模型或账户可能拒绝该选项，这时应用会在请求中去掉它。
 
 ### 速度有多快？
 

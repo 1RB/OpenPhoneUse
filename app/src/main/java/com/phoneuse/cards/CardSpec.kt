@@ -286,8 +286,8 @@ data class ParcelCard(
     /** The stage; cards saved before stage ids carry the Korean stage name instead. */
     fun stage(): ParcelStage? = ParcelStage.of(status) ?: LEGACY[status]
 
-    private companion object {
-        val LEGACY = mapOf(
+    companion object {
+        private val LEGACY = mapOf(
             "접수" to ParcelStage.RECEIVED,
             "이동 중" to ParcelStage.IN_TRANSIT,
             "배송 출발" to ParcelStage.OUT_FOR_DELIVERY,

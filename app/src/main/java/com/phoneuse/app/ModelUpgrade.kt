@@ -7,6 +7,18 @@ package com.phoneuse.app
  * snapshots ("-20261001", "-0709", "-2026-10-01") are the same version, not a newer one.
  */
 object ModelUpgrade {
+    // General-purpose GPT releases only. Never auto-select a preview, dated snapshot or specialist tier.
+    private val GPT = Regex("""gpt-([0-9]+(?:\.[0-9]+)*)(?:-(astra|sol|terra))?""")
+    private val priority = listOf("", "terra", "sol", "astra")
+
+    fun newestGpt(listed: List<String>): String? = listed.mapNotNull { id ->
+        val match = GPT.matchEntire(id) ?: return@mapNotNull null
+        val version = match.groupValues[1].split('.').map { it.toIntOrNull() ?: return@mapNotNull null }
+        Triple(id, version, priority.indexOf(match.groupValues[2]))
+    }.maxWithOrNull { a, b ->
+        compare(a.second, b.second).takeIf { it != 0 } ?: a.third.compareTo(b.third)
+    }?.first
+
     /** The highest-versioned id in [listed] of [base]'s family when it is newer than [base]; null otherwise. */
     fun newest(base: String, listed: List<String>): String? {
         val (family, version) = parse(base) ?: return null
@@ -23,7 +35,9 @@ object ModelUpgrade {
             .replace(DATE_SUFFIX, "")
         val version = mutableListOf<Int>()
         val family = core.split('-').map { token ->
-            NUMBER.findAll(token).forEach { m -> m.value.split('.').mapTo(version) { it.toInt() } }
+            for (m in NUMBER.findAll(token)) {
+                for (part in m.value.split('.')) version.add(part.toIntOrNull() ?: return null)
+            }
             token.replace(NUMBER, "#")
         }.fold(mutableListOf<String>()) { acc, t -> if (t == "#" && acc.lastOrNull() == "#") acc else acc.apply { add(t) } }
             .joinToString("-")

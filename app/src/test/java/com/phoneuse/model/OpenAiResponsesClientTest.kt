@@ -830,4 +830,84 @@ class OpenAiResponsesClientTest {
         assertTrue(turn.firstByteMs != null && turn.firstByteMs!! >= 0)
         assertTrue(turn.firstOutputMs != null && turn.firstOutputMs!! >= turn.firstByteMs!!)
     }
+
+    private fun socketClient() = OpenAiResponsesClient(auth(), ModelOptions("test", false, "low", useSocket = true), http)
+
+    @Test fun socketOnlyContinuesAnExactHistoryAndResetsOnCompaction() = runBlocking {
+        val frames = java.util.concurrent.LinkedBlockingQueue<JsonObject>()
+        server.enqueue(MockResponse().withWebSocketUpgrade(object : okhttp3.WebSocketListener() {
+            override fun onMessage(webSocket: okhttp3.WebSocket, text: String) {
+                frames.add(Json.parseToJsonElement(text).jsonObject)
+                webSocket.send(completed("""{"id":"r1","output":[{"type":"function_call","name":"tap","arguments":"{}","call_id":"c"}]}""").second)
+            }
+        }))
+        val client = socketClient()
+        try {
+            val input = listOf(InputItem.UserText("hello"))
+            val turn = client.next("instructions", input, listOf(tool))
+            val first = frames.remove()
+            assertEquals("response.create", first["type"]!!.jsonPrimitive.content)
+            assertFalse("stream" in first)
+            val continued = input + turn.calls + InputItem.FunctionOutput("c", "ok")
+            assertEquals("ws-delta", client.next("instructions", continued, listOf(tool)).transport)
+            val second = frames.remove()
+            assertEquals("r1", second["previous_response_id"]!!.jsonPrimitive.content)
+            assertEquals(1, second["input"]!!.jsonArray.size)
+            client.next("instructions", input, listOf(tool))
+            assertFalse("previous_response_id" in frames.remove())
+            assertEquals(1, server.requestCount)
+        } finally {
+            client.endRun()
+        }
+    }
+
+    @Test fun rejectedUpgradeFallsBackToHttpForTheRun() = runBlocking {
+        server.enqueue(MockResponse().setResponseCode(426))
+        server.enqueue(ok())
+        server.enqueue(ok())
+        val client = socketClient()
+        repeat(2) { assertEquals("sse", client.next("i", listOf(InputItem.UserText("x")), listOf(tool)).transport) }
+        assertEquals(3, server.requestCount)
+    }
+
+    @Test fun partialSocketOutputNeverFallsBackToSse() = runBlocking {
+        server.enqueue(MockResponse().withWebSocketUpgrade(object : okhttp3.WebSocketListener() {
+            override fun onMessage(webSocket: okhttp3.WebSocket, text: String) {
+                webSocket.send("""{"type":"response.output_text.delta","delta":"visible"}""")
+                webSocket.close(1000, null)
+            }
+        }))
+        server.enqueue(ok())
+        val client = socketClient()
+        val chunks = mutableListOf<String>()
+        val failure = runCatching { client.next("i", emptyList(), emptyList()) { chunks.add(it) } }.exceptionOrNull()
+        assertTrue(failure is ModelException && failure.afterOutput)
+        assertEquals(listOf("visible"), chunks)
+        assertEquals(1, server.requestCount)
+    }
+
+    @Test fun cancelledSocketTurnIsIsolatedFromNextTurn() = runBlocking {
+        val started = kotlinx.coroutines.CompletableDeferred<Unit>()
+        server.enqueue(MockResponse().withWebSocketUpgrade(object : okhttp3.WebSocketListener() {
+            override fun onMessage(webSocket: okhttp3.WebSocket, text: String) { started.complete(Unit) }
+        }))
+        server.enqueue(MockResponse().withWebSocketUpgrade(object : okhttp3.WebSocketListener() {
+            override fun onMessage(webSocket: okhttp3.WebSocket, text: String) {
+                webSocket.send(completed("""{"output":[]}""").second)
+            }
+        }))
+        val client = socketClient()
+        try {
+            withTimeout(5000) {
+                val first = async { client.next("i", emptyList(), emptyList()) }
+                started.await()
+                first.cancel()
+                first.join()
+                assertEquals("ws", client.next("i", emptyList(), emptyList()).transport)
+                assertEquals(2, server.requestCount)
+            }
+        } finally {
+            client.endRun()
+        }
+    }
 }

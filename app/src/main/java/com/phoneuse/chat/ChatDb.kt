@@ -9,6 +9,8 @@ import android.database.sqlite.SQLiteOpenHelper
  * connection pool serves the file and every table upgrades together ([ChatDbSchema]).
  */
 class ChatDb private constructor(context: Context) : SQLiteOpenHelper(context, NAME, null, ChatDbSchema.VERSION) {
+    internal val memorySnapshots = com.phoneuse.memory.MemorySnapshots()
+    internal val memoryGraph by lazy { com.phoneuse.memory.RelatedGraph.open(context.assets) }
     val readable: SQLiteDatabase get() = readableDatabase
     val writable: SQLiteDatabase get() = writableDatabase
 

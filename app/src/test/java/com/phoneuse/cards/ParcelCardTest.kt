@@ -7,6 +7,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ParcelCardTest {
+    @Test fun parcelSerializerIsAccessibleDirectly() {
+        val card = ParcelCard("택배", "delivered")
+        val json = kotlinx.serialization.json.Json
+        assertEquals(card, json.decodeFromString(ParcelCard.serializer(), json.encodeToString(ParcelCard.serializer(), card)))
+    }
+
     @Test fun parcelCardParsesAndSummarises() {
         val r = CardJson.parse(
             """{"kind":"parcel","title":"무선 이어폰","status":"out_for_delivery","carrier":"CJ대한통운","tracking":"123456789012",

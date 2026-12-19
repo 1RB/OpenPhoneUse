@@ -439,6 +439,17 @@ class ToolExecutorTest {
         assertEquals(listOf("launchApp(com.korail.talk, fresh)", "launchApp(com.korail.talk)"), dev.calls.filter { it.startsWith("launchApp") })
     }
 
+    @Test fun ambiguousAppRequiresModelToChooseAndExactLabelWins() = runTest {
+        val (dev, _, ex) = setup()
+        dev.apps = listOf(AppInfo("test.alpha", "Cloud Alpha"), AppInfo("test.beta", "Cloud Beta"))
+        val result = ex.execute(call("open_app", """{"name":"Cloud"}"""), screenOf(base))
+        assertTrue(result.output, result.output.contains("ambiguous"))
+        assertFalse(dev.calls.any { it.startsWith("launchApp") })
+        dev.apps = dev.apps + AppInfo("test.exact", "Cloud")
+        ex.execute(call("open_app", """{"name":"Cloud"}"""), screenOf(base))
+        assertTrue(dev.calls.contains("launchApp(test.exact)"))
+    }
+
     @Test fun openAppByName() = runTest {
         val (dev, _, ex) = setup()
         dev.apps = listOf(AppInfo("com.android.settings", "설정"), AppInfo("com.x", "Other"))
@@ -1140,15 +1151,80 @@ class ToolExecutorTest {
         bounds = Bounds(100, y, 300, y + 60), clickable = clickable, editable = editable,
     )
 
+    @Test fun batchNeverFillsMatchingControlInWrongApp() = runTest {
+        val other = ScreenSnapshot("com.other", 1080, 2400, listOf(button("Reference", 100, editable = true)))
+        val (dev, _, ex) = setup(other)
+        val r = ex.execute(call("batch", """{"actions":[{"tool":"open_app","args":{"package":"com.destination"}},
+            {"tool":"type_text","args":{"target":"Reference","text":"Z-132"}}]}"""), screenOf(base))
+        assertTrue(r.output, r.output.contains("STOPPED"))
+        assertTrue(dev.setTextNodes.isEmpty())
+    }
+
+    @Test fun missingEditorRecoversWithoutRepeatingTheLaunchOrGuessingACoordinate() = runTest {
+        val stale = snap("Page", pkg = "com.form")
+        val field = button("Reference", 100, editable = true)
+        val live = stale.copy(roots = listOf(field))
+        val dev = FakeDeviceController(listOf(stale))
+        val device = object : DeviceController by dev {
+            override suspend fun confirmationSnapshot(): ScreenSnapshot = live
+        }
+        val ex = ToolExecutor(device, FakeUserGate())
+        val result = ex.execute(call("batch", """{"actions":[{"tool":"open_app","args":{"package":"com.form"}},
+            {"tool":"type_text","args":{"target":"Reference","text":"007"}}]}"""), screenOf(base))
+        assertTrue(result.output, "2. type_text: OK" in result.output)
+        assertEquals(listOf(field), dev.setTextNodes)
+        assertEquals(1, dev.calls.count { it.startsWith("launchApp") })
+        assertTrue(dev.calls.none { it.startsWith("tap(") })
+    }
+
+    @Test fun batchRejectsRedirectAfterAnIntermediateTap() = runTest {
+        val form = ScreenSnapshot("com.form", 1080, 2400, listOf(button("More", 150)))
+        val other = ScreenSnapshot("com.other", 1080, 2400, listOf(button("Reference", 100, editable = true)))
+        val (dev, _, ex) = setup(form, other)
+        val r = ex.execute(call("batch", """{"actions":[{"tool":"open_app","args":{"package":"com.form"}},
+            {"tool":"tap","args":{"target":"More"}},{"tool":"type_text","args":{"target":"Reference","text":"Z-132"}}]}"""), screenOf(base))
+        assertTrue(r.output, r.output.contains("3. type_text: STOPPED"))
+        assertTrue(dev.setTextNodes.isEmpty())
+    }
+
+    @Test fun batchRejectsAmbiguousEditableLabels() = runTest {
+        val form = ScreenSnapshot("com.form", 1080, 2400, listOf(button("Row", 100, editable = true), button("Row", 225, editable = true)))
+        val (dev, _, ex) = setup(form)
+        val r = ex.execute(call("batch", """{"actions":[{"tool":"type_text","args":{"target":"Row","text":"ZZ"}}]}"""), screenOf(form))
+        assertTrue(r.output, r.output.contains("STOPPED"))
+        assertTrue(dev.setTextNodes.isEmpty())
+    }
+
+    @Test fun batchUsesUniqueEditorEvenWhenCaptionComesFirst() = runTest {
+        val field = button("Row", 225, editable = true)
+        val form = ScreenSnapshot("com.form", 1080, 2400, listOf(button("Row", 100), field))
+        val (dev, _, ex) = setup(form)
+        ex.execute(call("batch", """{"actions":[{"tool":"type_text","args":{"target":"Row","text":"ZZ"}}]}"""), screenOf(form))
+        assertEquals(listOf(field), dev.setTextNodes)
+    }
+
+    @Test fun batchDoesNotContinueOnTruncatedOrMisplacedInput() = runTest {
+        val field = button("Reference", 100, editable = true)
+        val form = ScreenSnapshot("com.form", 1080, 2400, listOf(field, button("Next", 300)))
+        for (wrong in listOf(field.copy(text = "AB4"), button("AB45", 225, editable = true))) {
+            val (dev, _, ex) = setup(form, form.copy(roots = listOf(wrong, button("Next", 300))))
+            val r = ex.execute(call("batch", """{"actions":[{"tool":"type_text","args":{"index":1,"text":"AB45"}},
+                {"tool":"tap","args":{"target":"Next"}}]}"""), screenOf(form))
+            assertTrue(r.output, r.output.contains("STOPPED"))
+            assertTrue(dev.calls.none { it.startsWith("tap") || it.startsWith("click") })
+            assertEquals(listOf(field), dev.setTextNodes)
+        }
+    }
+
     @Test fun batchFollowsElementWhoseIndexShifted() = runTest {
         // The keyboard opens after typing and the app adds a suggestion row above everything.
         val planned = ScreenSnapshot("com.app", 1080, 2400, listOf(at("검색", 1, 100, editable = true), at("A", 2, 200), at("B", 3, 300)))
         val shifted = ScreenSnapshot(
             "com.app", 1080, 2400,
-            listOf(at("추천 검색어", 0, 50, clickable = false), at("검색", 1, 150, editable = true), at("A", 2, 250), at("B", 3, 350)),
+            listOf(at("추천 검색어", 0, 50, clickable = false), at("x", 1, 150, editable = true), at("A", 2, 250), at("B", 3, 350)),
             keyboardVisible = true,
         )
-        val (dev, _, ex) = setup(shifted)
+        val (dev, _, ex) = setup(planned, shifted)
         val r = ex.execute(
             call("batch", """{"actions":[{"tool":"type_text","args":{"index":1,"text":"x"}},{"tool":"tap","args":{"index":3}}]}"""),
             screenOf(planned),
@@ -1714,6 +1790,21 @@ class ToolExecutorTest {
         assertNull(store.get(again.id))
     }
 
+    @Test fun aSingleRecallCanCarryModelProposedAlternativeTerms() = runTest {
+        val (store, ex) = withMemory()
+        val cases = listOf(
+            "연차 신청은 사내 포털" to "휴가 연차 신청",
+            "commute via subway" to "work commute transport",
+            "엄마는 국화를 좋아함" to "어머니 엄마 꽃",
+        )
+        for ((fact, _) in cases) store.add(com.phoneuse.memory.NewMemory(fact, com.phoneuse.memory.MemoryKind.ME))
+        for ((fact, expanded) in cases) {
+            val result = ex.execute(call("recall", """{"query":"$expanded"}"""), null)
+            assertTrue(result.output, fact in result.output)
+            for ((other, _) in cases) if (fact != other) assertFalse(other in result.output)
+        }
+    }
+
     @Test fun searchConversationsReturnsJsonHits() = runTest {
         val hit = com.phoneuse.chat.ConversationHit(3, "엄마 생신 선물", "…등산 스틱은 어때요…", "2026-10-12 14:03")
         var asked: String? = null
@@ -1976,5 +2067,49 @@ class ToolExecutorTest {
         assertEquals(3, ToolExecutor.findLabel("검색", screen))
         assertEquals(2, ToolExecutor.findLabel("최근", screen))
         assertNull(ToolExecutor.findLabel("장바구니", screen))
+    }
+
+    @Test fun guardedBatchRequiresOneExactVisibleMatchAndStopsBeforeLaterActions() = runTest {
+        for (screen in listOf(snap("B"), snap("AA", "B"), snap("A", "A", "B"), base)) {
+            val (dev, _, ex) = setup(screen)
+            val result = ex.execute(call("batch", """{"actions":[
+                {"tool":"tap","if_visible":"A","args":{"target":"B"}},
+                {"tool":"press_key","args":{"key":"back"}}]}"""), screenOf(screen))
+            val allowed = screen === base
+            assertEquals(allowed, dev.calls.any { it.startsWith("tap(") })
+            assertEquals(allowed, dev.calls.contains("globalAction(BACK)"))
+            assertEquals(!allowed, "STOPPED" in result.output)
+        }
+    }
+
+    @Test fun guardedPaymentStillRequiresApproval() = runTest {
+        val (dev, gate, ex) = setup()
+        gate.confirmResult = false
+        ex.execute(call("batch", """{"actions":[{"tool":"tap","if_visible":"A","args":{"target":"결제하기"}}]}"""), screenOf(base))
+        assertEquals(1, gate.confirms.size)
+        assertFalse(dev.calls.any { it.startsWith("tap(") })
+    }
+
+    @Test fun invalidGuardPreventsEvenTheFirstStep() = runTest {
+        val (dev, _, ex) = setup()
+        ex.execute(call("batch", """{"actions":[{"tool":"tap","args":{"index":1}},
+            {"tool":"tap","if_visible":"A","args":{"target":"B","index":2}}]}"""), screenOf(base))
+        assertFalse(dev.calls.any { it.startsWith("tap(") })
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test fun targetAppearingOnEventIsCheckedBeforePollingDeadline() = runTest {
+        val loading = snap("Loading")
+        val fake = FakeDeviceController(listOf(loading, base))
+        val device = object : DeviceController by fake {
+            override suspend fun awaitScreenChange(since: Long, maxMs: Long) {
+                kotlinx.coroutines.delay(45)
+            }
+        }
+        val ex = ToolExecutor(device, FakeUserGate())
+        val action = call("batch", """{"actions":[{"tool":"tap","if_visible":"A","args":{"target":"B"}}]}""")
+        ex.execute(action, screenOf(loading))
+        assertTrue(fake.calls.contains("tap(200,230)"))
+        assertEquals(45L, testScheduler.currentTime)
     }
 }

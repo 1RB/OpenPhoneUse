@@ -385,6 +385,56 @@ class AgentLoopTest {
         assertTrue(at >= 0 && second[at + 1] is InputItem.FunctionCall && second[at + 2] is InputItem.FunctionOutput)
     }
 
+    @Test fun aCorrectionDuringInferencePreventsTheOldTap() = runTest {
+        lateinit var r: Rig
+        val model = FakeModelClient(listOf(tap(), finish())) { n ->
+            if (n == 1) assertTrue(r.steering.post("Wait, leave it alone."))
+        }
+        r = rig(model)
+        r.loop.run(emptyList(), "select B", observeFirst = true).toList()
+        assertFalse(r.dev.calls.toString(), r.dev.calls.any { it.startsWith("tap(") || it.startsWith("click(") })
+        assertTrue(InputItem.UserText("User instruction: Wait, leave it alone.") in model.inputs[1])
+    }
+
+    @Test fun aNewInstructionDuringTheLiveTargetReadStopsOnlyTheOldTap() = runTest {
+        val model = FakeModelClient(listOf(tap(), turn(call("tap", """{"index":2}""")), finish()))
+        val r = rig(model)
+        var posted = false
+        r.dev.snapshotHook = {
+            if (model.calls == 1 && !posted) posted = r.steering.post("Use the other one.")
+            it
+        }
+        r.loop.run(emptyList(), "select the first", observeFirst = true).toList()
+        assertTrue(posted)
+        assertEquals(listOf("tap(200,230)"), r.dev.calls.filter { it.startsWith("tap(") })
+        assertTrue(model.inputs[1].contains(InputItem.UserText("User instruction: Use the other one.")))
+    }
+
+    @Test fun aChangedInstructionDuringBatchStopsAfterTheDispatchedScroll() = runTest {
+        val batch = call("batch", """{"actions":[{"tool":"scroll","args":{"direction":"down"}},{"tool":"scroll","args":{"direction":"down"}}]}""")
+        val model = FakeModelClient(listOf(turn(batch), finish()))
+        val r = rig(model)
+        var posted = false
+        r.dev.snapshotHook = { screen ->
+            if (!posted && r.dev.calls.any { it.startsWith("scroll") }) posted = r.steering.post("Stay here.")
+            screen
+        }
+        r.loop.run(emptyList(), "Go down twice", observeFirst = true).toList()
+        assertTrue(posted)
+        assertEquals(1, r.dev.calls.count { it.startsWith("scroll") })
+        assertTrue(model.inputs[1].contains(InputItem.UserText("User instruction: Stay here.")))
+    }
+
+    @Test fun aCorrectionWhileOpeningDeviceControlsStopsTheOldAction() = runTest {
+        val model = FakeModelClient(listOf(turn(call("open_app", """{"package":"com.example.old"}""")), finish()))
+        val r = rig(model)
+        r.loop.run(emptyList(), "Open it", observeFirst = false).onEach {
+            if (it == AgentEvent.DeviceUse) assertTrue(r.steering.post("Leave it closed."))
+        }.toList()
+        assertFalse(r.dev.calls.any { "com.example.old" in it })
+        assertTrue(model.inputs[1].contains(InputItem.UserText("User instruction: Leave it closed.")))
+    }
+
     @Test fun steeringInjectedNextStep() = runTest {
         lateinit var r: Rig
         val model = FakeModelClient(listOf(tap(), finish())) { n -> if (n == 1) r.steering.post("스크린샷은 남겨") }
@@ -898,6 +948,34 @@ class AgentLoopTest {
         )
     }
 
+    @Test fun partialTransferCannotReplayItsDispatchedPrefix() = runTest {
+        val args = """{"actions":[{"tool":"open_app","args":{"package":"com.other"}},
+            {"tool":"tap","args":{"target":"A"}},{"tool":"tap","args":{"target":"Absent"}}]}"""
+        val page = snap.copy(packageName = "com.other")
+        val dev = FakeDeviceController(listOf(snap, page))
+        val model = FakeModelClient(listOf(turn(call("batch", args)), turn(call("get_screen")),
+            turn(call("batch", args)), finish()))
+        rig(model, dev = dev).loop.run(emptyList(), "t", observeFirst = true).toList()
+        assertEquals(1, dev.calls.count { it.startsWith("launchApp") })
+        assertEquals(1, dev.calls.count { it.startsWith("tap(") })
+        val outputs = model.inputs.last().filterIsInstance<InputItem.FunctionOutput>()
+        assertTrue(outputs.first().output, "2/3 dispatched" in outputs.first().output)
+        assertTrue(outputs.last().output, "NOT RUN" in outputs.last().output)
+    }
+
+    @Test fun appReturnIsIdentifiedEvenWhenThePageChanged() = runTest {
+        val model = FakeModelClient(listOf(
+            turn(call("open_app", """{"package":"org.other"}""")),
+            turn(call("open_app", """{"package":"com.app"}""")), finish()))
+        val pages = listOf(snap, snap.copy(packageName = "org.other"), snap.copy(roots = listOf(button("New", 200))))
+        rig(model, dev = FakeDeviceController(pages)).loop.run(emptyList(), "t", observeFirst = true).toList()
+        val last = model.inputs.last().filterIsInstance<InputItem.FunctionOutput>().last().output
+        assertTrue(last, "com.app -> org.other -> com.app" in last)
+        assertTrue(last, "resumed" in last)
+        assertEquals(3, model.calls)
+        assertTrue(model.inputs.last().none { it is InputItem.DeveloperText })
+    }
+
     @Test fun onlyTheLatestScreenIsSentInFull() = runTest {
         val model = FakeModelClient(listOf(tap(), tap(), finish()))
         rig(model).loop.run(emptyList(), "t", observeFirst = true).toList()
@@ -1085,6 +1163,7 @@ class AgentLoopTest {
         r = rig(main, helper = helper)
         r.loop.run(emptyList(), "t", observeFirst = true).toList()
         assertEquals(2, helper.calls)
+        assertEquals(1, r.dev.calls.count { it.startsWith("scroll") })
         val back = main.inputs[1].filterIsInstance<InputItem.FunctionOutput>().last()
         assertTrue(back.output, back.output.contains("the user sent a new instruction"))
         assertTrue(main.inputs[1].any { it is InputItem.UserText && it.text == "User instruction: 그만, 첫 번째로" })

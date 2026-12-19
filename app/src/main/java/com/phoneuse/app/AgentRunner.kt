@@ -10,9 +10,7 @@ import android.util.Log
 import android.widget.Toast
 import com.phoneuse.agent.AgentEvent
 import com.phoneuse.agent.AgentLoop
-import com.phoneuse.agent.SteeringQueue
 import com.phoneuse.agent.ToolExecutor
-import com.phoneuse.BuildConfig
 import com.phoneuse.agent.AgentPrompt
 import com.phoneuse.agent.RoutineAccess
 import com.phoneuse.routine.RoutineRun
@@ -23,7 +21,6 @@ import com.phoneuse.chat.ForgottenMemory
 import com.phoneuse.chat.MemoryRef
 import com.phoneuse.memory.AppTipStore
 import com.phoneuse.memory.AppTips
-import com.phoneuse.memory.MemoryRanker
 import com.phoneuse.memory.MemoryStore
 import com.phoneuse.cards.CardSpec
 import com.phoneuse.cards.ResultsCard
@@ -35,6 +32,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import com.phoneuse.chat.Attachment
 import com.phoneuse.chat.ChatRepository
 import com.phoneuse.chat.HistoryBuilder
+import com.phoneuse.chat.HistoryWindow
 import com.phoneuse.chat.ImageBudget
 import com.phoneuse.chat.MessageRole
 import com.phoneuse.chat.StepLog
@@ -146,6 +144,7 @@ class AgentRunner(
         SupervisorJob() + Dispatchers.Default +
             CoroutineExceptionHandler { _, e -> Log.e(TAG, "uncaught runner error", e) },
     )
+    private val socketStandby = com.phoneuse.model.SocketStandby(scope)
     private val mainHandler = Handler(Looper.getMainLooper())
     private val runSlot = RunSlot()
     val running: StateFlow<Boolean> = runSlot.running
@@ -244,9 +243,8 @@ class AgentRunner(
 
     @Volatile private var job: Job? = null
     @Volatile private var finishing = false
-    @Volatile private var steering: SteeringQueue? = null
+    @Volatile private var steering: RunSteering? = null
     @Volatile private var session: OverlaySession? = null
-    @Volatile private var steps: RunSteps? = null
 
     /**
      * Sends [text] to [conversationId], or to a new conversation titled with its first 30 characters when null.
@@ -263,6 +261,7 @@ class AgentRunner(
         suggested: Boolean = false,
         /** No "already running" toast: a routine firing in the background defers its run by itself. */
         quiet: Boolean = source == Source.ROUTINE,
+        directChat: Boolean = false,
     ): Boolean {
         if (source == Source.ASSIST && PhoneUseAccessibilityService.instance?.overlay == null) {
             if (!quiet) toast(if (running.value) tr("Already running", "이미 실행 중이에요") else NO_SERVICE)
@@ -279,7 +278,7 @@ class AgentRunner(
             overlay = o
             session = o
             // Lazy: the job is published before it can run, so stop() can never miss it.
-            scope.launch(start = CoroutineStart.LAZY) { run(conversationId, text, source, o, files, routine, suggested) }
+            scope.launch(start = CoroutineStart.LAZY) { run(conversationId, text, source, o, files, routine, suggested, directChat) }
                 .also { job = it }
         }
         if (launched == null) {
@@ -303,6 +302,18 @@ class AgentRunner(
         return true
     }
 
+    /** A Live service owns its job, but shares mutual exclusion and Stop with ordinary runs. */
+    internal fun claimLive(live: Job): Boolean {
+        runSlot.claim {
+            _activeConversation.value = null
+            job = live
+            live
+        } ?: return false
+        live.invokeOnCompletion { runSlot.release(live) { job = null } }
+        ReadAloud.stop()
+        return true
+    }
+
     fun stop() {
         job?.cancel()
     }
@@ -317,7 +328,6 @@ class AgentRunner(
         val queue = steering ?: return false
         if (!queue.post(text)) return false
         com.phoneuse.voice.AlarmTicket.interrupt()
-        steps?.append(tr("Me: $text", "나: $text"))
         session?.addLine(tr("Me: $text", "나: $text"))
         return true
     }
@@ -330,6 +340,7 @@ class AgentRunner(
         attachments: List<Attachment> = emptyList(),
         routine: RoutineRun? = null,
         suggested: Boolean = false,
+        directChat: Boolean,
     ) {
         // The run's state lives in [RunState] and its body in [runBody]: the end below stays in a small method.
         // A Stop used to abort the process here (ART: 'divide by zero' with a pending JobCancellationException)
@@ -337,7 +348,7 @@ class AgentRunner(
         // back and the running-task notification stayed.
         val st = RunState(RunSteps { _liveSteps.value = it })
         try {
-            runBody(st, conversationId, text, source, overlay, attachments, routine, suggested)
+            runBody(st, conversationId, text, source, overlay, attachments, routine, suggested, directChat)
         } finally {
             st.watcher?.cancel()
             val runJob = currentCoroutineContext().job
@@ -365,6 +376,7 @@ class AgentRunner(
         attachments: List<Attachment>,
         routine: RoutineRun?,
         suggested: Boolean,
+        directChat: Boolean,
     ) {
         st.runJob = currentCoroutineContext()[Job]
         // Read once: getters in this very large method trip a D8 register bug (VerifyError on device).
@@ -396,15 +408,16 @@ class AgentRunner(
                 HistoryBuilder.userItem(text, attachments, withContent = true, loadImage = budget.load(attachmentStore::loadImage))
             }
             // A routine run starts only from its saved prompt; earlier runs stay in the chat for display.
-            val history = if (!source.usesHistory()) {
-                emptyList()
+            val loadedHistory = if (conversationId == null || !source.usesHistory()) {
+                HistoryWindow()
             } else {
-                withContext(Dispatchers.IO) {
-                    HistoryBuilder.build(chats.messages(firstId).first(), loadImage = budget.load(attachmentStore::loadImage))
-                }
+                chats.historyWindow(firstId, budget.load(attachmentStore::loadImage))
             }
             // A conversation deleted meanwhile (retention, another screen): the run moves to a new one.
             val id = storeUserMessage(firstId, text, attachments, source.messageIsThirdParty(routine, suggested, attachments))
+            val history = ConversationStart.historyFor(firstId, id, loadedHistory.items)
+            val earlier = ConversationStart.searchBoundary(firstId, id, loadedHistory.lastOmittedId, source, directChat, suggested)
+            val search = if (earlier == null) conversationSearch else conversationSearch.includingEarlier(id, earlier)
             st.conversation = id
             if (source == Source.ASSIST && !engage()) {
                 st.reply = msg.noService
@@ -426,7 +439,7 @@ class AgentRunner(
             val chosen = if (policy.inject) {
                 try {
                     // A secret saved before the memory filter existed never reaches the model.
-                    MemoryRanker.top(text, memories.candidates(text).filter { com.phoneuse.memory.MemorySecrets.refusal(it.text) == null })
+                    memories.promptMatches(text)
                 } catch (e: Exception) {
                     Log.e(TAG, "reading memories failed", e)
                     emptyList()
@@ -441,12 +454,16 @@ class AgentRunner(
             // Built from settings only (not from where the message came from): a card run's instructions and
             // tools match a typed run's, and remember is refused there instead. Toggling memory, web search
             // or a connector failing still changes them, and costs that message its cache hit.
-            val instructions = AgentPrompt.build(personalization, policy.inject, policy.offerRemember, settings.webSearch.first())
+            val webSearch = ModelProviders.supportsWebSearch(backend.mode) && settings.webSearch.first()
+            val instructions = AgentPrompt.build(personalization, policy.inject, policy.offerRemember, webSearch)
             val memoryNote = AgentPrompt.memoryNote(chosen, policy.inject)
-            val title = chats.conversations().first().firstOrNull { it.id == id }?.title
+            val title = chats.title(id)
             st.runTitle = title
             st.progress = watchProgress(id, title ?: text)
-            val queue = SteeringQueue()
+            val updates = RunSteering(scope) { change ->
+                // Keep the original topic even if the UI navigates away. A deleted topic stays deleted.
+                guarded("saving a user update") { chats.addMessage(id, MessageRole.USER, change) }
+            }
             // Tools of connected services; a connector that fails is skipped, never the whole run.
             val connectorTools = try {
                 connectors?.forRun()
@@ -458,14 +475,14 @@ class AgentRunner(
             }
             val options = ModelOptions(
                 // Routines use the light model when "루틴은 가벼운 모델로" is on.
-                if (source == Source.ROUTINE) settings.routineModel.first() else settings.model.first(),
+                if (source == Source.ROUTINE && settings.routineLightModel.first()) backend.selection.quick else backend.selection.main,
                 settings.fastMode.first(),
                 settings.reasoningEffort.first().name.lowercase(),
-                webSearch = settings.webSearch.first(),
+                webSearch = webSearch,
                 promptCacheKey = "phoneuse-conversation-$id",
                 verbosity = personalization.length.verbosity,
             )
-            val model = backend.client(options, http)
+            val model = backend.client(options.copy(useSocket = true), http)
             // The fast helper (delegate): the provider's light model at low effort, unless the run already uses it
             // (a provider without a light model has no helper).
             val light = backend.lightModel
@@ -493,6 +510,8 @@ class AgentRunner(
                     true
                 },
             )
+            val plansOn = backend is ModelBackend.OpenAi && options.fast && source == Source.APP && !suggested
+            if (plansOn) (model as? com.phoneuse.model.OpenAiResponsesClient)?.standby = socketStandby
             val loop = AgentLoop(
                 model,
                 ToolExecutor(
@@ -512,7 +531,7 @@ class AgentRunner(
                         null
                     },
                     trustUserAuthorized = source.trustsUserAuthorized(routine) && !suggested,
-                    memory = policy.access(memories, conversationSearch, id, title),
+                    memory = policy.access(memories, search, id, title),
                     // A side-button suggestion's text was written from the screen: it never counts as typed.
                     phone = AndroidPhone.access(context, http, vision, source.trigger(text, suggested)) {
                         chats.messages(id).first().flatMap { it.cards }
@@ -533,7 +552,7 @@ class AgentRunner(
                     if (routine?.thirdParty == true || suggested || hasMcpTools(connectorTools)) it.markThirdParty()
                     st.runExecutor = it
                 },
-                queue,
+                updates.queue,
                 instructions = instructions,
                 onTimings = { Log.i(TAG, "timing ${it.format()}") },
                 helperModel = helperModel,
@@ -543,9 +562,13 @@ class AgentRunner(
                     null
                 },
                 routes = routes.takeIf { policy.appTips },
+                enablePlans = plansOn,
+                lookupModel = if (plansOn && options.effort != "high" && !historyTainted && history.isEmpty() &&
+                    attachments.isEmpty() && !hasMcpTools(connectorTools)) backend.client(
+                    options.copy(effort = "low", useSocket = true, webSearch = false, verbosity = null), http,
+                ).also { (it as? com.phoneuse.model.OpenAiResponsesClient)?.standby = socketStandby } else null,
             )
-            steps = st.runSteps
-            steering = queue
+            steering = updates
             loop.run(history, message.text, observeFirst = source == Source.ASSIST, images = message.images, attached = attachments.isNotEmpty(), note = memoryNote).collect { event ->
                 when (event) {
                     AgentEvent.Thinking -> {
@@ -719,11 +742,12 @@ class AgentRunner(
 
     /** The end of a run: touches back, the reply stored, usage and tips recorded, and the user told. */
     private suspend fun endRun(e: EndOfRun, runJob: Job) {
+        val updates = steering
         steering = null
-        steps = null
         // Touches come back first, before any storage work.
         e.overlay.releaseTouches()
         endProgress(e.progress)
+        updates?.finish()
         val id = e.conversation
         val answer = e.reply
         // Not on the "Stopped" reply of a Stop that came just after the failure.
@@ -754,6 +778,11 @@ class AgentRunner(
         }
         // Only in runs that keep tips (memory on); the task is finish's summary, never the message.
         e.learned?.let { tip ->
+            val navigation = tip.navigation
+            if (navigation != null && e.tipsOn && answer != null && !e.cancelled) {
+                val key = com.phoneuse.memory.NavigationPath.PREFIX + navigation.encoded().hashCode()
+                guarded("observed menu path") { tips.add(navigation.pkg, key, navigation.encoded()) }
+            }
             val task = AppTips.task(tip.summary)
             if (e.tipsOn && answer != null && !e.cancelled && task != null && tip.actions.isNotEmpty()) {
                 guarded("app tip") { tips.add(tip.packageName, task, AppTips.steps(tip.actions)) }

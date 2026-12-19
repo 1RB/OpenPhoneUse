@@ -10,6 +10,8 @@ import com.phoneuse.chat.Conversation
 import com.phoneuse.chat.MessageRole
 import com.phoneuse.chat.ReplyExtras
 import com.phoneuse.chat.StepLog
+import com.phoneuse.chat.Timeline
+import com.phoneuse.chat.TimelineCursor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,8 +22,11 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+
+enum class ChatView { TIMELINE, TOPIC, TODAY }
 
 /** What the chat screen needs from [AgentRunner]; tests use a fake. */
 interface ChatRunner {
@@ -69,7 +74,7 @@ fun AgentRunner.asChatRunner(): ChatRunner {
         override val liveWebSearch = runner.liveWebSearch
         override val card = runner.chatGate.card
         override fun send(conversationId: Long?, text: String, fromCard: Boolean, attachments: List<Attachment>) =
-            (if (fromCard) Source.CARD else Source.APP).let { source -> runner.send(conversationId, text, source, source.allowed(attachments)) }
+            (if (fromCard) Source.CARD else Source.APP).let { source -> runner.send(conversationId, text, source, source.allowed(attachments), directChat = !fromCard) }
         override fun steer(text: String) = runner.steer(text)
         override fun stop() = runner.stop()
         override suspend fun stopAndWait() = runner.stopAndWait()
@@ -92,14 +97,47 @@ class ChatViewModel(
 ) {
     private val _current = MutableStateFlow<Long?>(null)
 
-    /** The shown conversation; null is a new, not yet created chat (the home screen). */
+    /** The composer owner. A null owner starts a new topic without hiding the timeline. */
     val current: StateFlow<Long?> = _current.asStateFlow()
 
+    // Share the SQLite query. Deletion checks must never see the UI's initial, synthetic empty list.
+    private val loadedConversations = repo.conversations().shareIn(scope, SharingStarted.Eagerly, replay = 1)
     val conversations: StateFlow<List<Conversation>> =
-        repo.conversations().stateIn(scope, SharingStarted.Eagerly, emptyList())
+        loadedConversations.stateIn(scope, SharingStarted.Eagerly, emptyList())
 
-    val messages: StateFlow<List<ChatMessage>> = _current
-        .flatMapLatest { id -> if (id == null) flowOf(emptyList()) else repo.messages(id) }
+    // Archive and notification links can focus on one topic, even outside the loaded window.
+    private val _view = MutableStateFlow(ChatView.TIMELINE)
+    val view = _view.asStateFlow()
+    fun showTimeline() { _view.value = ChatView.TIMELINE }
+    fun showToday() {
+        newChat()
+        _view.value = ChatView.TODAY
+    }
+
+    private val before = MutableStateFlow<TimelineCursor?>(null)
+    val timeline = before.flatMapLatest { repo.timeline(it) }
+        .stateIn(scope, SharingStarted.Eagerly, Timeline())
+
+    fun loadOlder() {
+        val page = timeline.value
+        if (page.hasOlder) before.value = TimelineCursor(page.messages.first())
+    }
+
+    /** A topic selection is explicit. Old cards and replies never inherit another topic's run. */
+    fun continueTopic(id: Long): Boolean {
+        if (runner.running.value || runner.card.value != null || conversations.value.none { it.id == id }) return false
+        select(id, detail = false)
+        return true
+    }
+
+    val messages: StateFlow<List<ChatMessage>> = combine(_current, _view) { id, view -> id to view }
+        .flatMapLatest { (id, view) ->
+            when {
+                id == null -> flowOf(emptyList())
+                view == ChatView.TOPIC -> repo.messages(id)
+                else -> repo.preview(id)
+            }
+        }
         .stateIn(scope, SharingStarted.Eagerly, emptyList())
 
     val running: StateFlow<Boolean> get() = runner.running
@@ -115,7 +153,7 @@ class ChatViewModel(
      */
     val live: StateFlow<Boolean> =
         combine(runner.running, runner.activeConversation, _current, messages) { running, active, current, msgs ->
-            running && current != null && active == current && msgs.lastOrNull()?.role == MessageRole.USER
+            running && current != null && active == current && msgs.lastOrNull()?.conversationId == current && msgs.lastOrNull()?.role == MessageRole.USER
         }.stateIn(scope, SharingStarted.Eagerly, false)
 
     private val attachmentDrafts = mutableMapOf<Long?, AttachmentDraft>()
@@ -202,9 +240,11 @@ class ChatViewModel(
         // The shown conversation was deleted (retention, another screen, a restored id that is gone): back to the
         // new chat, never a screen whose messages can no longer be stored.
         scope.launch {
-            combine(repo.conversations(), _current) { list, shown -> shown?.takeIf { s -> list.none { it.id == s } } }
+            combine(loadedConversations, _current, runner.running) { list, shown, _ ->
+                shown?.takeIf { s -> list.none { it.id == s } }
+            }
                 .collect { gone ->
-                    if (gone == null || runner.activeConversation.value == gone) return@collect
+                    if (gone == null || (runner.running.value && runner.activeConversation.value == gone)) return@collect
                     // A run sent from here moves to a new conversation by itself (see [moved]).
                     if (sentTo == gone && runner.running.value) return@collect
                     if (_current.value == gone) newChat()
@@ -288,6 +328,7 @@ class ChatViewModel(
                 if (target != null) sentTo = target
                 runner.send(target, t, attachments = files).also { started ->
                     if (started) {
+                        showTimeline()
                         draft.value -= files.toSet()
                     } else {
                         sentTo = null
@@ -302,7 +343,8 @@ class ChatViewModel(
      * A result-card button's text, sent as the next message of the shown conversation and marked as card-originated.
      * Refused (false) while any run is going: it must not become a steering instruction.
      */
-    fun sendCardPrompt(text: String): Boolean {
+    fun sendCardPrompt(text: String, owner: Long? = _current.value): Boolean {
+        if (owner != _current.value) return false
         val target = _current.value ?: return false
         if (runner.running.value || runner.card.value != null) return false
         return runner.send(target, text, fromCard = true)
@@ -316,6 +358,7 @@ class ChatViewModel(
     fun startTyped(text: String): Boolean {
         val t = text.trim()
         if (t.isEmpty() || runner.running.value || runner.card.value != null) return false
+        showTimeline()
         _current.value = null
         staleActive = runner.activeConversation.value
         moveDraftOnFollow = false
@@ -330,10 +373,12 @@ class ChatViewModel(
     fun newChat() {
         following.value = false
         sentTo = null
+        showTimeline()
         _current.value = null
     }
 
-    fun select(id: Long) {
+    fun select(id: Long, detail: Boolean = true) {
+        _view.value = if (detail) ChatView.TOPIC else ChatView.TIMELINE
         following.value = false
         sentTo = null
         _current.value = id
