@@ -1,5 +1,6 @@
 package com.phoneuse.ui.chat
 
+import androidx.compose.material3.Icon
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -61,7 +62,7 @@ fun RiskCategory.look(c: PuColors): CategoryLook = when (this) {
 @Composable
 fun CardShell(
     modifier: Modifier = Modifier,
-    radius: Dp = 30.dp,
+    radius: Dp = 22.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val shape = RoundedCornerShape(radius)
@@ -71,8 +72,8 @@ fun CardShell(
             .floating(shape, strong = true)
             .clip(shape)
             .background(pu.surface)
-            .padding(start = 18.dp, end = 18.dp, top = 20.dp, bottom = 18.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
         content = content,
     )
 }
@@ -80,14 +81,15 @@ fun CardShell(
 /** What kind of decision it is, then the question in full size. */
 @Composable
 fun CardHeader(icon: ImageVector, fg: Color, soft: Color, kicker: String?, question: String) {
-    Column(Modifier.padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    // Compact, like Skydive's: a small kind line, then the question at reading size.
+    Column(Modifier.padding(horizontal = 2.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconTile(icon, fg, soft, size = 34.dp)
+            Icon(icon, null, tint = fg, modifier = Modifier.size(16.dp))
             if (kicker != null) {
-                Text(kicker, Modifier.padding(start = 10.dp), fontSize = 14.5.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, color = fg)
+                Text(kicker, Modifier.padding(start = 6.dp), fontSize = 12.5.sp, lineHeight = 17.sp, fontWeight = FontWeight.SemiBold, color = fg)
             }
         }
-        Text(question, Modifier.semantics { heading() }, fontSize = 19.sp, lineHeight = 27.sp, letterSpacing = (-0.3).sp, fontWeight = FontWeight.Bold, color = pu.text)
+        Text(question, Modifier.semantics { heading() }, fontSize = 16.sp, lineHeight = 23.sp, fontWeight = FontWeight.SemiBold, color = pu.text)
     }
 }
 
@@ -98,11 +100,11 @@ fun ConfirmDetails(copy: ConfirmCopy) {
     Column(
         Modifier
             .fillMaxWidth()
-            .heightIn(max = 160.dp)
-            .clip(RoundedCornerShape(18.dp))
-            .background(pu.sunken)
+            .heightIn(max = 120.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(pu.bubble)
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = 12.dp, vertical = 9.dp),
     ) {
         for (line in copy.details) {
             if (copy.monoDetails) {
@@ -117,7 +119,7 @@ fun ConfirmDetails(copy: ConfirmCopy) {
                     modifier = Modifier.padding(vertical = 3.dp),
                 )
             } else {
-                Text(line, fontSize = 15.sp, lineHeight = 22.sp, color = pu.text2)
+                Text(line, fontSize = 14.sp, lineHeight = 20.sp, color = pu.text2)
             }
         }
     }
@@ -140,14 +142,15 @@ fun ChatCardView(card: ChatCard, onAnswer: (Long, String) -> Unit, modifier: Mod
             CardShell(modifier) {
                 CardHeader(look.icon, look.fg, look.soft, copy.kicker, copy.question)
                 ConfirmDetails(copy)
-                copy.note?.let { Text(it, Modifier.padding(horizontal = 4.dp), fontSize = 13.5.sp, lineHeight = 19.sp, color = c.textSub) }
+                copy.note?.let { Text(it, Modifier.padding(horizontal = 2.dp), fontSize = 12.5.sp, lineHeight = 17.sp, color = c.textSub) }
                 ButtonPair {
-                    PuButton(tr("Deny", "거부"), { onAnswer(card.id, ChatUserGate.CONFIRM_NO) }, Modifier.weight(1f), ButtonKind.OUTLINE)
+                    SoftPill(tr("Deny", "거부"), Modifier.weight(1f)) { onAnswer(card.id, ChatUserGate.CONFIRM_NO) }
                     PuButton(
                         copy.allowLabel,
                         { onAnswer(card.id, ChatUserGate.CONFIRM_YES) },
                         Modifier.weight(1f),
                         if (look.danger) ButtonKind.DANGER else ButtonKind.PRIMARY,
+                        height = 44.dp,
                     )
                 }
             }
@@ -155,18 +158,18 @@ fun ChatCardView(card: ChatCard, onAnswer: (Long, String) -> Unit, modifier: Mod
         is ChatCard.Ask -> CardShell(modifier) {
             CardHeader(PuIcons.Question, c.accentText, c.accentSoft, null, card.question)
             OptionButtons(card.options) { onAnswer(card.id, it) }
-            Text(tr("You can also type another answer below", "다른 답은 아래 입력창에 써도 돼요"), Modifier.padding(horizontal = 4.dp), fontSize = 13.5.sp, lineHeight = 19.sp, color = c.textSub)
+            Text(tr("Or type another answer below", "다른 답은 아래에 써도 돼요"), Modifier.padding(horizontal = 2.dp), fontSize = 12.5.sp, lineHeight = 17.sp, color = c.textSub)
         }
         is ChatCard.HandOff -> CardShell(modifier) {
             CardHeader(PuIcons.Lock, c.secure, c.secureSoft, tr("Please enter it yourself", "직접 입력해 주세요"), card.reason)
             Text(
                 tr("Tap Done when you finish and I'll continue.", "다 하고 완료를 누르면 이어서 할게요."),
-                Modifier.padding(horizontal = 4.dp),
-                fontSize = 15.sp,
-                lineHeight = 22.sp,
+                Modifier.padding(horizontal = 2.dp),
+                fontSize = 14.sp,
+                lineHeight = 20.sp,
                 color = c.text2,
             )
-            PuButton(tr("Done, continue", "완료, 이어서 해줘"), { onAnswer(card.id, ChatUserGate.HAND_OFF_DONE) }, Modifier.fillMaxWidth())
+            PuButton(tr("Done, continue", "완료, 이어서 해줘"), { onAnswer(card.id, ChatUserGate.HAND_OFF_DONE) }, Modifier.fillMaxWidth(), height = 44.dp)
         }
     }
 }
@@ -179,7 +182,16 @@ private const val ROW_MAX_CHARS = 8
 fun optionsFitOneRow(options: List<String>): Boolean =
     options.size in 1..ROW_MAX_OPTIONS && options.all { it.trim().length <= ROW_MAX_CHARS }
 
-/** An ask card's answers as big one-tap buttons (at least 52dp tall): one row when short, else stacked. */
+/** The quiet half of a decision: a soft grey pill. */
+@Composable
+fun SoftPill(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Box(
+        modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(22.dp)).background(pu.bubble).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 14.dp),
+        contentAlignment = Alignment.Center,
+    ) { Text(text, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, color = pu.text, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+}
+
+/** An ask card's answers as one-tap pills (44dp): one row when short, else stacked. */
 @Composable
 fun OptionButtons(options: List<String>, onPick: (String) -> Unit) {
     if (options.isEmpty()) return
@@ -196,22 +208,22 @@ fun OptionButtons(options: List<String>, onPick: (String) -> Unit) {
 
 @Composable
 fun OptionPill(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(26.dp)
+    val shape = RoundedCornerShape(22.dp)
     Box(
         modifier
-            .heightIn(min = 52.dp)
+            .heightIn(min = 44.dp)
             .clip(shape)
-            .background(pu.accentSoft)
+            .background(pu.bubble)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(horizontal = 14.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text,
-            fontSize = 16.sp,
-            lineHeight = 21.sp,
+            fontSize = 15.sp,
+            lineHeight = 20.sp,
             fontWeight = FontWeight.SemiBold,
-            color = pu.accentText,
+            color = pu.text,
             textAlign = TextAlign.Center,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,

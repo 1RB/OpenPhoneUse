@@ -247,7 +247,7 @@ fun ChatScreen(
                         live, streaming, liveSteps, listState, Modifier.fillMaxSize(),
                         current = current,
                         titles = titles,
-                        onContinue = if (unified && !running && anyCard == null) ({ id -> vm.continueTopic(id) }) else null,
+                        onContinue = null,
                         onOlder = if (unified && timeline.hasOlder) vm::loadOlder else null,
                         liveWebSearch = liveWebSearch,
                         memoryIds = memoryIds,
@@ -260,18 +260,18 @@ fun ChatScreen(
                         onCardPrompt = { text ->
                             if (!vm.sendCardPrompt(text, current)) Toast.makeText(context, tr("You can do that when the current task finishes", "지금 작업이 끝나면 할 수 있어요"), Toast.LENGTH_SHORT).show()
                         },
-                        topPadding = if (progress) 12.dp else inset + BAR_HEIGHT + if (current != null) 44.dp else 8.dp,
+                        topPadding = if (progress) 12.dp else inset + BAR_HEIGHT + 8.dp,
                     )
                 }
                 if (!progress) {
                     // Messages fade out under the bar.
                     Box(
-                        Modifier.fillMaxWidth().height(inset + BAR_HEIGHT + if (current != null) 40.dp else 0.dp).graphicsLayer { alpha = if (home) 0f else 1f }
+                        Modifier.fillMaxWidth().height(inset + BAR_HEIGHT).graphicsLayer { alpha = if (home) 0f else 1f }
                             .background(Brush.verticalGradient(0f to c.bg, 0.9f to c.bg, 1f to c.bg.copy(alpha = 0f))),
                     )
                     AgentPresence(home, mood, large, largeTop, inset, level = hearing?.level ?: 0f)
                     TopBar(home, mood, model, fast, showMenuButton, onMenu, onModelChip, onNewChat, Modifier.padding(top = inset))
-                    if (!home && current != null && timeline.messages.isNotEmpty()) {
+                    if (false) {
                         TimelineHeader(
                             current, titles[current].orEmpty(), detail,
                             onTimeline = { vm.showTimeline() }, onTopic = { id -> vm.select(id) },
@@ -488,11 +488,6 @@ private fun TopBar(
             IconBtn(PuIcons.More, tr("More", "더 보기"), { menu = true })
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = c.surface, shape = RoundedCornerShape(20.dp)) {
                 // An empty chat is already new.
-                if (!home) DropdownMenuItem(
-                    text = { Text(tr("New topic", "새 주제"), color = c.text) },
-                    leadingIcon = { Icon(PuIcons.Compose, null, tint = c.text, modifier = Modifier.size(20.dp)) },
-                    onClick = { menu = false; onNewChat() },
-                )
                 DropdownMenuItem(
                     text = { Text("Gemini Live", color = c.text) },
                     leadingIcon = { Icon(PuIcons.Mic, null, tint = c.text, modifier = Modifier.size(20.dp)) },

@@ -319,7 +319,14 @@ class ChatViewModel(
                 here && runner.steer(t)
             }
             else -> {
-                val target = _current.value
+                // The user sees one conversation. Underneath, work is kept in topics: the latest one continues
+                // while it is fresh, and after a pause a new one starts on its own.
+                val target = TopicChoice.target(_current.value, conversations.value, System.currentTimeMillis())
+                if (target != _current.value) {
+                    following.value = false
+                    sentTo = null
+                    _current.value = target
+                }
                 if (target == null) {
                     staleActive = runner.activeConversation.value
                     moveDraftOnFollow = true
@@ -406,5 +413,19 @@ class ChatViewModel(
             for (id in ids) repo.delete(id)
             if (ids.isNotEmpty()) onDeleted(ids.toSet())
         }
+    }
+}
+
+/** Which hidden topic a new message joins: the newest one while it is fresh, otherwise a new one (null). */
+internal object TopicChoice {
+    /** A pause this long starts a new topic. */
+    const val GAP_MS = 30 * 60_000L
+
+    fun target(current: Long?, conversations: List<com.phoneuse.chat.Conversation>, now: Long): Long? {
+        val newest = conversations.maxByOrNull { it.updatedAt } ?: return null
+        if (now - newest.updatedAt >= GAP_MS) return null
+        // A topic opened on purpose (a notification or card link) keeps it while it is fresh.
+        val shown = conversations.firstOrNull { it.id == current }
+        return if (shown != null && now - shown.updatedAt < GAP_MS) shown.id else newest.id
     }
 }

@@ -547,7 +547,8 @@ private fun AppRoot(
                 attach = attach,
                 model = model,
                 fast = fast && authMode?.let { ModelProviders.supportsFast(it) } == true,
-                showMenuButton = showMenu,
+                // One conversation: there is no list of chats to open.
+                showMenuButton = false,
                 onMenu = { scope.launch { drawerState.open() } },
                 onModelChip = { sheetOpen = true },
                 input = ownerDraft.value,
@@ -604,7 +605,7 @@ private fun AppRoot(
         // The list is in the drawer on the phone layout, the progress layout and the result pane without a rail.
         val hasDrawer = when (fold.mode) {
             FoldMode.PHONE, FoldMode.SPLIT_PROGRESS -> true
-            FoldMode.RESULT_PANE -> !fold.listRail
+            FoldMode.RESULT_PANE -> true
             FoldMode.TWO_PANE, FoldMode.FLEX -> false
         }
         // Back closes the drawer only where the drawer exists; unfolding with it open just closes it.
@@ -643,24 +644,9 @@ private fun AppRoot(
             routinesOn = routineList.count { it.enabled },
         )
 
+        // The user sees one conversation; topics stay internal, so there is no drawer of chats.
         @Composable
-        fun withDrawer(content: @Composable () -> Unit) = ModalNavigationDrawer(
-            drawerState = drawerState,
-            gesturesEnabled = drawerState.isOpen,
-            scrimColor = c.scrim,
-            drawerContent = {
-                ModalDrawerSheet(
-                    drawerState = drawerState,
-                    modifier = Modifier.width(318.dp),
-                    drawerShape = RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp),
-                    drawerContainerColor = c.surface,
-                    windowInsets = WindowInsets(0, 0, 0, 0),
-                ) {
-                    drawer(Modifier.fillMaxWidth())
-                }
-            },
-            content = content,
-        )
+        fun withDrawer(content: @Composable () -> Unit) = content()
 
         @Composable
         fun settingsPane(modifier: Modifier) = SettingsScreen(
@@ -794,19 +780,19 @@ private fun AppRoot(
                         fold.mode == FoldMode.RESULT_PANE && card != null -> {
                             @Composable
                             fun panes() = Row(Modifier.fillMaxSize()) {
-                                if (fold.listRail) {
+                                if (false) {
                                     Box(Modifier.width(LIST_RAIL).fillMaxHeight().background(c.surface)) {
                                         drawer(Modifier.fillMaxWidth())
                                     }
                                     Box(Modifier.width(1.dp).fillMaxHeight().background(c.line))
                                 }
                                 Box(Modifier.width(chatColumn).fillMaxHeight().windowInsetsPadding(sideInsets)) {
-                                    chatPane(!fold.listRail, Modifier.fillMaxSize(), ChatPaneLayout.BESIDE_RESULT, current to draftState)
+                                    chatPane(true, Modifier.fillMaxSize(), ChatPaneLayout.BESIDE_RESULT, current to draftState)
                                 }
                                 Box(Modifier.width(1.dp).fillMaxHeight().background(c.line))
                                 ResultPane(card, onResultAction, Modifier.weight(1f).fillMaxHeight().windowInsetsPadding(topInsets))
                             }
-                            if (fold.listRail) panes() else withDrawer { panes() }
+                            panes()
                         }
                         else -> {
                             @Composable
@@ -840,7 +826,7 @@ private fun AppRoot(
                         PuTab(Screen.CHAT, tr("Chat", "대화"), PuIcons.Chat, PuIcons.ChatFilled, badge = screen != Screen.CHAT && asking != null),
                         PuTab(Screen.ROUTINES, tr("Routines", "루틴"), PuIcons.Clock, PuIcons.ClockFilled),
                         PuTab(Screen.MEMORY, tr("Memory", "메모리"), PuIcons.Spark, PuIcons.SparkFilled),
-                        PuTab(Screen.SETTINGS, tr("Settings", "설정"), PuIcons.Person, PuIcons.PersonFilled),
+                        PuTab(Screen.SETTINGS, tr("Settings", "설정"), PuIcons.Gear, PuIcons.Gear),
                     ),
                     selected = screen,
                     onSelect = { if (it == Screen.MEMORY) openMemory(Screen.MEMORY) else screen = it },

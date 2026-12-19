@@ -141,7 +141,7 @@ fun MessageList(
     val context = LocalContext.current
     val onCardAction = key(current) { rememberCardActionRunner(onCardPrompt) }
     val inactive: (CardAction) -> Unit = {
-        Toast.makeText(context, tr("Continue this topic to use its card", "이 주제를 이어가면 카드를 쓸 수 있어요"), Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, tr("This card is from earlier work. Ask again to use it", "지난 작업의 카드예요. 다시 요청하면 쓸 수 있어요"), Toast.LENGTH_SHORT).show()
     }
     // Prompt buttons work only on the newest card of their kind (CardStaleness).
     val superseded = remember(messages, current) {
@@ -160,19 +160,13 @@ fun MessageList(
             val m = rows[index].message
             val older = rows.getOrNull(index + 1)?.message
             Column(Modifier.fillMaxWidth()) {
-                if (m != null && m.conversationId != current && m.conversationId != older?.conversationId && onContinue != null) {
-                    val title = titles[m.conversationId].orEmpty().ifBlank { tr("This topic", "이 주제") }
-                    Row(
-                        Modifier.fillMaxWidth().clickable(role = Role.Button) { onContinue(m.conversationId) }
-                            .heightIn(min = 48.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(title, Modifier.weight(1f), color = pu.textSub, fontSize = 13.sp,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(tr("Continue topic", "이어가기"), color = pu.accentText, fontSize = 13.sp,
-                            fontWeight = FontWeight.Medium)
-                    }
+                // One conversation for the user: a quiet time line where a new piece of work began, no topic titles.
+                if (m != null && older != null && m.conversationId != older.conversationId) {
+                    Text(
+                        android.text.format.DateUtils.formatDateTime(context, m.createdAt, android.text.format.DateUtils.FORMAT_SHOW_DATE or android.text.format.DateUtils.FORMAT_SHOW_TIME or android.text.format.DateUtils.FORMAT_ABBREV_ALL),
+                        Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                        color = pu.textSub, fontSize = 12.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    )
                 }
                 if (m?.role == MessageRole.USER) {
                     UserMessage(m)
