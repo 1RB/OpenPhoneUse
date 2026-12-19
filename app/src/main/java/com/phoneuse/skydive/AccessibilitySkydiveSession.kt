@@ -18,12 +18,11 @@ import com.phoneuse.agent.GlobalAction
 import com.phoneuse.i18n.tr
 import com.phoneuse.overlay.OverlayUserGate
 import com.phoneuse.risk.RiskCategory
-import com.phoneuse.screen.CompressedScreen
-import com.phoneuse.screen.TreeCompressor
 import com.phoneuse.service.PhoneUseAccessibilityService
 import com.phoneuse.skydive.control.PortalCommand
 import com.phoneuse.skydive.control.ScreenPoint
 import com.phoneuse.skydive.control.ScreenPrimitives
+import com.phoneuse.skydive.bubble.SkydiveBubble
 import com.phoneuse.skydive.overlay.SkydiveInkOverlay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asExecutor
@@ -73,7 +72,11 @@ internal class AccessibilitySkydiveSession(
     private val keyguard = checkNotNull(service.getSystemService(KeyguardManager::class.java))
     private val power = checkNotNull(service.getSystemService(PowerManager::class.java))
 
-    private lateinit var display: SkydiveDisplay
+    /** The video as the session began: its size never changes. */
+    private lateinit var original: SkydiveDisplay
+
+    /** The screen in that video now ([SkydiveDisplay.fitting] once the phone has turned). */
+    @Volatile private lateinit var display: SkydiveDisplay
     private lateinit var peer: SkydivePeer
     private var ink: SkydiveInkOverlay? = null
 
@@ -97,6 +100,11 @@ internal class AccessibilitySkydiveSession(
 
     override val backend = "accessibility"
     override val supportsPinch = true
+    private val frameTimes = ArrayDeque<Long>()
+
+    override val sentFrameMillis: List<Long> get() = synchronized(frameTimes) { frameTimes.toList() }
+
+    override val currentDisplay get() = if (::display.isInitialized) display else null
     override val events get() = peer.events
     override val frameAfterInput get() = sentGeneration == inputGeneration
     override val visibleSinceMillis get() = backgroundSince.value?.takeIf { it == frameFor }
@@ -125,7 +133,10 @@ internal class AccessibilitySkydiveSession(
     override suspend fun connect(goal: String): SkydiveDisplay = withContext(Dispatchers.Default) {
         backgroundSince.filterNotNull().first()
         checkScreen()
-        capture().use { display = it.display }
+        capture().use {
+            original = it.display
+            display = it.display
+        }
         if (hasMicrophone) factory.useMicrophone(false)
         peer = SkydivePeer(if (hasMicrophone) factory.listeningScreenFactory else factory.screenFactory)
         peer.connect(signaler, goal, display, supportsPinch)
@@ -133,7 +144,7 @@ internal class AccessibilitySkydiveSession(
     }
 
     override suspend fun stream(): Unit = withContext(Dispatchers.Default) {
-        val video = Video(display)
+        val video = Video(original)
         val pauses = launch(Dispatchers.Main.immediate) {
             backgroundSince.collect { background ->
                 if (background == null) {
@@ -158,9 +169,25 @@ internal class AccessibilitySkydiveSession(
                 checkScreen()
                 capture().use {
                     currentCoroutineContext().ensureActive()
-                    if (it.display != display) throw SkydiveFailure(tr("The screen size changed (rotated or folded). Start a new session.", "화면 크기가 바뀌었어요(회전 또는 접기). 새 세션을 시작해 주세요."))
+                    val screen = it.display
+                    val now = if (screen.screenWidth == original.screenWidth && screen.screenHeight == original.screenHeight) {
+                        original
+                    } else {
+                        // Turned or folded: the same video, with the new screen fitted inside it.
+                        original.fitting(screen.screenWidth, screen.screenHeight)
+                    }
+                    if (now != display) {
+                        display = now
+                        // What was drawn points at the old layout.
+                        withContext(Dispatchers.Main.immediate) { closeInk() }
+                    }
                     if (backgroundSince.value == background && inputGeneration == generation) {
-                        detail = video.send(it.bitmap, cursor, peer)
+                        val stamp = System.nanoTime()
+                        detail = video.send(it.bitmap, now, cursor, peer, stamp)
+                        synchronized(frameTimes) {
+                            frameTimes.addLast(stamp / 1_000_000)
+                            while (frameTimes.size > KEPT_FRAMES) frameTimes.removeFirst()
+                        }
                         sentGeneration = generation
                         frameFor = background
                     }
@@ -271,18 +298,10 @@ internal class AccessibilitySkydiveSession(
         delay(FOCUS_RETURNS_MS)
     }
 
-    override suspend fun approve(command: PortalCommand) {
+    override suspend fun prepare(command: PortalCommand) {
         waitForTyping()
         checkScreen()
         requireSeen(command)
-        val first = SkydiveSafety.check(liveScreen(), command)
-        when (first) {
-            SkydiveSafety.Check.Ok -> return
-            is SkydiveSafety.Check.Reject -> throw SkydiveRejected(first.reason)
-            is SkydiveSafety.Check.Ask -> if (!ask(first.category, first.summary)) throw SkydiveDeclined()
-        }
-        // The card may have been up for a while: what was approved must still be what is there.
-        if (SkydiveSafety.check(liveScreen(), command) != first) throw SkydiveRejected("the screen changed during the confirmation")
     }
 
     override suspend fun confirm(title: String, detail: String?): Boolean =
@@ -290,20 +309,8 @@ internal class AccessibilitySkydiveSession(
 
     private suspend fun ask(category: RiskCategory, summary: String): Boolean =
         withContext(Dispatchers.Main.immediate) {
-            // Skydive's own drawings may never cover what the user is asked to approve.
-            ink?.setMarksVisible(false)
-            try {
-                withTimeoutOrNull(CONFIRM_TIMEOUT_MS) { gate.confirm(category, summary) } == true
-            } finally {
-                ink?.setMarksVisible(true)
-            }
+            withTimeoutOrNull(CONFIRM_TIMEOUT_MS) { gate.confirm(category, summary) } == true
         }
-
-    private suspend fun liveScreen(): CompressedScreen {
-        val snapshot = controller.snapshot()
-        if (snapshot.truncated) throw SkydiveRejected("the screen could not be read in time")
-        return TreeCompressor.compress(snapshot)
-    }
 
     /** Whether [command]'s fingers come down on the bar; they belong to the app under it. */
     private suspend fun startsOnBar(command: PortalCommand): Boolean {
@@ -342,7 +349,10 @@ internal class AccessibilitySkydiveSession(
     private suspend fun dispatch(command: PortalCommand): Boolean {
         fun int(key: String) = command.params.getValue(key).jsonPrimitive.int
         return when (command.method) {
-            "tap" -> controller.tap(int("x"), int("y"))
+            "tap" -> {
+                val count = command.params["count"]?.jsonPrimitive?.int ?: 1
+                if (count > 1) controller.multiTap(int("x"), int("y"), count) else controller.tap(int("x"), int("y"))
+            }
             "swipe" -> {
                 val (x1, y1, x2, y2) = listOf(int("startX"), int("startY"), int("endX"), int("endY"))
                 if (x1 == x2 && y1 == y2) controller.longPress(x1, y1) else controller.swipe(x1, y1, x2, y2, int("duration").toLong())
@@ -357,14 +367,14 @@ internal class AccessibilitySkydiveSession(
                 val typed = String(Base64.getDecoder().decode(command.params.getValue("base64_text").jsonPrimitive.content))
                 text.replaceRange(start, end, typed) to start + typed.length
             }
-            "keyboard/key" -> if (int("key_code") == ScreenPrimitives.KEYCODE_ENTER) {
-                focused().performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id)
-            } else {
-                edit { text, start, end ->
+            "keyboard/key" -> when (int("key_code")) {
+                ScreenPrimitives.KEYCODE_ENTER -> focused().performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id)
+                ScreenPrimitives.KEYCODE_BACKSPACE -> edit { text, start, end ->
                     // A whole code point, so an emoji is never cut in half.
                     val from = if (start < end || start == 0) start else text.offsetByCodePoints(start, -1)
                     text.removeRange(from, end) to from
                 }
+                else -> throw SkydiveRejected("that key is unavailable on this phone")
             }
             else -> false
         }
@@ -372,7 +382,8 @@ internal class AccessibilitySkydiveSession(
 
     private fun focused(): AccessibilityNodeInfo {
         val node = service.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
-        if (node == null || !node.isEditable || node.isPassword) throw SkydiveRejected("no text field is focused")
+        if (node == null || !node.isEditable) throw SkydiveRejected("no text field is focused; tap one first")
+        if (node.isPassword) throw SkydiveRejected("only the user may type in a password field")
         return node
     }
 
@@ -399,23 +410,25 @@ internal class AccessibilitySkydiveSession(
         cursor = ScreenPoint(x, y)
     }
 
-    override suspend fun showReply(text: String?) = withContext(Dispatchers.Main.immediate) { bar.setReply(text) }
+    override suspend fun showReply(text: String, update: Boolean) = withContext(Dispatchers.Main.immediate) { bar.reply(text, update) }
+
+    override suspend fun showNotice(text: String) = withContext(Dispatchers.Main.immediate) { bar.notice(text) }
 
     override suspend fun showInput(visual: InputVisual): Unit = withContext(Dispatchers.Main.immediate) {
         // Marks point at the old position once the page moves.
-        if (visual !is InputVisual.Tap) ink?.fadeAndClearMarks()
-        inkLayer().showInput(visual)
+        if (visual !is InputVisual.Tap) ink?.fadeOut()
+        inkLayer().show(visual)
     }
 
     override suspend fun draw(ink: SkydiveInk): String? = withContext(Dispatchers.Main.immediate) {
         overlayProblem?.takeIf { ink != SkydiveInk.Clear }?.let { return@withContext it }
-        if (!inkLayer().apply(ink)) return@withContext "Android refused the drawing overlay"
-        // The answer is on the screen itself now; the bar stays one line.
-        if (ink is SkydiveInk.Mark && ink.label != null) bar.setReply(null)
+        if (!inkLayer().draw(ink)) return@withContext "Android refused the drawing overlay"
+        // The answer is on the screen itself now; saying it beside the orb too would only cover more of the app.
+        if (ink is SkydiveInk.Mark && ink.label != null) bar.hidePeek()
         null
     }
 
-    private fun inkLayer() = ink ?: SkydiveInkOverlay(service, display, detail = { detail }, occupiedBounds = { bar.bounds() }).also { ink = it }
+    private fun inkLayer() = ink ?: SkydiveInkOverlay(service, display, detail = { detail }, bubble = { bar.bounds() }, hidden = bar.reading).also { ink = it }
 
     private fun closeInk() {
         ink?.close()
@@ -429,14 +442,15 @@ internal class AccessibilitySkydiveSession(
     }
 
     /** Turns screenshots into I420 video frames with Skydive's cursor drawn in (from freefall's ScreenVideo). */
-    private class Video(private val display: SkydiveDisplay) {
+    private class Video(display: SkydiveDisplay) {
         private val image = Bitmap.createBitmap(display.width, display.height, Bitmap.Config.ARGB_8888)
         private val canvas = Canvas(image)
         private val rgba = ByteBuffer.allocateDirect(image.byteCount)
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
 
-        fun send(bitmap: Bitmap, pointer: ScreenPoint?, peer: SkydivePeer): ScreenDetail {
-            canvas.drawBitmap(bitmap, null, Rect(0, 0, image.width, image.height), null)
+        fun send(bitmap: Bitmap, display: SkydiveDisplay, pointer: ScreenPoint?, peer: SkydivePeer, stampNanos: Long): ScreenDetail {
+            if (display.contentWidth != image.width || display.contentHeight != image.height) canvas.drawColor(Color.BLACK)
+            canvas.drawBitmap(bitmap, null, Rect(display.left, display.top, display.left + display.contentWidth, display.top + display.contentHeight), null)
             pointer?.let {
                 for ((color, width) in listOf(Color.BLACK to 4f, Color.WHITE to 2f)) {
                     paint.color = color
@@ -448,7 +462,7 @@ internal class AccessibilitySkydiveSession(
             image.copyPixelsToBuffer(rgba)
             rgba.rewind()
             val buffer = JavaI420Buffer.allocate(image.width, image.height)
-            val frame = VideoFrame(buffer, 0, System.nanoTime())
+            val frame = VideoFrame(buffer, 0, stampNanos)
             try {
                 YuvHelper.ABGRToI420(
                     rgba, image.rowBytes, buffer.dataY, buffer.strideY, buffer.dataU, buffer.strideU,
@@ -466,6 +480,9 @@ internal class AccessibilitySkydiveSession(
 
     private companion object {
         const val FRAME_MS = 350L
+
+        /** About two minutes of frames: Skydive acts on recent ones. */
+        const val KEPT_FRAMES = 360
         const val CAPTURE_TRIES = 4
         const val CAPTURE_TIMEOUT_MS = 2_000L
         const val CONFIRM_TIMEOUT_MS = 60_000L

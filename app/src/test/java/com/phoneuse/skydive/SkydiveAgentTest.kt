@@ -106,17 +106,32 @@ class SkydiveAgentTest {
         }
 
     @Test
-    fun `safety block stops session and displays stop reason`() =
+    fun `a safety block skips the action, says why and keeps the session`() =
         runTest {
             peer.event("""{"type":"computer.safety.started"}""")
             peer.batch(tap)
-            peer.event("""{"type":"computer.safety.finished","outcome":"blocked","explanation":"private"}""")
+            peer.event("""{"type":"computer.safety.finished","outcome":"blocked","explanation":"It deletes apps."}""")
+            val result = async { agent.run("Tap") {} }
+            runCurrent()
+            assertFalse(result.isCompleted)
+            assertEquals(emptyList<PortalCommand>(), peer.inputs)
+            assertEquals(listOf("failed"), peer.statuses())
+            assertTrue(peer.replies.single(), "It deletes apps" in peer.replies.single())
+            assertFalse(peer.sent.any { it["type"]?.jsonPrimitive?.content == "input.text.append" })
+            peer.batch(ready("other", """"type":"computer.click""""))
             peer.batch(done)
+            assertEquals(SessionOutcome.COMPLETED, result.await().outcome)
+            assertEquals(1, peer.inputs.size)
+        }
+
+    @Test
+    fun `repeated safety blocks end the session`() =
+        runTest {
+            repeat(3) { peer.event("""{"type":"computer.safety.finished","outcome":"blocked"}""") }
             val result = agent.run("Tap") {}
             assertEquals(SessionOutcome.FAILED, result.outcome)
+            assertEquals(1, peer.stopReasons.size)
             assertTrue(peer.closed)
-            assertEquals(listOf("OpenPhoneUse stopped. OpenAI blocked an action."), peer.stopReasons)
-            assertEquals(emptyList<PortalCommand>(), peer.inputs)
         }
 
     @Test
@@ -157,6 +172,33 @@ class SkydiveAgentTest {
             assertEquals("pinch", ended.steps.first().kind)
         }
 
+    @Test
+    fun `taps still run after the phone slept and WebRTC's clock fell behind the wall clock`() =
+        runTest {
+            // The monotonic clock stops in sleep, so WebRTC's NTP offset (fixed when the process began) lags the
+            // wall clock by the hours slept. Capture times must be read against the frames sent, not the wall clock.
+            val epoch = 2_208_988_800_000L
+            val rtc = 50_000_000L
+            var mono = 9_999_100L
+            var after: Long? = null
+            val sleptAgent = SkydiveAgent(peer, nanoTime = {
+                val now = mono
+                after?.let { mono = it; after = null }
+                now * 1_000_000
+            }, currentTimeMillis = { 100_000_000 })
+            peer.visibleSinceMillis = 99_990_000
+            peer.sentFrameMillis = listOf(9_998_000, 9_998_351, 9_998_707, 9_999_050, 10_000_400, 10_000_760)
+            var taps = 0
+            peer.execute = { if (taps++ == 0) { mono = 10_000_000; after = 10_001_000 } }
+            peer.batch(ready("first", "\"type\":\"computer.click\"", epoch + rtc + 9_998_351))
+            peer.batch(ready("after-input", "\"type\":\"computer.click\"", epoch + rtc + 10_000_760))
+            peer.batch(ready("before-input", "\"type\":\"computer.click\"", epoch + rtc + 9_999_050))
+            peer.batch(done)
+            sleptAgent.run("Tap twice") {}
+            assertEquals(listOf("succeeded", "succeeded", "failed", "succeeded"), peer.statuses())
+            assertEquals(2, peer.inputs.size)
+        }
+
     private fun ready(
         id: String,
         command: String,
@@ -165,24 +207,30 @@ class SkydiveAgentTest {
 
     // OpenPhoneUse
     @Test
-    fun `a declined risky tap is not dispatched and the service is told`() =
+    fun `an inspection is answered with its status alone`() =
         runTest {
-            peer.approval = { throw SkydiveDeclined() }
-            peer.batch(tap, ready("again", """"type":"computer.press","key":"home""""))
-            val result = async { agent.run("Pay") {} }
-            runCurrent()
-            assertTrue(peer.inputs.isEmpty())
-            assertEquals(listOf("failed", "failed"), peer.statuses())
-            assertTrue(peer.sent.any { it["type"]?.jsonPrimitive?.content == "input.text.append" })
-            agent.cancel()
-            assertEquals(SessionOutcome.COMPLETED, result.await().outcome)
+            peer.batch(ready("look", """"type":"computer.inspect""""), done)
+            agent.run("Look") {}
+            val receipt = peer.sent.first { it["type"]?.jsonPrimitive?.content == "computer.command.results" }["results"]!!.jsonArray.first().jsonObject
+            assertEquals(setOf("command_id", "status", "timestamp"), receipt.keys)
         }
 
     // OpenPhoneUse
     @Test
-    fun `stop works while a confirmation is open and nothing is dispatched`() =
+    fun `a service error names what was refused`() =
         runTest {
-            peer.approval = { awaitCancellation() }
+            peer.event("""{"type":"error","error":{"code":"invalid_event","param":"results.0.output","message":"secret text"}}""")
+            val result = agent.run("Look") {}
+            assertEquals(SessionOutcome.FAILED, result.outcome)
+            assertTrue(result.summary, "invalid_event: results.0.output" in result.summary)
+            assertFalse("secret" in result.summary)
+        }
+
+    // OpenPhoneUse
+    @Test
+    fun `stop works while an input waits and nothing is dispatched`() =
+        runTest {
+            peer.ready = { awaitCancellation() }
             peer.batch(tap)
             val result = async { agent.run("Pay") {} }
             runCurrent()
@@ -208,10 +256,10 @@ class SkydiveAgentTest {
         }
 
     private class FakePeer : SkydiveSession {
-        var approval: suspend () -> Unit = {}
+        var ready: suspend () -> Unit = {}
         var confirmation: (String, String?) -> Boolean = { _, _ -> false }
 
-        override suspend fun approve(command: PortalCommand) = approval()
+        override suspend fun prepare(command: PortalCommand) = ready()
 
         override suspend fun confirm(title: String, detail: String?) = confirmation(title, detail)
 
@@ -220,6 +268,7 @@ class SkydiveAgentTest {
         override var streamProblem: String? = null
         override var visibleSinceMillis: Long? = 0L
         override var frameAfterInput = true
+        override var sentFrameMillis: List<Long> = emptyList()
         override val events = Channel<String>(Channel.UNLIMITED)
         val sent = mutableListOf<JsonObject>()
         val inputs = mutableListOf<PortalCommand>()
@@ -228,7 +277,7 @@ class SkydiveAgentTest {
         var execute: suspend () -> Unit = {}
         val drawn = mutableListOf<SkydiveInk>()
         val labels = mutableListOf<String?>()
-        val replies = mutableListOf<String?>()
+        val replies = mutableListOf<String>()
         val stopReasons = mutableListOf<String>()
 
         override suspend fun showStopReason(reason: String) {
@@ -239,7 +288,11 @@ class SkydiveAgentTest {
             labels += text
         }
 
-        override suspend fun showReply(text: String?) {
+        override suspend fun showReply(text: String, update: Boolean) {
+            if (update) replies[replies.lastIndex] = text else replies += text
+        }
+
+        override suspend fun showNotice(text: String) {
             replies += text
         }
 

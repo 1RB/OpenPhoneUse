@@ -84,6 +84,9 @@ class OpenAiResponsesClient(
                     continue
                 }
                 val param = errorField(e.message.orEmpty(), "param")
+                // A model without `detail: original`. Screenshots are already sized to fit the default detail, so
+                // coordinates stay right without it.
+                if (rejectsDetail(param, e.message) && rejected.add(verbosityKey() + "|" + DETAIL)) continue
                 // The ChatGPT plan route names a field it does not take (error.param): leave it out from now on.
                 // Rejected tools are sent again grouped in a namespace, the form that route documents.
                 if (e.code == UNSUPPORTED_CAPABILITY) {
@@ -186,6 +189,10 @@ class OpenAiResponsesClient(
             else -> null
         }
     }
+
+    /** An error about an image's `detail`: its param ends in it, or its message names the value we send. */
+    private fun rejectsDetail(param: String?, body: String?): Boolean =
+        param?.endsWith(".$DETAIL") == true || errorField(body.orEmpty(), "message")?.let { DETAIL in it && "'original'" in it } == true
 
     /** Only an error that names verbosity: other 400s that mention some "text" field are real errors. */
     private fun rejectsVerbosity(message: String?): Boolean = message?.contains("verbosity", ignoreCase = true) == true
@@ -507,7 +514,7 @@ class OpenAiResponsesClient(
 
     private fun InputItem.toJson(): JsonElement = when (this) {
         is InputItem.UserText -> if (images.isEmpty()) message("user", "input_text", "text", text) else userWithImages(text, images)
-        is InputItem.UserImage -> message("user", "input_image", "image_url", "data:$mime;base64,$base64")
+        is InputItem.UserImage -> userWithImages("", listOf(this))
         is InputItem.AssistantText -> message("assistant", "output_text", "text", text)
         is InputItem.DeveloperText -> message("developer", "input_text", "text", text)
         is InputItem.FunctionCall -> buildJsonObject {
@@ -539,6 +546,7 @@ class OpenAiResponsesClient(
                 add(buildJsonObject {
                     put("type", "input_image")
                     put("image_url", "data:${image.mime};base64,${image.base64}")
+                    if (!off(DETAIL)) image.detail?.let { put(DETAIL, it) }
                 })
             }
         })
@@ -569,6 +577,7 @@ class OpenAiResponsesClient(
         val JSON_MEDIA_TYPE = "application/json".toMediaType()
         private const val ENCRYPTED_REASONING = "reasoning.encrypted_content"
         private const val SEARCH_SOURCES = "web_search_call.action.sources"
+        private const val DETAIL = "detail"
 
         /** Error types that name the case better than the code beside them. */
         private val KNOWN_CODES = setOf("usage_limit_reached", "usage_not_included", "insufficient_quota")

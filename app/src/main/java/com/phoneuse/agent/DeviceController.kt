@@ -1,6 +1,8 @@
 package com.phoneuse.agent
 
 import com.phoneuse.screen.Bounds
+import com.phoneuse.screen.ImageLimits
+import com.phoneuse.screen.ImageSize
 import com.phoneuse.screen.ScreenSnapshot
 import com.phoneuse.screen.UiNode
 
@@ -13,8 +15,8 @@ enum class GlobalAction { BACK, HOME, RECENTS, NOTIFICATIONS, QUICK_SETTINGS }
  */
 enum class SettleKind { ACTION, APP, LINK }
 
-/** Element [index] of the screen list, drawn at [bounds] (display pixels) on a marked screenshot. */
-data class ScreenMark(val index: Int, val bounds: Bounds)
+/** A JPEG and its own size in pixels: what the model's coordinates refer to (see CoordinateSpace). */
+class Screenshot(val jpeg: ByteArray, val size: ImageSize)
 
 data class AppInfo(val packageName: String, val label: String)
 
@@ -34,17 +36,22 @@ interface DeviceController {
 
     /** A hint for invalidating in-flight inference only. Must never be used to authorize a gesture. */
     suspend fun preview(areas: List<Bounds>): ScreenSnapshot = snapshot()
-    suspend fun screenshot(): ByteArray? // JPEG. null on a secure screen
+    /** The screen scaled to fit [limits]; null on a secure screen. */
+    suspend fun screenshot(limits: ImageLimits = ImageLimits()): Screenshot?
     /** Whether Android permits a capture now. A probe needs no copy of the image. */
     suspend fun canCaptureScreen(): Boolean = screenshot() != null
 
-    /**
-     * A screenshot with each of [marks] outlined and labelled with its element number (Set-of-Mark), so the model
-     * can match what it sees to the numbered screen list. JPEG; null on a secure screen.
-     */
-    suspend fun markedScreenshot(marks: List<ScreenMark>): ByteArray? = screenshot()
     suspend fun tap(x: Int, y: Int): Boolean
     suspend fun longPress(x: Int, y: Int): Boolean
+
+    /**
+     * [count] quick taps at (x, y) that the app reads as one double (or triple) tap. Separate [tap] calls are
+     * too far apart for that, so a real device sends them as one gesture.
+     */
+    suspend fun multiTap(x: Int, y: Int, count: Int): Boolean {
+        repeat(count) { if (!tap(x, y)) return false }
+        return true
+    }
 
     /**
      * Clicks [node] (or its nearest clickable parent) as an accessibility action, with no touch: it works under the

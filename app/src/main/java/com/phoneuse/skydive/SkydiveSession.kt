@@ -6,15 +6,48 @@ import com.phoneuse.skydive.control.PortalCommand
 import com.phoneuse.skydive.control.ScreenPoint
 import kotlinx.coroutines.channels.ReceiveChannel
 
-/** One fixed mapping for a session. Rotation or folding requires a new offer and cursor. */
+/**
+ * How the phone's screen sits in the video Skydive sees: the video is [width] x [height] for the whole session, and
+ * the screen fills the part from ([left], [top]), [contentWidth] x [contentHeight]. That is all of it, until the
+ * phone turns or folds: the video keeps its size (Skydive was told it when the session began) and the new screen is
+ * fitted inside it with bars around ([fitting]), so the session goes on.
+ */
 data class SkydiveDisplay(
     val width: Int,
     val height: Int,
     val screenWidth: Int,
     val screenHeight: Int,
+    val left: Int = 0,
+    val top: Int = 0,
+    val contentWidth: Int = width,
+    val contentHeight: Int = height,
 ) {
     init {
-        require(width > 0 && height > 0 && screenWidth > 0 && screenHeight > 0)
+        require(width > 0 && height > 0 && screenWidth > 0 && screenHeight > 0 && contentWidth > 0 && contentHeight > 0)
+        require(left >= 0 && top >= 0 && left + contentWidth <= width && top + contentHeight <= height)
+    }
+
+    /** Screen pixels per video pixel. */
+    val scaleX get() = screenWidth.toFloat() / contentWidth
+    val scaleY get() = screenHeight.toFloat() / contentHeight
+
+    /** Whether a video point shows the screen, not a bar. */
+    fun showsScreen(x: Float, y: Float) = x >= left && x < left + contentWidth && y >= top && y < top + contentHeight
+
+    fun screenX(x: Float) = (x - left) * scaleX
+
+    fun screenY(y: Float) = (y - top) * scaleY
+
+    fun videoX(x: Float) = left + x / scaleX
+
+    fun videoY(y: Float) = top + y / scaleY
+
+    /** This video with a screen of [screenWidth] x [screenHeight] fitted into it, centred. */
+    fun fitting(screenWidth: Int, screenHeight: Int): SkydiveDisplay {
+        val scale = minOf(width.toDouble() / screenWidth, height.toDouble() / screenHeight)
+        val w = (screenWidth * scale).toInt().coerceIn(1, width)
+        val h = (screenHeight * scale).toInt().coerceIn(1, height)
+        return SkydiveDisplay(width, height, screenWidth, screenHeight, (width - w) / 2, (height - h) / 2, w, h)
     }
 }
 
@@ -58,6 +91,12 @@ interface SkydiveSession {
     /** Whether the active control route supports local @ff pinch-to-zoom gestures. */
     val supportsPinch: Boolean get() = false
 
+    /** When recent video frames were stamped, in [System.nanoTime] milliseconds, oldest first; empty if unknown. */
+    val sentFrameMillis: List<Long> get() = emptyList()
+
+    /** Where the screen is in the video now, once connected; it changes when the phone turns or folds. */
+    val currentDisplay: SkydiveDisplay? get() = null
+
     /** Why the user cannot be heard, or null while the microphone is streaming. */
     val microphoneProblem: String? get() = "This session has no microphone."
 
@@ -73,8 +112,11 @@ interface SkydiveSession {
     /** Service status labels are independent of positioned ink. */
     suspend fun showLabel(text: String?) {}
 
-    /** Latest full reply text for the overlay HUD pill peek card. */
-    suspend fun showReply(text: String?) {}
+    /** Something Skydive says. [update]: its last line again, further along. */
+    suspend fun showReply(text: String, update: Boolean = false) {}
+
+    /** Something the app has to say about the session. */
+    suspend fun showNotice(text: String) {}
 
     /** Brief local notice shown over the target app when a session stops unexpectedly. */
     suspend fun showStopReason(reason: String) {}
@@ -100,10 +142,10 @@ interface SkydiveSession {
     )
 
     /**
-     * OpenPhoneUse: judges [command] on the live screen before it is dispatched, asking the user when it is risky.
-     * Throws [SkydiveRejected] when it must not run; [SkydiveDeclined] when the user said no.
+     * OpenPhoneUse: waits until [command] can be dispatched, or throws [SkydiveRejected] when it cannot. Whether it is
+     * risky is Skydive's to judge, and Skydive asks through [confirm].
      */
-    suspend fun approve(command: PortalCommand) {}
+    suspend fun prepare(command: PortalCommand) {}
 
     /** OpenPhoneUse: shows Skydive's own confirmation request; true only when the user explicitly approved. */
     suspend fun confirm(
@@ -123,8 +165,5 @@ open class SkydiveFailure(
 open class SkydiveRejected(
     val reason: String,
 ) : IllegalArgumentException(reason)
-
-/** The user declined a confirmation. */
-class SkydiveDeclined : SkydiveRejected("the user declined it")
 
 class SkydiveDisconnected : SkydiveFailure("Skydive disconnected before reporting a result.")

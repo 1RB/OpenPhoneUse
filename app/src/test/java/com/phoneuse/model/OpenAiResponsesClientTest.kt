@@ -141,6 +141,36 @@ class OpenAiResponsesClientTest {
         assertEquals(listOf("input_image"), second.map { it["type"]!!.jsonPrimitive.content })
     }
 
+    @Test fun onlyAScreenshotThatAsksForItCarriesADetail() = runBlocking {
+        server.enqueue(ok())
+        client().next(
+            "i",
+            listOf(InputItem.UserImage("QUJD", detail = "original"), InputItem.UserImage("REVG"), InputItem.UserText("사진", listOf(InputItem.UserImage("R0hJ")))),
+            emptyList(),
+        )
+        val parts = bodyOf(server.takeRequest())["input"]!!.jsonArray.flatMap { it.jsonObject["content"]!!.jsonArray }.map { it.jsonObject }
+            .filter { it["type"]!!.jsonPrimitive.content == "input_image" }
+        assertEquals(listOf("original", null, null), parts.map { it["detail"]?.jsonPrimitive?.content })
+    }
+
+    @Test fun aModelWithoutOriginalDetailGetsTheScreenshotWithoutIt() = runBlocking {
+        for (error in listOf(
+            """{"error":{"message":"Invalid value","param":"input[0].content[0].detail"}}""",
+            """{"error":{"message":"Image detail 'original' is not supported with this model."}}""",
+        )) {
+            OpenAiResponsesClient.rejected.clear()
+            server.enqueue(MockResponse().setResponseCode(400).setBody(error))
+            server.enqueue(ok())
+            server.enqueue(ok())
+            val c = client()
+            val shot = listOf(InputItem.UserImage("QUJD", detail = "original"))
+            c.next("i", shot, emptyList())
+            c.next("i", shot, emptyList())
+            // Asked once, then left out, also on the next call.
+            assertEquals(listOf(true, false, false), (1..3).map { "\"detail\"" in server.takeRequest().body.readUtf8() })
+        }
+    }
+
     @Test fun streamsTextDeltasAndParsesCompleted() = runBlocking {
         server.enqueue(sse(
             "response.created" to """{"type":"response.created"}""",

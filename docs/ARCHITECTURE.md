@@ -40,34 +40,62 @@ This note explains how a request becomes taps on the phone. Paths below are rela
 4. **Device.** `service/AccessibilityDeviceController` does the work on the phone:
    - It carries out gestures with `dispatchGesture`. Pinch, rotation and two-finger swipe use two simultaneous
      strokes. `service/EdgeGuard` keeps their starting points out of the system gesture strips. Rotation
-     accepts optional finger spacing in pixels and reports the fitted pivot and both starting positions.
+     accepts optional finger spacing and reports the fitted pivot and both starting positions.
    - It runs global actions, text entry and scrolling.
    - It reads the screen through `service/AccessibilityTreeReader`.
 
 ## Screen representation
 
-When vision is enabled, ordinary screen results include a text list and a marked screenshot.
+Every screen read goes to the model in two forms: a screenshot, which it acts on, and a text list that backs it up.
 Intermediate screens verified inside a plan stay on the device. They still require a capture check.
 
 `screen/TreeCompressor` keeps visible elements that have text or can be acted on. Children's text is folded into
 their actionable parent. Each element becomes one line, for example:
 
 ```
-app: com.coupang.mobile | screen 1080x2400 | list continues below (more-below): scroll to see the rest
-[1] EditText "검색어를 입력하세요" clickable editable (540,180)
-[2] RecyclerView "" scrollable more-below (540,1300)
-[3] View "무선 이어폰 ... 29,900원" clickable (540,640)
+app: com.coupang.mobile | screen 576x1280 px (x 0-575, y 0-1279) | list continues below (more-below): scroll to see the rest
+[1] EditText "검색어를 입력하세요" clickable editable (288,96)
+[2] RecyclerView "" scrollable more-below (288,693)
+[3] View "무선 이어폰 ... 29,900원" clickable (288,341)
 ```
 
 - `more-above` and `more-below` come from the scroll actions the node offers. They tell the model that the list
   has content it has not seen.
 - `screen/ScreenBusy` detects loading indicators, so the agent does not act on a half-drawn screen.
 
-**Marked screenshot (Set-of-Mark).** For ordinary vision results, `ToolExecutor` attaches a screenshot and
-`AgentLoop` adds it to the input (`addImage`). Each element you can act on is outlined and tagged with its list
-number. `agent/MarkLayout` places the tags (pure geometry, tested on the JVM; at most 120 tags per image) and
-`service/MarkPainter` draws them, so the model reads layouts, icons, charts and games from the picture and still acts
-by number. The capture check uses Android's result for the whole display. Text-only mode checks capture before
+**Acting on the picture.** `ToolExecutor` attaches a plain screenshot to every screen it returns, and `AgentLoop` adds
+it to the input (`addImage`). The model taps the point it sees. Element numbers are the fallback: text fields, text-only
+mode, or a target that is hard to hit by eye. The screenshot carries no numbered tags. They covered the small text and
+icons the model has to read and steered it back to numbers; the list gives each element's centre in the same
+coordinates, which links the two.
+
+**Coordinates.** Each model names points its own way, so `model/VisionProfile` holds one row per model family, matched on
+the model id:
+
+| Family | Format | Screenshot size | Source |
+|---|---|---|---|
+| Claude 4.7 and later (not Haiku) | pixels of the image sent | up to 4,784 tokens of 28 px | Anthropic docs |
+| Other Claude models | pixels of the image sent | up to 1,568 tokens of 28 px | Anthropic docs |
+| GPT-5.4 and later | pixels of the image sent, `detail: original` | up to 2,500 patches of 32 px | OpenAI docs |
+| GPT-5.2 and 5.3 | pixels of the image sent | up to 2,500 patches of 32 px | OpenAI docs |
+| Older GPT and o-series | pixels of the image sent | short side up to 768 px | OpenAI docs |
+| Gemini | 0 to 1000 on each axis | default | Google docs |
+| Grok, Qwen, anything else | 0 to 1000 on each axis | default | **not confirmed** |
+
+The long side is at most 1,280 px in every row. An image is sized so the provider does not scale it again, which would
+shift every coordinate.
+
+- `screen/CoordinateSpace` ties a format to the exact image sent and the display it shows. The screen header, the list's
+  centres, the tool arguments and the results are all in that space.
+- `ToolExecutor.toDisplay` is the only place a model's coordinates become display pixels. Everything behind it, including
+  batches and gestures, works in display pixels. A value out of range is refused with the valid range.
+
+**Accessibility checks a point, it does not choose it.** Before a touch the live screen is read again
+(`ToolExecutor.checkPoint`). The same app, and the same control or the same empty spot, must still be there; otherwise
+nothing is touched and the new screen goes back. A point on the very edge of a control is pulled inside that control.
+Where the list has nothing, such as a game or a map, the picture decides and the touch goes ahead.
+
+The capture check uses Android's result for the whole display. Text-only mode checks capture before
 sending the element list. A failed check in a previously visible app withholds its contents and asks the model
 to call `get_screen`. The protection notice appears after a failed retry on the same app, 400 ms after the first
 attempt. `screenshot` remains a tool for a fresh look.
@@ -139,6 +167,7 @@ attempt. `screenshot` remains a tool for a fresh look.
   - A step can instead name it by `target`. A screen change wakes the agent early. Otherwise it waits up to
     150 ms between tree reads, for up to 3 s of waiting,
     and checks capture when the label appears. Tree reads and the final capture add to the elapsed time.
+  - A step can give a point `x`, `y` on the screen the model saw. It stops when what was there has changed.
   - Rotation and two-finger swipe use coordinates from the initial screen and can only run as the first step.
   - Either way, one model call can go through several screens.
 - **Live re-check.** Before every act, the live screen is read again and the target element is found there.
@@ -146,7 +175,7 @@ attempt. `screenshot` remains a tool for a fresh look.
     except for the batch step right after a two-finger gesture.
     Returning a screen to the model or resuming after confirmation requires a fresh capture check.
   - If the element is gone, the executor returns `STOPPED` with the fresh screen.
-  - It never taps something that moved.
+  - An element that moved is tapped where it is now. A point is never moved to another control.
 - **Speculation (`agent/ScreenWatch`, `AgentLoop`).** The next model call starts as soon as the screen looks
   settled, before the full settle window has passed. While the model thinks, the loop checks the live screen
   on change events or after 120 ms. If it differs from the screen sent to the model within the remaining window, the
@@ -218,8 +247,8 @@ report. Scenario tests in `AgentLoopTest` cover two cases:
 - a Coupang cart task compares through the helper and adds to the cart without a pay confirmation, while "바로구매"
   is still confirmed.
 
-`RiskGuard` ignores past-purchase wording on product cards ("1만명 이상 구매", "구매후기", "주문내역"). Browsing a
-shop therefore does not raise money confirmations, but buying buttons still do.
+Words on a page never raise a card by themselves: opening the order history, a post office page or a product card that
+says how many people bought it is `risk: none`. The button that places the order is `money`.
 
 ## Answers
 
@@ -252,25 +281,29 @@ opens a place (`Taps` in `notify/NotifyRoutes`), through a signed intent (`Launc
 
 ## Safety
 
-- `risk/RiskGuard` classifies what an action does from keywords on the element and its screen: MONEY, SECURITY,
-  DELETE, SEND or CHANGE. A match is *strong* (high-precision words such as pay, transfer, delete account) or weak.
-- **Inline judgment.** There is no separate risk-judge model call. `tap`, `long_press`, `type_text`, `swipe`, `rotate` and `two_finger_swipe` carry
-  `risk`, `effect` and `delete_scope` arguments that the acting model fills in the same call, from the screen and
-  screenshot (`agent/RiskJudge`: `PROPS`, `PROMPT`, `fromArgs`). Leaving `risk` out declares the step harmless.
-  Settings "AI safety check" switches it off, which leaves the keywords alone.
-- **Combine.** `RiskCombine` merges the keyword match with the declaration. A strong keyword always stands and the
-  declaration can only raise it. A weak keyword is the declaration's call: it can clear it or replace it with
-  another category. With no keyword, the declaration's category counts, except CHANGE, which does not ask on its own.
-- `agent/PointRisk` checks coordinate taps and swipes against the live element. Rotation and two-finger swipe
-  check both fitted starting points before either touches the screen. A delete gesture requires one confirmation
-  covering both contacts, even when the request names a single item.
-- The confirm gate (`agent/ConfirmPolicyGate`) shows a card for every risky action.
-  - Money and security actions are always confirmed.
-  - A delete is confirmed unless the model declares `delete_scope=requested_one` (exactly the single, recoverable
-    item the user's own message names) and the request and screen carry no bulk or permanent wording
-    (`RiskGuard.irreversible`). Delete-all, empty trash, uninstall and reset always ask.
-  - Send and change actions can be relaxed in settings. A direct send whose recipient and content the user named
-    in their own message does not need confirming.
+- **The acting model judges, not a word list.** `tap`, `long_press`, `type_text`, `swipe`, `rotate`, `two_finger_swipe`
+  and every MCP tool require `risk`: none, money, security, delete, send or change (`agent/RiskDeclaration`). The model
+  fills it in the same call, from the screenshot and the task, with `effect` (what the card shows), `user_authorized`
+  (did the user's own message ask for exactly this) and `delete_scope` (one, bulk, permanent). No extra request is made.
+- **No declaration, no action.** A missing or invalid one goes back to the model and nothing is touched. In a batch every
+  step carries its own, and one bad step stops the whole batch before it starts.
+- **What asks.**
+  - Money, security, and permanent or bulk deletion always ask.
+  - Deleting one item that can be undone, and changing a setting, ask unless the user's message asked for it.
+  - Sending asks unless the user named the recipient and the content. `agent/ConfirmPolicyGate` holds the settings for
+    send and change.
+  - `none` never asks. Package installers and permission dialogs (`risk/SystemSurface`, by package) always ask, whatever
+    is declared.
+- **After a card** the screen is read again. The approved control must still be there.
+- **Text is not permission.** `user_authorized` does not count in a run that read text from outside the user, in a run
+  the user did not start, or from the helper. For calls and texts the app also checks that the user's own message names
+  the recipient. Nothing read from a screen, a page or a tool can lower a risk.
+- **Routes** keep the risk each step declared, so a replay passes the same gate. Runs with a risky step are not saved.
+- **MCP.** The declaration arguments are added to each server's tool and removed before the call. A server's
+  `destructiveHint` can raise the risk; its other hints change nothing.
+- **Passwords and codes** are handed to the user (`hand_to_user`), also when a PIN would be typed by tapping the keyboard.
+- **The limit of this design:** a model that declares `none` on a payment gets no card. A word list does not back it up.
+
 - **Taint.** A run becomes *tainted* once it has seen text from outside the user (web, notifications, other
   apps, attachments). In a tainted run:
   - sends are always confirmed;
@@ -282,8 +315,9 @@ opens a place (`Taps` in `notify/NotifyRoutes`), through a signed intent (`Launc
 
 `skydive/` is a second way to drive the phone, beside the agent loop. The screen goes to OpenAI Skydive as video over
 WebRTC, with the microphone while the user talks, and commands come back over the same connection. It shares the
-accessibility service, the on-screen risk words (`PointRisk`) and the conversation store, has its own ChatGPT sign-in,
-and never runs at the same time as an agent run. It uses an endpoint OpenAI has not published. See
+accessibility service and the conversation store, has its own ChatGPT sign-in, and never runs at the same time as an
+agent run. Skydive sends bare coordinates and cannot declare a risk, so it is the only place that still checks words on
+the screen (`skydive/SkydiveKeywords`, `skydive/PointRisk`). It uses an endpoint OpenAI has not published. See
 [SKYDIVE.md](SKYDIVE.md).
 
 ## Tests

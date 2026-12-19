@@ -43,12 +43,13 @@ internal class ScreenDetail(
         right: Int,
         bottom: Int,
     ): Int {
-        val w = display.screenWidth
-        val h = display.screenHeight
-        val x0 = left.coerceIn(0, w) * columns / w
-        val x1 = (right.coerceIn(0, w) * columns + w - 1) / w
-        val y0 = top.coerceIn(0, h) * rows / h
-        val y1 = (bottom.coerceIn(0, h) * rows + h - 1) / h
+        val d = display
+        fun column(x: Int) = (d.videoX(x.coerceIn(0, d.screenWidth).toFloat()) / STEP).toInt().coerceIn(0, columns)
+        fun row(y: Int) = (d.videoY(y.coerceIn(0, d.screenHeight).toFloat()) / STEP).toInt().coerceIn(0, rows)
+        val x0 = column(left)
+        val x1 = maxOf(x0, column(right) + if (right > left) 1 else 0).coerceAtMost(columns)
+        val y0 = row(top)
+        val y1 = maxOf(y0, row(bottom) + if (bottom > top) 1 else 0).coerceAtMost(rows)
         var total = 0
         for (row in y0 until y1) {
             val start = row * (columns + 1)

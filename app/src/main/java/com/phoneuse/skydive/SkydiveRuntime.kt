@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.os.SystemClock
+import android.util.Log
 import com.phoneuse.app.AppGraph
 import com.phoneuse.i18n.tr
 import com.phoneuse.overlay.OverlayUserGate
@@ -15,6 +16,7 @@ import com.phoneuse.service.PhoneUseAccessibilityService
 import com.phoneuse.skydive.auth.ChatGptLogin
 import com.phoneuse.skydive.auth.ChatGptSignIn
 import com.phoneuse.skydive.auth.SubscriptionAccess
+import com.phoneuse.skydive.bubble.SkydiveBubble
 import com.phoneuse.ui.MainActivity
 import com.phoneuse.ui.chat.asChatRunner
 import kotlinx.coroutines.CancellationException
@@ -213,7 +215,8 @@ internal object SkydiveRuntime : LiveSession, SkydiveBubble.Actions {
         if (agent != null) return // the offline check
         val blocked = blocker()
         if (blocked != null) {
-            bubble?.setReply(blocked)
+            bubble?.said(text)
+            bubble?.notice(blocked)
             if (account.label.value == null) openSettings()
             return
         }
@@ -228,7 +231,7 @@ internal object SkydiveRuntime : LiveSession, SkydiveBubble.Actions {
         scope.launch {
             service.startActivity(Intent(service, SkydiveLaunchActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             val ready = withTimeoutOrNull(MICROPHONE_WAIT_MS) { SkydiveService.ready.first { it } } != null
-            if (ready) block() else bubble?.setReply(tr("Couldn't turn on the microphone. Try again.", "마이크를 켜지 못했어요. 다시 시도해 주세요."))
+            if (ready) block() else bubble?.notice(tr("Couldn't turn on the microphone. Try again.", "마이크를 켜지 못했어요. 다시 시도해 주세요."))
         }
     }
 
@@ -276,12 +279,13 @@ internal object SkydiveRuntime : LiveSession, SkydiveBubble.Actions {
         val hasMicrophone = hasMicrophone(service) && SkydiveService.ready.value
         val session = AccessibilitySkydiveSession(service, rtc, signaler, shown, OverlayUserGate(shown), backgroundSince, hasMicrophone, talkFirst)
         talkFirst = false
-        val current = SkydiveAgent(session)
+        val current = SkydiveAgent(session, warn = { Log.w("Skydive", it) })
         live = session
         agent = current
         activeAt = SystemClock.elapsedRealtime()
         early.forEach(current::sendFollowUp)
         early.clear()
+        if (!checking) shown.said(goal)
         shown.setRunning(true)
         shown.setVoice(session.voice)
         _leaveApp.tryEmit(Unit)
@@ -323,7 +327,7 @@ internal object SkydiveRuntime : LiveSession, SkydiveBubble.Actions {
                 _progress.value = null
                 shown.setRunning(false)
                 shown.setVoice(false)
-                if (result.outcome == SessionOutcome.FAILED || result.outcome == SessionOutcome.UNKNOWN) shown.setReply(result.summary)
+                if (result.outcome == SessionOutcome.FAILED || result.outcome == SessionOutcome.UNKNOWN) shown.notice(result.summary)
             }
         }
         return result
@@ -350,6 +354,7 @@ internal object SkydiveRuntime : LiveSession, SkydiveBubble.Actions {
     override fun followUp(text: String) {
         if (text.isBlank()) return
         activeAt = SystemClock.elapsedRealtime()
+        bubble?.said(text)
         val current = agent
         if (current != null) current.sendFollowUp(text.trim()) else early += text.trim()
         _leaveApp.tryEmit(Unit)

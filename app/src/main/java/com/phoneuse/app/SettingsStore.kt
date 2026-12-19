@@ -184,12 +184,6 @@ class SettingsStore internal constructor(
      */
     val confirmSend: Flow<Boolean> = store.data.map { it[CONFIRM_SEND] ?: true }
 
-    /**
-     * Settings "AI 안전 검사": the acting model's own declaration of what a tap or typing will do counts on top of the
-     * keyword checks (see agent/RiskJudge.kt); read at run start; on by default. Off = keywords only.
-     */
-    val riskJudge: Flow<Boolean> = store.data.map { it[RISK_JUDGE] ?: true }
-
     val assistAction: Flow<AssistAction> = store.data.map { prefs -> enumOf(prefs[ASSIST_ACTION], DEFAULT_ASSIST_ACTION) }
     val controlSpeed: Flow<ControlSpeed> = store.data.map { prefs -> enumOf(prefs[CONTROL_SPEED], ControlSpeed.NORMAL) }
 
@@ -337,10 +331,6 @@ class SettingsStore internal constructor(
         store.edit { it[HELPER] = v }
     }
 
-    suspend fun setRiskJudge(v: Boolean) {
-        store.edit { it[RISK_JUDGE] = v }
-    }
-
     suspend fun setMemoryEnabled(v: Boolean) {
         store.edit { it[MEMORY_ON] = v }
     }
@@ -453,6 +443,8 @@ class SettingsStore internal constructor(
         private val RETIRED_PREFS: List<Preferences.Key<*>> = listOf(
             booleanPreferencesKey("usage_alert_80"), booleanPreferencesKey("usage_auto_fast_off"), stringPreferencesKey("today_layout"),
             booleanPreferencesKey("understand_notifications"), booleanPreferencesKey("understand_notice_shown"), intPreferencesKey("summary_minute"),
+            // "AI 안전 검사": the model always declares each step's risk now.
+            booleanPreferencesKey("risk_judge"),
         )
         private val NOTIF_ASKED = booleanPreferencesKey("notifications_asked")
         private val PLAN_WELCOME = booleanPreferencesKey("plan_welcome_shown")
@@ -482,7 +474,6 @@ class SettingsStore internal constructor(
 
         private val RETENTION = intPreferencesKey("retention_days")
         private val CONFIRM_SEND = booleanPreferencesKey("confirm_send")
-        private val RISK_JUDGE = booleanPreferencesKey("risk_judge")
         private val ASSIST_ACTION = stringPreferencesKey("assist_action")
         private val CONTROL_SPEED = stringPreferencesKey("control_speed")
         private val QUIET_ON = booleanPreferencesKey("quiet_on")

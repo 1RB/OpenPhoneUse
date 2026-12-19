@@ -30,6 +30,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import java.util.UUID
+import kotlin.math.abs
 
 enum class SessionPhase {
     CONNECTING,
@@ -81,6 +82,7 @@ class SkydiveAgent(
     private val session: SkydiveSession,
     private val nanoTime: () -> Long = System::nanoTime,
     private val currentTimeMillis: () -> Long = System::currentTimeMillis,
+    private val warn: (String) -> Unit = {},
 ) {
     private val control = Any()
     private val corrections = Channel<String>(Channel.UNLIMITED)
@@ -104,6 +106,7 @@ class SkydiveAgent(
     private var sentRevision = 0L
     private var checking = false
     private var unsupported = 0
+    private var blocks = 0
     private var serviceLabels = 0
     private var answers = 0
     private var drawings = 0
@@ -114,8 +117,43 @@ class SkydiveAgent(
     /** The service's label stands in for a reply until it draws one. Its updates replace it, until the user writes again. */
     private var labelIsLast = false
     private var startNanos = 0L
-    private var lastInputNtpMillis = 0L
+    /** When the last input went out, on the monotonic clock ([nanoTime]) in milliseconds. */
+    private var lastInputMonoMillis = Long.MIN_VALUE
+
+    /**
+     * WebRTC's NTP time minus the monotonic clock ([nanoTime]). WebRTC fixes it once per process, and the monotonic
+     * clock stops while the phone sleeps, so after a night it is hours behind the wall clock: comparing Skydive's
+     * capture times with [currentTimeMillis] then called every frame stale, and no tap ran until the app was
+     * reinstalled. Skydive's capture time is one of the frames we sent plus this offset, so it is found by matching
+     * capture times against [SkydiveSession.sentFrameMillis] until one offset fits them all.
+     */
+    private var rtcOffsetMillis: Long? = null
+    private var offsetCandidates: List<Long>? = null
+
+    private fun monoMillis() = nanoTime() / 1_000_000
+
+    /** Skydive's capture time of the frame it looked at, on the monotonic clock. */
+    private fun captureMono(captureNtp: Long): Long {
+        val rtc = captureNtp - NTP_EPOCH_MILLIS
+        rtcOffsetMillis?.let { return rtc - it }
+        val now = monoMillis()
+        val frames = session.sentFrameMillis.filter { it <= now }
+        // No record of frames: take WebRTC's clock to be the wall clock.
+        if (frames.isEmpty()) return rtc - (currentTimeMillis() - now)
+        val here = frames.map { rtc - it }
+        val kept = offsetCandidates?.filter { k -> here.any { abs(it - k) <= OFFSET_MATCH_MS } }?.takeIf { it.isNotEmpty() } ?: here
+        offsetCandidates = kept
+        if (kept.size == 1 && rtcOffsetMillis == null) {
+            rtcOffsetMillis = kept.single()
+            warn("WebRTC's clock runs ${currentTimeMillis() - now - kept.single()} ms behind the wall clock")
+        }
+        // Until one offset is left, assume the newest frame it could be: a doubtful frame is not called stale.
+        return rtc - kept.min()
+    }
     private var lastVisibleSince: Long? = null
+
+    /** The last event's type and the command types it answered, for the log when the service refuses it. */
+    private var lastSent = "nothing"
 
     @Volatile private var connected = false
     private lateinit var commands: SkydiveCommands
@@ -263,6 +301,7 @@ class SkydiveAgent(
             }.toString()
         if (event.toByteArray().size > 65536) throw SkydiveFailure("The Skydive message exceeded its 64 KiB protocol limit.")
         if (!session.send(event)) throw SkydiveDisconnected()
+        lastSent = type
         return eventId
     }
 
@@ -293,12 +332,8 @@ class SkydiveAgent(
             }
 
             "computer.safety.finished" -> {
-                if (event.str("outcome") == "blocked") {
-                    val reason = "OpenPhoneUse stopped. OpenAI blocked an action."
-                    session.showStopReason(reason)
-                    return failure(reason)
-                }
                 checking = false
+                if (event.str("outcome") == "blocked") return blocked(event.str("explanation"))
             }
 
             "computer.commands" -> {
@@ -315,15 +350,18 @@ class SkydiveAgent(
                 if (session.overlayProblem == null) session.showLabel(text)
                 if (answers == 0 && text != null) {
                     if (labelIsLast) replies[replies.lastIndex] = text else replies += text
+                    session.showReply(text, update = labelIsLast)
                     labelIsLast = true
-                    session.showReply(text)
                 }
                 spoken(text)
             }
 
             "error" -> {
-                val code = event.code("code", "type", "reason")
-                return failure("Skydive reported a session error${code?.let { " ($it)" }.orEmpty()}.")
+                val code = listOfNotNull(event.code("code", "type", "reason"), event.code("param")).joinToString(": ")
+                // What the service refused, never its free text: it can quote what was typed.
+                warn("session error ${code.ifEmpty { "without a code" }}; last sent $lastSent")
+                val detail = if (code.isEmpty()) "" else " ($code)"
+                return failure(tr("Skydive reported a session error$detail.", "Skydive 서버가 오류로 세션을 끝냈어요$detail."))
             }
 
             "session.closed" -> {
@@ -333,10 +371,32 @@ class SkydiveAgent(
         return null
     }
 
+    /**
+     * OpenAI stopped one action. It stays undone and nothing is sent to get around it, but the session goes on, so the
+     * user can read why and say what to do next. Only [BLOCKED_LIMIT] blocks with no input in between end it.
+     */
+    private suspend fun blocked(explanation: String?): SessionResult? {
+        commands.discardDrag()
+        commands.releaseModifiers()
+        val why = explanation?.replace(Regex("\\s+"), " ")?.trim()?.take(SPOKEN_LIMIT)?.trimEnd('.')?.takeIf { it.isNotEmpty() }?.let { ": $it" }.orEmpty()
+        steps += PhoneActionStep(steps.size + 1, "safety", "Blocked by OpenAI", "blocked")
+        if (++blocks >= BLOCKED_LIMIT) {
+            val reason = tr("OpenAI kept blocking the action$why.", "OpenAI가 동작을 계속 막아서 세션을 끝냈어요$why.")
+            session.showStopReason(reason)
+            return failure(reason)
+        }
+        val notice = tr("OpenAI blocked this action$why. Tell me what to do next.", "OpenAI가 이 동작을 막았어요$why. 다음에 할 일을 말씀해 주세요.")
+        replies += notice
+        labelIsLast = false
+        session.showNotice(notice)
+        progress(SessionPhase.LISTENING, notice)
+        return null
+    }
+
     private suspend fun batch(updates: JsonArray): SessionResult? {
         val results = mutableListOf<JsonObject>()
         var terminal: SessionResult? = null
-        val precedingBatch = lastInputNtpMillis
+        val precedingBatch = lastInputMonoMillis
         val previousEffects = effects
         val fresh = session.frameAfterInput
         var broken = false
@@ -358,8 +418,11 @@ class SkydiveAgent(
                 commands.discardDrag()
                 lastVisibleSince = visibleSince
             }
-            val stale = visibleSince == null || (capture > 0 && capture < maxOf(precedingBatch, visibleSince + NTP_EPOCH_MILLIS))
-            var output: String? = null
+            // The wall-clock moment the app left the front, moved onto the monotonic clock.
+            val stale = visibleSince == null || (
+                capture > 0 &&
+                    captureMono(capture) < maxOf(precedingBatch, visibleSince - (currentTimeMillis() - monoMillis()))
+                )
             var succeeded = false
             val type = command.str("type").orEmpty()
             val needsFrame = type in POINTER_COMMANDS || commands.isLocalGesture(command)
@@ -371,8 +434,14 @@ class SkydiveAgent(
                 } else {
                     !broken && ready && !stale
                 }
+            if (!drawing && stale && visibleSince != null) warn("not running $type: Skydive looked at a frame from before the last input or before the app was hidden")
             if (current && !checking && pending.isEmpty() && sentRevision == revision) {
                 try {
+                    session.currentDisplay?.let { now ->
+                        // The phone turned since: a drag begun on the old layout means nothing now.
+                        if (now != commands.display) commands.discardDrag()
+                        commands.display = now
+                    }
                     val action = commands.parse(command)
                     succeeded = true
                     when (action) {
@@ -382,8 +451,8 @@ class SkydiveAgent(
 
                         is ScreenCommand.Input -> {
                             session.moveCursor(commands.x, commands.y)
-                            // Outside the non-cancellable dispatch, so Stop works while a confirmation is open.
-                            session.approve(action.command)
+                            // Outside the non-cancellable dispatch, so Stop works while it waits.
+                            session.prepare(action.command)
                             repeat(action.count) {
                                 if (succeeded) succeeded = perform(action, type)
                             }
@@ -407,9 +476,8 @@ class SkydiveAgent(
                             progress(SessionPhase.LISTENING, idle)
                         }
 
-                        ScreenCommand.Inspect -> {
-                            output = "Android (${commands.x}, ${commands.y})"
-                        }
+                        // Only the status goes back: the service ends the session (invalid_event) on a text output.
+                        ScreenCommand.Inspect -> Unit
 
                         ScreenCommand.Finished -> {
                             commands.releaseModifiers()
@@ -423,12 +491,6 @@ class SkydiveAgent(
                 } catch (error: SkydiveFailure) {
                     succeeded = false
                     terminal = failure(checkNotNull(error.message))
-                } catch (_: SkydiveDeclined) {
-                    succeeded = false
-                    commands.discardDrag()
-                    steps += PhoneActionStep(steps.size + 1, type.removePrefix("computer."), "Declined by the user", "declined")
-                    // The service only learns "execution_failed" from the receipt and would try again.
-                    sendFollowUp(DECLINED)
                 } catch (error: IllegalArgumentException) {
                     succeeded = false
                     commands.discardDrag()
@@ -453,11 +515,7 @@ class SkydiveAgent(
                     put("command_id", id)
                     put("status", if (succeeded) "succeeded" else "failed")
                     put("timestamp", (nanoTime() - startNanos) / 1000)
-                    if (succeeded) {
-                        output?.let { put("output", it) }
-                    } else {
-                        put("code", "execution_failed")
-                    }
+                    if (!succeeded) put("code", "execution_failed")
                 }
             acknowledged[id] = receipt
             results += receipt
@@ -468,6 +526,7 @@ class SkydiveAgent(
                 put("results", JsonArray(results))
                 put("held_modifiers", JsonArray(commands.heldModifiers.map(::JsonPrimitive)))
             }
+            lastSent += updates.mapNotNull { (it as? JsonObject)?.obj("command")?.str("type")?.takeIf(CODE::matches) }
         }
         return terminal
     }
@@ -510,8 +569,9 @@ class SkydiveAgent(
                 uncertain = true
                 session.perform(action.command)
                 uncertain = false
-                lastInputNtpMillis = currentTimeMillis() + NTP_EPOCH_MILLIS
+                lastInputMonoMillis = monoMillis()
                 effects++
+                blocks = 0
                 status = "ok"
             }
             return status == "ok"
@@ -544,9 +604,10 @@ class SkydiveAgent(
 
     private companion object {
         const val NTP_EPOCH_MILLIS = 2_208_988_800_000L
+        const val OFFSET_MATCH_MS = 3L
         const val UNSUPPORTED_LIMIT = 20
+        const val BLOCKED_LIMIT = 3
         const val SPOKEN_LIMIT = 160
-        const val DECLINED = "I declined that action. Do not try it again or look for another way to do it. Wait for my next request."
         val POINTER_COMMANDS = setOf("computer.click", "computer.scroll", "computer.drag", "computer.release")
         val CODE = Regex("[A-Za-z0-9_.:-]{1,64}")
     }

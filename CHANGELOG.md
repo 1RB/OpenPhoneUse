@@ -4,6 +4,9 @@ All notable changes to OpenPhoneUse are listed here, newest first. The format fo
 
 ## [Unreleased]
 
+- **The agent taps what it sees.** With a model that takes images, the agent looks at the screenshot and touches that point, so it can use icons, maps, games and drawings the element list does not describe. Each model family gets coordinates in its own format (pixels for Claude and GPT, 0 to 1000 for Gemini; the same is assumed for Grok, Qwen and other servers). Before each touch the app checks that the same thing is still there.
+- **The model judges risk, not a word list.** Every action says what it will do, and one that does not is sent back instead of run. Opening your order history, a post office page or clearing a search no longer brings up a card. Money, security, and permanent or bulk deletion always ask. A setting change or a single deletion asks unless you asked for it. The "AI safety check" setting is gone, since the check is always on. Skydive still checks words on the screen.
+- Saved routes from earlier versions are removed, because they do not say how risky each step is. The agent saves them again as it works.
 - **Removed:** everything around the chat that is not the agent. The home screen's Today tiles, shortcuts and suggestion cards, the notification summary screen, the daily summary, proactive help, background notification analysis and the home-screen widgets are gone. A new chat shows one line and the composer. What these features had saved on the phone, such as payments and parcels read from notifications, is deleted on update. You can still ask for a notification summary in chat; the model then reads the notifications for that request only.
 - **Skydive:** use OpenAI Skydive as a floating orb over your other apps, by voice or typing. See [docs/SKYDIVE.md](docs/SKYDIVE.md) for what it sends and its risks.
 

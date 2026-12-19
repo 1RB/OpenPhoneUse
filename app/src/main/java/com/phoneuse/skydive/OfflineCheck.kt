@@ -23,6 +23,9 @@ import java.nio.ByteBuffer
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 /**
  * Stands in for the service inside this process, so capture, video, ink, gestures and the confirmation card can be
@@ -45,7 +48,7 @@ internal class OfflineCheck(private val context: Context) : SkydiveSignaler {
             if (n == 1) Log.i(TAG, "first frame ${it.rotatedWidth}x${it.rotatedHeight}")
             if (n >= 3 && !played) channel?.takeIf { c -> c.state() == DataChannel.State.OPEN }?.let { c ->
                 played = true
-                c.say(script(display))
+                script(display).forEach { c.say(it) }
             }
         }
         val peer = checkNotNull(
@@ -100,19 +103,30 @@ internal class OfflineCheck(private val context: Context) : SkydiveSignaler {
 
     private fun DataChannel.say(json: String) = send(DataChannel.Buffer(ByteBuffer.wrap(json.toByteArray()), false))
 
-    private fun script(d: SkydiveDisplay): String {
+    /** Says something, draws a box, an arrow and a circle with words on them, then asks before going home. */
+    private fun script(d: SkydiveDisplay): List<String> {
         val x = d.width / 2
         val y = d.height / 2
+        fun line(vararg points: Pair<Int, Int>) = points.joinToString(",") { (px, py) -> "\"$px,$py\"" }
+        val circle = (0..24).map { x - 90 + (46 * cos(it * PI / 12)).toInt() to y + 190 + (46 * sin(it * PI / 12)).toInt() }.toTypedArray()
         val commands = listOf(
-            """{"type":"computer.ink","tool":"pen","points":["${x - 80},${y - 60}","${x + 80},${y - 60}","${x + 80},${y + 60}","${x - 80},${y + 60}","${x - 80},${y - 60}"],"color":"orange","size":6}""",
-            """{"type":"computer.ink","tool":"text1","points":["$x,${y + 120}"],"color":"blue","size":28,"text":"${tr("Offline check: drawing works", "오프라인 점검: 그리기가 보여요")}"}""",
-            """{"type":"computer.sleep","ms":2500}""",
-            """{"type":"computer.confirm","title":"${tr("Offline check", "오프라인 점검")}","description":"${tr("Do it goes to the home screen", "실행을 누르면 홈 화면으로 이동해요")}"}""",
+            """{"type":"computer.sleep","ms":3000}""",
+            """{"type":"computer.ink","tool":"pen","points":[${line(x - 150 to y - 60, x + 150 to y - 60, x + 150 to y + 40, x - 150 to y + 40, x - 150 to y - 60)}],"color":"primary","size":4}""",
+            """{"type":"computer.ink","tool":"text1","points":[${line(x + 100 to y - 60)}],"color":"primary","size":28,"text":"${tr("Offline check: drawing works", "오프라인 점검: 그리기가 보여요")}"}""",
+            """{"type":"computer.ink","tool":"pen","points":[${line(x + 130 to y + 230, x + 60 to y + 170, x + 20 to y + 70)}],"color":"orange","size":4}""",
+            """{"type":"computer.ink","tool":"pen","points":[${line(x - 2 to y + 98, x + 20 to y + 70, x + 48 to y + 92)}],"color":"orange","size":4}""",
+            """{"type":"computer.ink","tool":"pen","points":[${line(*circle)}],"color":"green","size":4}""",
+            """{"type":"computer.ink","tool":"text1","points":[${line(x - 90 to y + 236)}],"color":"green","size":28,"text":"${tr("Circles too", "동그라미도 그려요")}"}""",
+            """{"type":"computer.sleep","ms":4000}""",
+            """{"type":"computer.confirm","title":"${tr("Offline check", "오프라인 점검")}","description":"${tr("Go ahead opens the home screen", "진행하면 홈 화면으로 이동해요")}"}""",
             """{"type":"computer.press","key":"home"}""",
             """{"type":"computer.hangup"}""",
         )
         val updates = commands.mapIndexed { i, c -> """{"op":"ready","command_id":"check$i","command":$c}""" }
-        return """{"type":"computer.commands","updates":[${updates.joinToString(",")}]}"""
+        return listOf(
+            """{"type":"computer.label.updated","text":"${tr("This is how I talk. Watch the screen: I will draw on it and then ask you something.", "저는 이렇게 말해요. 곧 화면에 그림을 그리고, 그다음에 한 가지 여쭤볼게요.")}"}""",
+            """{"type":"computer.commands","updates":[${updates.joinToString(",")}]}""",
+        )
     }
 
     @Suppress("UNCHECKED_CAST")

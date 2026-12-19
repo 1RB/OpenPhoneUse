@@ -449,13 +449,7 @@ class AgentRunner(
             }
             st.usedMemories = chosen.filter { it.score > 0 }.map { MemoryRef(it.memory.id, it.memory.text) }
             val personalization = settings.personalization.first()
-            // The instructions stay the same from message to message (prompt cache); the matching memories
-            // go in a developer message just before this one.
-            // Built from settings only (not from where the message came from): a card run's instructions and
-            // tools match a typed run's, and remember is refused there instead. Toggling memory, web search
-            // or a connector failing still changes them, and costs that message its cache hit.
             val webSearch = ModelProviders.supportsWebSearch(backend.mode) && settings.webSearch.first()
-            val instructions = AgentPrompt.build(personalization, policy.inject, policy.offerRemember, webSearch)
             val memoryNote = AgentPrompt.memoryNote(chosen, policy.inject)
             val title = chats.title(id)
             st.runTitle = title
@@ -482,6 +476,17 @@ class AgentRunner(
                 promptCacheKey = "phoneuse-conversation-$id",
                 verbosity = personalization.length.verbosity,
             )
+            // The instructions stay the same from message to message (prompt cache); the matching memories
+            // go in a developer message just before this one.
+            // Built from settings only (not from where the message came from): a card run's instructions and
+            // tools match a typed run's, and remember is refused there instead. Toggling memory, web search
+            // or a connector failing still changes them, and costs that message its cache hit.
+            val images = settings.screenContent.first() == ScreenContent.ALL
+            val vision = ModelProviders.vision(backend.mode, options.model)
+            val instructions = AgentPrompt.build(
+                personalization, policy.inject, policy.offerRemember, webSearch,
+                AgentPrompt.instructions(vision.format, images),
+            )
             val model = backend.client(options.copy(useSocket = true), http)
             // The fast helper (delegate): the provider's light model at low effort, unless the run already uses it
             // (a provider without a light model has no helper).
@@ -498,7 +503,7 @@ class AgentRunner(
                 null
             }
             // photos_look's sub-call: same sign-in and usage, but no hosted web search (an image must not start one).
-            val vision = backend.client(options.copy(webSearch = false, promptCacheKey = null), http)
+            val photoModel = backend.client(options.copy(webSearch = false, promptCacheKey = null), http)
             // An earlier run here read text the user did not write; the history may carry it.
             val historyTainted = source.historyTainted(
                 source.usesHistory() && try {
@@ -533,7 +538,7 @@ class AgentRunner(
                     trustUserAuthorized = source.trustsUserAuthorized(routine) && !suggested,
                     memory = policy.access(memories, search, id, title),
                     // A side-button suggestion's text was written from the screen: it never counts as typed.
-                    phone = AndroidPhone.access(context, http, vision, source.trigger(text, suggested)) {
+                    phone = AndroidPhone.access(context, http, photoModel, source.trigger(text, suggested)) {
                         chats.messages(id).first().flatMap { it.cards }
                     },
                     messaging = AndroidMessaging.access(context),
@@ -542,10 +547,10 @@ class AgentRunner(
                     historyTainted = historyTainted,
                     // The switch never widens a routine run: nobody wrote this request just now.
                     confirmSend = settings.confirmSend.first() || source == Source.ROUTINE,
-                    screenshots = settings.screenContent.first() == ScreenContent.ALL,
+                    screenshots = images,
                     fixedSend = routine?.fixedSend,
                     appContext = context,
-                    inlineRisk = settings.riskJudge.first(),
+                    vision = vision,
                 ).also {
                     // A suggestion's prompt came from screen text, so the run is third-party from its first step;
                     // so is a run with MCP tools, whose descriptions the server wrote (and may change any time).

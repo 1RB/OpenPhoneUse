@@ -203,6 +203,21 @@ class ChatDbSchemaTest {
     }
 
     @Test
+    fun migratesV10ToV11DropsOnlyTheRoutesSavedWithoutARisk() {
+        db().use { c ->
+            c.exec(*v2.toTypedArray())
+            c.exec(*ChatDbSchema.migrations(2, 10).toTypedArray())
+            c.exec(
+                "INSERT INTO conversations (id, title, updated_at) VALUES (1, 't', 1)",
+                "INSERT INTO app_routes (task, actions, slots, outline, created_at) VALUES ('t', '[]', 0, 'o', 1)",
+            )
+            c.exec(*ChatDbSchema.migrations(10, 11).toTypedArray())
+            assertEquals(listOf(0L), c.longs("SELECT COUNT(*) FROM app_routes"))
+            assertEquals(listOf(1L), c.longs("SELECT COUNT(*) FROM conversations"))
+        }
+    }
+
+    @Test
     fun compactingAfterAWipeLeavesNoIndexedText() {
         // Deleted text must not linger in FTS segments or free pages after "모든 데이터 지우기".
         db().use { c ->
@@ -227,7 +242,7 @@ class ChatDbSchemaTest {
             c.exec(*ChatDbSchema.migrations(2, 9).toTypedArray())
             c.exec("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i<10000) " +
                 "INSERT INTO messages(conversation_id,role,text,steps_json,created_at) SELECT i%2+1,'USER','test','[]',i/100 FROM n")
-            c.exec(*ChatDbSchema.migrations(9, 11).toTypedArray())
+            c.exec(*ChatDbSchema.migrations(9, 12).toTypedArray())
             assertEquals(listOf(10000L), c.longs("SELECT count(*) FROM messages"))
             val anchor = TimelineCursor(99, 9961)
             val query = TimelineSql.window(anchor)
@@ -258,7 +273,7 @@ class ChatDbSchemaTest {
 
     @Test
     fun freshSchemaMatchesMigratedOne() {
-        assertEquals(11, ChatDbSchema.VERSION)
+        assertEquals(12, ChatDbSchema.VERSION)
         val messages = ChatDbSchema.create.single { it.startsWith("CREATE TABLE messages") }
         assertTrue(messages, "cards_json TEXT" in messages)
         assertTrue(messages, "steps_json TEXT NOT NULL" in messages)

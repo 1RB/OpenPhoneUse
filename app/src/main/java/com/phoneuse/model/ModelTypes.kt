@@ -5,7 +5,12 @@ import kotlinx.serialization.json.JsonObject
 sealed interface InputItem {
     /** A user message; [images] are sent as image parts after the text (attached photos). */
     data class UserText(val text: String, val images: List<UserImage> = emptyList()) : InputItem
-    data class UserImage(val base64: String, val mime: String = "image/jpeg") : InputItem
+    data class UserImage(
+        val base64: String,
+        val mime: String = "image/jpeg",
+        /** OpenAI's image `detail` (the Responses client sends it); null leaves it to the API. */
+        val detail: String? = null,
+    ) : InputItem
     data class AssistantText(val text: String) : InputItem
 
     /**

@@ -125,7 +125,7 @@ class ChatCompletionsClientTest {
         // The agent loop's order: call, output, image, call, output.
         val input = listOf(
             InputItem.UserText("go"),
-            first.calls[0], InputItem.FunctionOutput("a", "OK 1"), InputItem.UserImage("SU1H", "image/jpeg"),
+            first.calls[0], InputItem.FunctionOutput("a", "OK 1"), InputItem.UserImage("SU1H", "image/jpeg", detail = "original"),
             first.calls[1], InputItem.FunctionOutput("b", "OK 2"),
         )
         c.next("i", input, listOf(tool)) {}
@@ -135,6 +135,8 @@ class ChatCompletionsClientTest {
         val image = messages[5]["content"]!!.jsonArray[0].jsonObject
         assertEquals("image_url", image["type"]!!.jsonPrimitive.content)
         assertTrue(image["image_url"]!!.jsonObject["url"]!!.jsonPrimitive.content.startsWith("data:image/jpeg;base64,SU1H"))
+        // OpenAI's own argument: other servers may refuse it.
+        assertTrue("detail" !in image["image_url"]!!.jsonObject)
     }
 
     @Test fun geminiThoughtSignaturesComeBackWithTheirCall() = runBlocking {

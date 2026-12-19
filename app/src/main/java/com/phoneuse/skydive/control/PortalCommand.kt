@@ -23,18 +23,26 @@ object ScreenPrimitives {
     const val TAP_MS = 50L
     const val LONG_PRESS_MS = 1_000
     const val KEYCODE_ENTER = 66
+    const val KEYCODE_BACKSPACE = 67
     const val GLOBAL_BACK = 1
     const val GLOBAL_HOME = 2
 
-    fun tap(point: ScreenPoint) =
-        PortalCommand(
-            "tap",
-            buildJsonObject {
-                put("x", point.x)
-                put("y", point.y)
-            },
-            gestureMs = TAP_MS,
-        )
+    /** Gap between the taps of a double or triple tap: well inside Android's 300 ms double-tap window. */
+    const val MULTI_TAP_GAP_MS = 90L
+
+    /** [count] taps in one gesture, so the app sees a real double (or triple) tap and not separate taps. */
+    fun tap(
+        point: ScreenPoint,
+        count: Int = 1,
+    ) = PortalCommand(
+        "tap",
+        buildJsonObject {
+            put("x", point.x)
+            put("y", point.y)
+            if (count > 1) put("count", count)
+        },
+        gestureMs = count * TAP_MS + (count - 1) * MULTI_TAP_GAP_MS,
+    )
 
     fun swipe(
         start: ScreenPoint,

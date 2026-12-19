@@ -82,7 +82,7 @@ class AgentLoopTest {
     )
 
     private var seq = 0
-    private fun call(name: String, args: String = "{}") = InputItem.FunctionCall("c${seq++}", name, args)
+    private fun call(name: String, args: String = "{}") = InputItem.FunctionCall("c${seq++}", name, declared(name, args))
     private fun turn(vararg calls: InputItem.FunctionCall, text: String? = null, usage: Usage? = null) =
         ModelTurn(text, calls.toList(), usage)
 
@@ -280,7 +280,7 @@ class AgentLoopTest {
 
     @Test fun aSavedRouteIsOfferedAndReplayedInOneStep() = runTest {
         val routes = com.phoneuse.memory.InMemoryAppRouteStore()
-        val id = routes.addRoute("A 열고 B 누르기", """[{"tool":"tap","args":{"target":"A"}},{"tool":"tap","args":{"target":"B"}}]""", 0, "tap A → tap B")
+        val id = routes.addRoute("A 열고 B 누르기", """[{"tool":"tap","args":{"target":"A","app":"com.app","risk":"none"}},{"tool":"tap","args":{"target":"B","app":"com.app","risk":"none"}}]""", 0, "tap A → tap B")
         val dev = FakeDeviceController(pages)
         val model = FakeModelClient(listOf(turn(call("run_route", """{"id":$id}""")), finish()))
         val events = routeLoop(model, dev, routes).run(emptyList(), "A 열고 B 눌러", observeFirst = true).toList()
@@ -296,7 +296,7 @@ class AgentLoopTest {
 
     @Test fun aReplayThatStopsCountsAFailureAndTheRunLearnsTheWayAgain() = runTest {
         val routes = com.phoneuse.memory.InMemoryAppRouteStore()
-        val id = routes.addRoute("A 열고 B 누르기", """[{"tool":"tap","args":{"target":"A"}},{"tool":"tap","args":{"target":"없음"}}]""", 0, "tap A → tap 없음")
+        val id = routes.addRoute("A 열고 B 누르기", """[{"tool":"tap","args":{"target":"A","app":"com.app","risk":"none"}},{"tool":"tap","args":{"target":"없음","app":"com.app","risk":"none"}}]""", 0, "tap A → tap 없음")
         val model = FakeModelClient(listOf(turn(call("run_route", """{"id":$id}""")), turn(call("tap", """{"index":2}""")), finish()))
         val events = routeLoop(model, FakeDeviceController(pages), routes).run(emptyList(), "A 열고 B 눌러", observeFirst = true).toList()
         val out = model.inputs[1].filterIsInstance<InputItem.FunctionOutput>().first().output
@@ -1134,7 +1134,7 @@ class AgentLoopTest {
         val chat = ScreenSnapshot("com.app", 1080, 2400, listOf(button("보내기", 100)))
         val gate = FakeUserGate().apply { confirmResult = false }
         val main = FakeModelClient(listOf(delegate("답장 보내"), finish()))
-        val helper = FakeModelClient(listOf(turn(call("tap", """{"index":1,"user_authorized":true}"""))))
+        val helper = FakeModelClient(listOf(turn(call("tap", """{"index":1,"risk":"send","user_authorized":true}"""))))
         val r = rig(main, dev = FakeDeviceController(listOf(chat)), helper = helper, gate = gate)
         r.loop.run(emptyList(), "답장 보내", observeFirst = true).toList()
         assertEquals(RiskCategory.SEND, gate.confirms.single().first)
@@ -1246,7 +1246,7 @@ class AgentLoopTest {
         val helper = FakeModelClient(
             listOf(
                 turn(call("open_app", """{"name":"x"}""")),
-                turn(call("tap", """{"index":1}""")),
+                turn(call("tap", """{"index":1,"risk":"money"}""")),
             ),
         )
         val r = rig(main, dev = FakeDeviceController(listOf(pay)), helper = helper, gate = gate)
@@ -1349,7 +1349,7 @@ class AgentLoopTest {
     @Test fun buyingStillAsksFirst() = runTest {
         val coupang = ScreenSnapshot("com.coupang.mobile", 1080, 2400, listOf(button("바로구매", 600)))
         val gate = FakeUserGate().apply { confirmResult = false }
-        val main = FakeModelClient(listOf(tap(), finish()))
+        val main = FakeModelClient(listOf(turn(call("tap", """{"index":1,"risk":"money"}""")), finish()))
         val r = rig(main, dev = FakeDeviceController(listOf(coupang)), gate = gate)
         r.loop.run(emptyList(), "로션 사줘", observeFirst = true).toList()
         assertEquals(1, gate.confirms.size)

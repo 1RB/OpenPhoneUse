@@ -174,17 +174,17 @@ internal class ModelPlans(private val executor: ToolExecutor, private val steeri
     )
     private var correction: Correction? = null
     fun discardCorrection() { correction = null }
-    fun pendingCaption(screen: CompressedScreen) = pending?.takeIf { it.screen === screen }?.caption
+    fun pendingCaption(screen: CompressedScreen) = pending?.takeIf { it.screen.sameRead(screen) }?.caption
 
     private suspend fun confirmField(
         question: PendingField, current: CompressedScreen?, answer: String, record: suspend (ActionFact) -> Unit,
     ): ToolResult {
-        if (current !== question.screen || answer != question.caption || !executor.planScreen(current, question.session))
+        if (!question.screen.sameRead(current) || current == null || answer != question.caption || !executor.planScreen(current, question.session))
             return stopped("Field confirmation expired.")
         val fresh = executor.resumeObservation()
         record(ActionFact.Read)
         val value = executor.numberField(current)
-        if (fresh.screen !== current || !executor.planScreen(current, question.session) ||
+        if (!current.sameRead(fresh.screen) || !executor.planScreen(current, question.session) ||
             value == null || value.first != answer || steering.pending()) return stopped("Field changed. Inspect again.", fresh)
         return fresh.copy(finishedSummary = question.template.replace("{value}", value.second))
     }
@@ -248,7 +248,7 @@ internal class ModelPlans(private val executor: ToolExecutor, private val steeri
                 val fields = runCatching { Json.parseToJsonElement(call.argumentsJson).jsonObject }.getOrNull()
                 if (fields?.keys == setOf("retarget")) {
                     val name = (fields["retarget"] as? JsonPrimitive)?.takeIf { it.isString }?.content
-                    if (current !== offer.screen || !executor.planScreen(current, offer.session) ||
+                    if (!offer.screen.sameRead(current) || current == null || !executor.planScreen(current, offer.session) ||
                         name == null || name !in offer.candidates) return stopped("Correction expired or ambiguous.")
                     val corrected = offer.step.copy(target = name, alternatives = emptyList())
                     val resume = Ui(app = current.packageName.orEmpty(), resume = true,
@@ -518,7 +518,7 @@ internal class ModelPlans(private val executor: ToolExecutor, private val steeri
                 .map { it.packageName }.distinct().singleOrNull() ?: return stopped("App name or package is ambiguous or unavailable.")
         }
         if (started?.let { it.pkg != pkg || it.session != session } == true) return stopped("Launcher changed.")
-        if (pkg == RiskJudge.OWN_PACKAGE) return stopped("Cannot target this app.")
+        if (pkg == com.phoneuse.service.AccessibilityTreeReader.OWN_PACKAGE) return stopped("Cannot target this app.")
         fun live() = executor.planSession() == session && !steering.pending()
         fun safe(s: CompressedScreen) = live() && s.packageName == pkg && executor.planScreen(s, session)
         fun moved() = stopped("Interrupted by user. Do not repeat.", ToolResult("", null, null, null, fact = ActionFact.Interrupted))
@@ -587,7 +587,7 @@ internal class ModelPlans(private val executor: ToolExecutor, private val steeri
         fun mismatch(reason: String) = stopped("$sent taps dispatched. $reason Replan from this screen. Never retry a possible write.", last)
         if (!plan.resume && last.fact !is ActionFact.Dispatched && last.fact !== ActionFact.AppVisible) return mismatch("Launch failed.")
         var screen = last.screen?.takeIf(::safe) ?: return mismatch("Unexpected app or unreadable screen.")
-        if (repair != null && (screen !== repair.screen || session != repair.session ||
+        if (repair != null && (!repair.screen.sameRead(screen) || session != repair.session ||
                 !executor.checkedNativePage(screen, session))) return mismatch("Correction screen changed.")
         // Foreground identity proves only that the app opened. It is never evidence that a
         // requested action inside it happened, even if the model volunteered a summary.
@@ -750,7 +750,7 @@ internal class ModelPlans(private val executor: ToolExecutor, private val steeri
             }
             val checkTarget = { fresh: CompressedScreen ->
                 before = fresh
-                if ((repair != null && fresh !== repair.screen) ||
+                if ((repair != null && !repair.screen.sameRead(fresh)) ||
                     !safe(fresh) || !onChildPage(fresh) || (index == fork && fresh.routeFor(plan) !== chosen)) null
                 else fresh.find(step)?.takeIf { permitted(fresh, it) && target.sameTarget(it) && it.checked == target.checked &&
                     it.desired == target.desired && (search == null || search.inScope(fresh) && search.contains(fresh, it.id)) &&

@@ -56,7 +56,13 @@ internal object PhoneToolSpecs {
             "call",
             "Place a phone call. The user confirms on a card first unless their own message asked to call this person or " +
                 "number. The call screen then takes over: finish with stay_in_app=true.",
-            schema(required = listOf("to"), props = mapOf("to" to prop("string", "Phone number, or the contact's name as the user said it (e.g. \"엄마\")."))),
+            schema(
+                required = listOf("to"),
+                props = mapOf(
+                    "to" to prop("string", "Phone number, or the contact's name as the user said it (e.g. \"엄마\")."),
+                    RiskDeclaration.REQUESTED to prop("boolean", "True only if the user's own message asked to call them now."),
+                ),
+            ),
         ),
         ToolSpec(
             "calendar_list",
@@ -102,6 +108,7 @@ internal object PhoneToolSpecs {
                     "minute" to prop("integer", "0-59."),
                     "label" to prop("string", "Alarm name (optional)."),
                     "days" to arr(str(), "Repeat on these days: mon, tue, wed, thu, fri, sat, sun. Leave out for a one-time alarm."),
+                    RiskDeclaration.REQUESTED to prop("boolean", "True only if the user's own message asked for this alarm."),
                 ),
             ),
         ),
@@ -114,6 +121,7 @@ internal object PhoneToolSpecs {
                 props = mapOf(
                     "seconds" to prop("integer", "Length in seconds, 1-86400 (3 minutes is 180)."),
                     "label" to prop("string", "Timer name (optional)."),
+                    RiskDeclaration.REQUESTED to prop("boolean", "True only if the user's own message asked for this timer."),
                 ),
             ),
         ),

@@ -51,7 +51,7 @@ class ToolSpecsPinTest {
     private val connector = object : ConnectorTools {
         override val specs = listOf(ToolSpec("mcp__notion__search", "Search", JsonObject(emptyMap())))
         override fun handles(name: String) = name == "mcp__notion__search"
-        override suspend fun call(name: String, args: JsonObject, gate: UserGate) = ToolResult("", null, null, null)
+        override suspend fun call(name: String, args: JsonObject, gate: UserGate, claimCounts: Boolean) = ToolResult("", null, null, null)
     }
 
     /** Every optional part present: the longest tool list a run can have. */

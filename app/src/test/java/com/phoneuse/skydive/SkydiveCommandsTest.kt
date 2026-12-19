@@ -36,6 +36,32 @@ class SkydiveCommandsTest {
     }
 
     @Test
+    fun `after the phone turns the same video holds the screen between bars`() {
+        val turned = SkydiveDisplay(640, 1152, 1080, 1920).fitting(1920, 1080)
+        assertEquals(SkydiveDisplay(640, 1152, 1920, 1080, left = 0, top = 396, contentWidth = 640, contentHeight = 360), turned)
+        commands.display = turned
+        assertEquals(ScreenPrimitives.tap(ScreenPoint(960, 540)), input("""{"type":"computer.click","x":320,"y":576}"""))
+        // The bars are not the phone.
+        val refused = runCatching { parse("""{"type":"computer.click","x":320,"y":100}""") }.exceptionOrNull()
+        assertTrue(refused is SkydiveRejected)
+        // A scroll stays inside the screen part of the video.
+        val swipe = input("""{"type":"computer.scroll","x":320,"y":576,"dy":-300}""")
+        for (key in listOf("startY", "endY")) assertTrue(swipe.params[key]!!.jsonPrimitive.int in 0 until 1080)
+    }
+
+    @Test
+    fun `a double click is one gesture so the app sees a real double tap`() {
+        parse("""{"type":"computer.move","x":320,"y":990}""")
+        val double = parse("""{"type":"computer.click","count":2}""") as ScreenCommand.Input
+        assertEquals(ScreenPrimitives.tap(ScreenPoint(540, 1650), 2), double.command)
+        assertEquals(1, double.count)
+        assertEquals(2, double.command.params["count"]?.jsonPrimitive?.int)
+        assertTrue(double.command.gestureMs < 300)
+        assertEquals(ScreenPrimitives.tap(ScreenPoint(540, 1650), 3), input("""{"type":"computer.click","clicks":3}"""))
+        assertFalse("count" in ScreenPrimitives.tap(ScreenPoint(1, 1)).params)
+    }
+
+    @Test
     fun `a drag sent as mouse down and move becomes one Android swipe on release`() {
         parse("""{"type":"computer.move","x":320,"y":990}""")
         assertEquals(ScreenCommand.Move, parse("""{"type":"computer.drag"}"""))
@@ -70,6 +96,12 @@ class SkydiveCommandsTest {
         assertEquals(ScreenPrimitives.global(ScreenPrimitives.GLOBAL_BACK), input("""{"type":"computer.press","key":"escape"}"""))
         assertEquals(ScreenPrimitives.global(ScreenPrimitives.GLOBAL_HOME), input("""{"type":"computer.hotkey","name":"show_desktop"}"""))
         assertEquals(ScreenPrimitives.inputCommand(" + %", false), input("""{"type":"computer.text","text":" + %"}"""))
+    }
+
+    @Test
+    fun `only modifiers are held`() {
+        assertTrue(runCatching { parse("""{"type":"computer.hold","key":"a"}""") }.exceptionOrNull() is SkydiveRejected)
+        assertTrue(commands.heldModifiers.isEmpty())
     }
 
     @Test

@@ -60,7 +60,9 @@ class PhoneAccess(
 /**
  * get_location / geocode / remind_at, contacts, calls, calendar, alarms and photos, plus open_route (directions in
  * the map app, which needs only the [device]). Keeps the run's last location for places cards. set_alarm and
- * set_timer ask on [gate] first and call on [asks], unless the user's own message asked for exactly that.
+ * set_timer ask on [gate] first and call on [asks], unless the model says the user's own message asked for exactly that
+ * ([userAsked]). That word is checked where it can be: a call only to someone the user named, an alarm or timer only
+ * while the run has read nothing that could have chosen its time or label.
  */
 internal class PhoneModule(
     private val access: PhoneAccess?,
@@ -72,9 +74,8 @@ internal class PhoneModule(
     private val historyTainted: Boolean = false,
     /** Asks every time: a call's card is not one Settings can switch off. */
     private val asks: UserGate? = null,
-    private val userAskedCall: (names: List<String>, number: String) -> Boolean = { _, _ -> false },
-    private val userAskedAlarm: () -> Boolean = { false },
-    private val userAskedTimer: () -> Boolean = { false },
+    private val userAsked: (args: JsonObject) -> Boolean = { false },
+    private val userNamed: (names: List<String>, number: String) -> Boolean = { _, _ -> false },
 ) : ToolModule {
     override val specs: List<ToolSpec> get() = PhoneToolSpecs.all
 
@@ -120,7 +121,7 @@ internal class PhoneModule(
                     val result = a.calls!!.call(
                         to, onRequested = { context.recordFact(ActionFact.Native(PhoneOutcome.callRequested)) },
                     ) { who, summary ->
-                        userAskedCall(listOfNotNull(who.name, who.asked), who.number) || asks!!.confirm(RiskCategory.SEND, summary)
+                        userAsked(args) && userNamed(listOfNotNull(who.name, who.asked), who.number) || asks!!.confirm(RiskCategory.SEND, summary)
                     }
                     reply(result)
                 }
@@ -139,7 +140,7 @@ internal class PhoneModule(
                     val result = a.alarms!!.set(hour, minute, args.str("label").orEmpty(), days,
                         onRequested = { context.recordFact(ActionFact.Native(PhoneOutcome.alarmRequested)) },
                     ) { summary ->
-                        userAskedAlarm() || kotlinx.coroutines.withContext(com.phoneuse.voice.AlarmTicket(summary)) {
+                        userAsked(args) && !tainted() || kotlinx.coroutines.withContext(com.phoneuse.voice.AlarmTicket(summary)) {
                             gate!!.confirm(RiskCategory.CHANGE, summary)
                         }
                     }
@@ -147,7 +148,7 @@ internal class PhoneModule(
                 }
                 "set_timer" -> {
                     val seconds = args.int("seconds") ?: throw IllegalArgumentException("seconds required")
-                    reply(a.alarms!!.timer(seconds, args.str("label").orEmpty()) { userAskedTimer() || gate!!.confirm(RiskCategory.CHANGE, it) })
+                    reply(a.alarms!!.timer(seconds, args.str("label").orEmpty()) { userAsked(args) && !tainted() || gate!!.confirm(RiskCategory.CHANGE, it) })
                 }
                 "photos_find" -> {
                     val near = (args["near"] as? JsonObject)?.let {

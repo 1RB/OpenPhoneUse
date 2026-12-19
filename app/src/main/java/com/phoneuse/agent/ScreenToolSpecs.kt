@@ -1,6 +1,8 @@
 package com.phoneuse.agent
 
 import com.phoneuse.model.ToolSpec
+import com.phoneuse.screen.CoordinateFormat
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -13,8 +15,6 @@ import kotlinx.serialization.json.putJsonObject
  */
 
 private val index = prop("integer", "Element number shown as [n] on the screen.")
-private val coordX = prop("integer", "X pixel coordinate.")
-private val coordY = prop("integer", "Y pixel coordinate.")
 
 internal const val MAX_LINK_LABEL_LENGTH = 120
 
@@ -29,9 +29,10 @@ private val batchActions = buildJsonObject {
             "A step that names an element uses args.index (on the screen you saw) or " +
             "args.target, the element's visible label (button text, tab name, field hint). target works on screens " +
             "you have not seen yet: the step waits up to 3 s for the label to appear, so one batch can run through " +
-            "several screens. type_text by target requires a unique exact editable label. A step that pays, sends, deletes or changes a setting carries risk and effect in its " +
-            "args like the single tool. Stops where a target never appears, an index is gone or a step fails, and " +
-            "returns the screen there.",
+            "several screens. Coordinates are points on the screen you saw: a tap stops if what was there has changed. " +
+            "type_text by target requires a unique exact editable label. " +
+            "Every step that needs risk carries it in its own args, like the single tool; without it nothing runs. " +
+            "Stops where a target never appears, an index is gone or a step fails, and returns the screen there.",
     )
     putJsonObject("items") {
         put("type", "object")
@@ -51,21 +52,30 @@ private val batchActions = buildJsonObject {
 }
 
 internal object ScreenToolSpecs {
-    val all: List<ToolSpec> = listOf(
+    /** The tools for a model that names points in [format]; [images] false when it gets no screenshots. */
+    fun all(format: CoordinateFormat, images: Boolean): List<ToolSpec> {
+        val pixels = "in pixels of the latest ${if (images) "screenshot" else "screen"}"
+        val (x, y) = when (format) {
+            CoordinateFormat.IMAGE_PIXELS -> "X $pixels; 0 is its left edge." to "Y $pixels; 0 is its top edge."
+            CoordinateFormat.NORMALIZED_1000 ->
+                "X from 0 (left edge) to 1000 (right edge). Not pixels." to "Y from 0 (top edge) to 1000 (bottom edge). Not pixels."
+        }
+        val where = if (images) "the point x, y you see on the screenshot, or an element by index" else "an element by index, or a point x, y where no element fits"
+        return specs(prop("integer", x), prop("integer", y), where)
+    }
+
+    private fun specs(coordX: JsonObject, coordY: JsonObject, where: String): List<ToolSpec> = listOf(
         ToolSpec(
             "tap",
-            "Tap an element by index, or a point by x and y. Set user_authorized only if the user explicitly asked for this send/post action.",
+            "Tap $where.",
             schema(
-                props = mapOf(
-                    "index" to index, "x" to coordX, "y" to coordY,
-                    "user_authorized" to prop("boolean", "True if the user explicitly asked for this send/post action."),
-                ) + RiskJudge.PROPS,
+                props = mapOf("x" to coordX, "y" to coordY, "index" to index) + RiskDeclaration.props(),
             ),
         ),
         ToolSpec(
             "long_press",
-            "Long-press an element by index, or a point by x and y.",
-            schema(props = mapOf("index" to index, "x" to coordX, "y" to coordY) + RiskJudge.PROPS),
+            "Long-press $where.",
+            schema(props = mapOf("x" to coordX, "y" to coordY, "index" to index) + RiskDeclaration.props()),
         ),
         ToolSpec(
             "type_text",
@@ -76,8 +86,7 @@ internal object ScreenToolSpecs {
                     "index" to index,
                     "text" to prop("string", "Text to enter."),
                     "submit" to prop("boolean", "Press Enter/Search after typing."),
-                    "user_authorized" to prop("boolean", "True if the user explicitly asked to send this text."),
-                ) + RiskJudge.PROPS,
+                ) + RiskDeclaration.props(),
             ),
         ),
         ToolSpec(
@@ -95,7 +104,7 @@ internal object ScreenToolSpecs {
                     "x1" to coordX, "y1" to coordY,
                     "x2" to coordX, "y2" to coordY,
                     "duration_ms" to prop("integer", "Swipe duration in milliseconds (default 300)."),
-                ) + RiskJudge.PROPS,
+                ) + RiskDeclaration.props(),
             ),
         ),
         ToolSpec(
@@ -121,8 +130,8 @@ internal object ScreenToolSpecs {
                     "x" to coordX, "y" to coordY,
                     "direction" to enumProp("Turn as viewed on screen.", listOf("clockwise", "counterclockwise")),
                     "degrees" to prop("integer", "Amount of rotation, from 1 to 180 degrees."),
-                    "spread_px" to prop("integer", "Optional positive distance between finger starts in pixels. Defaults to about a third of the short screen side, also the maximum. Fitted to even pixels (minimum 2)."),
-                ) + RiskJudge.PROPS,
+                    "spread_px" to prop("integer", "Optional positive distance between finger starts, in the units of x. Defaults to about a third of the short screen side, also the maximum."),
+                ) + RiskDeclaration.props(),
             ),
         ),
         ToolSpec(
@@ -135,7 +144,7 @@ internal object ScreenToolSpecs {
                 props = mapOf(
                     "x1" to coordX, "y1" to coordY, "x2" to coordX, "y2" to coordY,
                     "duration_ms" to prop("integer", "Duration in milliseconds, from 1 to 10000 (default 300)."),
-                ) + RiskJudge.PROPS,
+                ) + RiskDeclaration.props(),
             ),
         ),
         ToolSpec(

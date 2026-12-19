@@ -55,9 +55,12 @@ internal sealed interface ScreenCommand {
  * An [IllegalArgumentException] rejects one command and leaves the session running.
  */
 internal class SkydiveCommands(
-    private val display: SkydiveDisplay,
+    display: SkydiveDisplay,
     private val supportsPinch: Boolean = false,
 ) {
+    /** Where the screen is in the video now: it moves when the phone turns ([SkydiveDisplay.fitting]). */
+    @Volatile var display: SkydiveDisplay = display
+
     private val ink = SkydiveInkDecoder(display)
     private var cursor = ScreenPoint(display.width / 2, display.height / 2)
     private var dragStart: ScreenPoint? = null
@@ -104,10 +107,14 @@ internal class SkydiveCommands(
                     when (button) {
                         "left" -> {
                             require(count in 1..3)
+                            val name = when (count) {
+                                2 -> "Double tap"
+                                3 -> "Triple tap"
+                                else -> "Tap"
+                            }
                             ScreenCommand.Input(
-                                ScreenPrimitives.tap(point),
-                                "Tap (${point.x}, ${point.y})",
-                                count,
+                                ScreenPrimitives.tap(point, count),
+                                "$name (${point.x}, ${point.y})",
                                 visual = InputVisual.Tap(point),
                             )
                         }
@@ -149,6 +156,8 @@ internal class SkydiveCommands(
                         screen(cursor)
                         dragStart = cursor
                     } else {
+                        // Reported back as held_modifiers, where the service expects modifiers only.
+                        if (key !in MODIFIERS) throw SkydiveRejected("only modifier keys can be held")
                         held += key
                     }
                     ScreenCommand.Move
@@ -166,8 +175,8 @@ internal class SkydiveCommands(
                     val dx = (this["dx"] ?: this["delta_x"])?.number() ?: 0.0
                     val dy = (this["dy"] ?: this["delta_y"] ?: this["y"])?.number() ?: 0.0
                     require(dx != 0.0 || dy != 0.0)
-                    val (sx, ex) = scroll(x, dx, display.width)
-                    val (sy, ey) = scroll(y, dy, display.height)
+                    val (sx, ex) = scroll(x - display.left, dx, display.contentWidth).let { (a, b) -> a + display.left to b + display.left }
+                    val (sy, ey) = scroll(y - display.top, dy, display.contentHeight).let { (a, b) -> a + display.top to b + display.top }
                     val startPoint = screen(ScreenPoint(sx, sy))
                     val endPoint = screen(ScreenPoint(ex, ey))
                     ScreenCommand.Input(
@@ -430,7 +439,7 @@ internal class SkydiveCommands(
                 "escape", "esc", "back" -> ScreenPrimitives.global(ScreenPrimitives.GLOBAL_BACK) to "Back"
                 "show_desktop", "home", "spotlight", "spotlight_window" -> ScreenPrimitives.global(ScreenPrimitives.GLOBAL_HOME) to "Home"
                 "space" -> return text(" ")
-                "delete", "backspace" -> ScreenPrimitives.key(67) to "Backspace"
+                "delete", "backspace" -> ScreenPrimitives.key(ScreenPrimitives.KEYCODE_BACKSPACE) to "Backspace"
                 "tab" -> ScreenPrimitives.key(61) to "Tab"
                 "up", "arrowup" -> ScreenPrimitives.key(19) to "Up"
                 "down", "arrowdown" -> ScreenPrimitives.key(20) to "Down"
@@ -441,11 +450,15 @@ internal class SkydiveCommands(
         return ScreenCommand.Input(action, detail)
     }
 
-    private fun screen(point: ScreenPoint) =
-        ScreenPoint(
-            (point.x.toLong() * display.screenWidth / display.width).toInt(),
-            (point.y.toLong() * display.screenHeight / display.height).toInt(),
+    private fun screen(point: ScreenPoint): ScreenPoint {
+        val d = display
+        // A bar around a turned screen is not the phone.
+        if (!d.showsScreen(point.x.toFloat(), point.y.toFloat())) throw SkydiveRejected("that point is outside the phone's screen, in the bars around it")
+        return ScreenPoint(
+            ((point.x - d.left).toLong() * d.screenWidth / d.contentWidth).toInt().coerceIn(0, d.screenWidth - 1),
+            ((point.y - d.top).toLong() * d.screenHeight / d.contentHeight).toInt().coerceIn(0, d.screenHeight - 1),
         )
+    }
 
     private fun scroll(
         at: Int,
@@ -513,6 +526,7 @@ internal class SkydiveCommands(
     private companion object {
         const val INNER_SPAN_FRACTION = 0.14
         val SQRT_HALF = sqrt(0.5)
+        val MODIFIERS = setOf("cmd", "command", "super", "meta", "ctrl", "control", "alt", "option", "shift", "fn")
         val OTHER_BUTTONS = setOf("right", "middle")
         val CHORDED = setOf("computer.drag", "computer.scroll", "computer.text", "computer.press", "computer.hotkey")
     }

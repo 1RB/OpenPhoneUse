@@ -115,7 +115,7 @@ internal class LiveScreen(
 
     suspend fun frame(send: (ByteArray) -> Unit) = lock.withLock {
         val before = device.confirmationSnapshot()
-        val jpeg = if (shareable(before)) device.screenshot() else null
+        val jpeg = if (shareable(before)) device.screenshot()?.jpeg else null
         val after = if (jpeg != null) device.confirmationSnapshot() else null
         currentCoroutineContext().ensureActive()
         if (jpeg == null || after == null || !shareable(after) || before.packageName != after.packageName ||
