@@ -72,6 +72,7 @@ import com.phoneuse.mcp.McpException
 import com.phoneuse.mcp.McpPreset
 import com.phoneuse.mcp.McpServer
 import com.phoneuse.phone.Declared
+import com.phoneuse.ui.theme.BrandMarks
 import com.phoneuse.ui.theme.ButtonKind
 import com.phoneuse.ui.theme.Panel
 import com.phoneuse.ui.theme.PanelDivider
@@ -136,8 +137,8 @@ private fun openBrowser(context: Context, url: String) {
 }
 
 /**
- * Board Connectors: phone sources (permission state), accounts (Google; Notion as an MCP preset; Outlook and
- * Spotify not yet available), and MCP servers added by address. [resumeTick] re-reads permission states.
+ * Board Connectors: phone sources (permission state), accounts (Google; Notion as an MCP preset; presets not yet
+ * available are left out), and MCP servers added by address. [resumeTick] re-reads permission states.
  */
 @Composable
 fun ConnectorsScreen(connectors: Connectors, resumeTick: Int, onBack: () -> Unit, modifier: Modifier = Modifier) {
@@ -260,38 +261,29 @@ fun ConnectorsScreen(connectors: Connectors, resumeTick: Int, onBack: () -> Unit
             SectionLabel(tr("Accounts", "계정"))
             Panel {
                 AccountRow(
-                    letter = "G",
+                    mark = BrandMarks.Google,
                     title = "Google",
                     sub = google?.takeIf { it.connected }?.let { tr("Connected", "연결됨") + (it.email?.let { e -> " · $e" } ?: "") } ?: tr("Read mail and drafts · search Drive", "메일 읽기·초안 · 드라이브 검색"),
                     button = if (google?.connected == true) tr("Manage", "관리") else tr("Connect", "연결"),
                     primary = google?.connected != true,
                     first = true,
                 ) { googleDialog = true }
+                // Only the ones that work now; presets without an address are not listed.
                 for (preset in McpPreset.entries) {
+                    val presetUrl = preset.url ?: continue
                     val server = servers.firstOrNull { it.preset == preset.key }
-                    val presetUrl = preset.url
                     AccountRow(
-                        letter = preset.title.take(1),
+                        mark = if (preset == McpPreset.NOTION) BrandMarks.Notion else BrandMarks.Server,
                         title = preset.title,
                         sub = when {
-                            presetUrl == null -> tr("Coming soon", "준비 중")
                             server != null -> status[server.id]?.let { "${preset.subtitle} · $it" } ?: preset.subtitle
                             else -> preset.subtitle
                         },
-                        button = when {
-                            presetUrl == null -> tr("Coming soon", "준비 중")
-                            server != null -> tr("Manage", "관리")
-                            else -> tr("Connect", "연결")
-                        },
-                        primary = server == null && presetUrl != null,
-                        enabled = presetUrl != null,
+                        button = if (server != null) tr("Manage", "관리") else tr("Connect", "연결"),
+                        primary = server == null,
                         loading = busy == preset.key,
-                        dim = presetUrl == null,
                     ) {
-                        when {
-                            server != null -> serverDialog = server.id
-                            presetUrl != null -> act(preset.key) { add(presetUrl, preset.key) }
-                        }
+                        if (server != null) serverDialog = server.id else act(preset.key) { add(presetUrl, preset.key) }
                     }
                 }
             }
@@ -302,7 +294,7 @@ fun ConnectorsScreen(connectors: Connectors, resumeTick: Int, onBack: () -> Unit
                 Panel {
                     custom.forEachIndexed { i, s ->
                         AccountRow(
-                            letter = s.name.take(1).uppercase(),
+                            mark = BrandMarks.Server,
                             title = s.name,
                             sub = listOfNotNull(if (s.enabled) status[s.id] else tr("Off", "꺼짐"), s.url.removePrefix("https://")).joinToString(" · "),
                             button = tr("Manage", "관리"),
@@ -435,7 +427,7 @@ private fun PhoneTile(s: PhoneSource, modifier: Modifier, onClick: () -> Unit) {
 
 @Composable
 private fun AccountRow(
-    letter: String,
+    mark: ImageVector,
     title: String,
     sub: String,
     button: String,
@@ -443,7 +435,6 @@ private fun AccountRow(
     first: Boolean = false,
     enabled: Boolean = true,
     loading: Boolean = false,
-    dim: Boolean = false,
     onClick: () -> Unit,
 ) {
     val c = pu
@@ -454,7 +445,7 @@ private fun AccountRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Box(Modifier.size(42.dp).clip(RoundedCornerShape(14.dp)).background(c.chip), contentAlignment = Alignment.Center) {
-            Text(letter, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = if (dim) c.textSub else c.text)
+            Icon(mark, null, tint = c.text, modifier = Modifier.size(22.dp))
         }
         Column(Modifier.weight(1f)) {
             Text(title, fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold, color = c.text)
