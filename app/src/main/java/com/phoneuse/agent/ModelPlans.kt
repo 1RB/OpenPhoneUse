@@ -733,7 +733,11 @@ internal class ModelPlans(private val executor: ToolExecutor, private val steeri
             if (step.if_visible != null || target.desired != null || step.risk != null) executor.trail?.reset()
             val args = buildJsonObject {
                 put("index", target.id)
-                if (target.desired != null || step.risk == "change") put("risk", "change")
+                if (target.desired != null || step.risk == "change") {
+                    put("risk", "change")
+                    // The plan is the model's answer to what the user asked; its setting writes are that request.
+                    put("user_authorized", true)
+                }
                 step.effect?.let { put("effect", it) }
             }
             var before = screen
@@ -766,9 +770,9 @@ internal class ModelPlans(private val executor: ToolExecutor, private val steeri
                     executor.menuTarget(changed, target.id) && sameResizedMenu(screen, changed, target.id)) {
                     last = executor.resumeObservation()
                     record(ActionFact.Read)
-                    if (last.screen !== changed || !safe(changed)) return mismatch("Layout still changing.")
+                    if (!changed.sameRead(last.screen) || !safe(changed)) return mismatch("Layout still changing.")
                     last = act("tap", args, changed, expected) { fresh ->
-                        if (fresh === changed) checkTarget(fresh) else null
+                        if (changed.sameRead(fresh)) checkTarget(fresh) else null
                     }
                 }
             }

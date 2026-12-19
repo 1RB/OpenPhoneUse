@@ -29,7 +29,7 @@ class SignInService : Service() {
         manager.createNotificationChannel(NotificationChannel(channel, title, NotificationManager.IMPORTANCE_LOW))
         val open = Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         val notification = Notification.Builder(this, channel)
-            .setSmallIcon(R.drawable.ic_launcher_flat)
+            .setSmallIcon(R.drawable.ic_stat_phoneuse)
             .setContentTitle(title)
             .setContentText(tr("Waiting for browser approval", "브라우저 승인을 기다리고 있어요"))
             .setContentIntent(PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_IMMUTABLE))

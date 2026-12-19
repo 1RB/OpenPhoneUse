@@ -9,6 +9,7 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowManager
@@ -90,8 +91,8 @@ class OverlayManager(private val service: PhoneUseAccessibilityService) : Overla
     private var handoffWindows = HandoffWindows()
     private var handoffSize by mutableStateOf<IntSize?>(null)
 
-    /** The dock folded to one line (#18); kept across runs until the app process ends. */
-    private var dockCollapsed by mutableStateOf(false)
+    /** The dock starts as one line so the app being operated stays in view (#18); the choice is kept until the process ends. */
+    private var dockCollapsed by mutableStateOf(true)
     private var dockAtTop by mutableStateOf(false)
     private val dockGravity get() = if (dockAtTop) Gravity.TOP else Gravity.BOTTOM
     private var passDepth = 0
@@ -140,7 +141,11 @@ class OverlayManager(private val service: PhoneUseAccessibilityService) : Overla
     private fun addWindows(conversationId: Long?) {
         val live = livePanel
         val bp = fullScreenParams(touchable = true)
-        val blockerView = View(service).apply { setOnTouchListener { _, _ -> true } }
+        val blockerView = View(service).apply { setOnTouchListener { _, event ->
+                // Someone touching the locked screen gets the full panel, which says why nothing happens.
+                if (event.actionMasked == MotionEvent.ACTION_UP) dockCollapsed = false
+                true
+            } }
         wm.addView(blockerView, bp)
         blocker = blockerView
         blockerParams = bp

@@ -34,13 +34,16 @@ Each time the orb comes up, its sessions are kept as one new conversation: what 
 |---|---|
 | Protocol, WebRTC and sign-in, ported from freefall | `SkydiveAgent`, `SkydiveCommands`, `SkydivePeer`, `SkydiveSignaling`, `auth/` |
 | Screen capture and gestures through the accessibility service | `AccessibilitySkydiveSession` |
-| What may run, and what asks first | `SkydiveSafety` |
-| The floating orb, its panel and the confirmation | `SkydiveBubble` |
+| The floating orb, what it says, its panel and the confirmation | `bubble/` (`SkydiveBubble` is the window, `BubbleState` what it shows, `BubbleUi` how) |
+| Drawing on the app: shapes, callouts and touches | `overlay/` (`InkScene` holds the marks, `InkGeometry` and `CalloutPlacement` the geometry, `InkLayer` draws) |
 | Opening it from outside the app | `SkydiveLaunch` (the tile) |
 | Start, stop, and giving way to normal tasks | `SkydiveRuntime`, `SkydiveService` |
 | Sessions as chat messages | `SkydiveChat` |
 
-- **Confirmation.** Taps, long presses and slides are checked against risk words on the screen (`SkydiveKeywords`, `PointRisk`), and every match asks. Only Skydive does this: it sends bare coordinates and cannot say how risky a step is, while the agent's model declares that itself. Enter in a filled field that is not a search asks with its text. Password, card and ID fields are refused. A control with no readable label cannot be recognised.
+- **Confirmation.** Skydive judges the risk of its own actions. The app does not check them; it shows the approval card when Skydive asks for one (`computer.confirm`).
+- **OpenAI's own safety check** can block an action. The action is skipped, the reason is shown and the session goes on; three blocks with no input in between end it.
+- **Password fields.** Fields Android marks as passwords are refused.
 - **The orb.** On Android 14 and newer, the app under the orb is captured on its own and painted into the video, and gestures pass through it, so it never blocks Skydive. Where that is not possible, it moves aside and Skydive looks again. While you type in the panel, Skydive waits.
 - **The microphone service** runs for as long as the orb floats, because Android lets an app use the microphone over other apps only from a service started while the app was on screen. It records nothing by itself.
-- **A session ends** when the screen locks, rotates or folds, when an app blocks capture, or when a normal OpenPhoneUse task starts.
+- **A session ends** when the screen locks, when an app blocks capture, or when a normal OpenPhoneUse task starts.
+- **Turning or folding the phone does not end it.** The video keeps the size Skydive was given at the start, and the new screen is fitted inside it with dark bars around it. Taps and drawings are mapped back to the screen, and a point in the bars is refused. A turned screen is smaller in the video, so small text is harder for Skydive to read.

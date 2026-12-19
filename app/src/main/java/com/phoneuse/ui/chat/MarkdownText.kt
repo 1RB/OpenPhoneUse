@@ -1,17 +1,19 @@
 package com.phoneuse.ui.chat
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -20,6 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
@@ -33,8 +36,9 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import com.phoneuse.ui.theme.PlexMono
+import com.phoneuse.ui.theme.MonoStyle
 import com.phoneuse.ui.theme.PuColors
+import com.phoneuse.ui.theme.PuMono
 import com.phoneuse.ui.theme.pu
 
 fun List<MdSpan>.toAnnotated(c: PuColors): AnnotatedString = buildAnnotatedString {
@@ -42,7 +46,7 @@ fun List<MdSpan>.toAnnotated(c: PuColors): AnnotatedString = buildAnnotatedStrin
         val style = SpanStyle(
             fontWeight = if (s.bold) FontWeight.Bold else null,
             fontStyle = if (s.italic) FontStyle.Italic else null,
-            fontFamily = if (s.code) PlexMono else null,
+            fontFamily = if (s.code) PuMono else null,
             fontSize = if (s.code) 0.9.em else androidx.compose.ui.unit.TextUnit.Unspecified,
             background = if (s.code) c.sunken else Color.Unspecified,
         )
@@ -55,7 +59,7 @@ fun List<MdSpan>.toAnnotated(c: PuColors): AnnotatedString = buildAnnotatedStrin
     }
 }
 
-/** An assistant answer: no bubble, 15sp/1.65 body, with the Markdown subset of [Markdown]. */
+/** An answer's text with the Markdown subset of [Markdown]; the caller draws the bubble. */
 @Composable
 fun MarkdownText(text: String, modifier: Modifier = Modifier, color: Color = pu.text) {
     val c = pu
@@ -63,24 +67,24 @@ fun MarkdownText(text: String, modifier: Modifier = Modifier, color: Color = pu.
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         for (block in blocks) {
             when (block) {
-                is MdBlock.Paragraph -> Text(block.spans.toAnnotated(c), fontSize = 15.sp, lineHeight = 25.sp, color = color)
+                is MdBlock.Paragraph -> Text(block.spans.toAnnotated(c), fontSize = 16.sp, lineHeight = 25.sp, color = color)
                 is MdBlock.Heading -> Text(
                     block.spans.toAnnotated(c),
                     modifier = Modifier.padding(top = 4.dp),
                     fontSize = when (block.level) {
-                        1 -> 19.sp
-                        2 -> 17.sp
-                        else -> 15.5.sp
+                        1 -> 20.sp
+                        2 -> 18.sp
+                        else -> 16.5.sp
                     },
-                    lineHeight = 24.sp,
+                    lineHeight = 26.sp,
                     fontWeight = FontWeight.Bold,
                     color = color,
                 )
                 is MdBlock.Bullets -> Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     for (item in block.items) {
                         Row(Modifier.padding(start = (item.level * 18).dp)) {
-                            Text("•", Modifier.width(18.dp), fontSize = 15.sp, lineHeight = 24.sp, color = c.textSub)
-                            Text(item.spans.toAnnotated(c), fontSize = 15.sp, lineHeight = 24.sp, color = color)
+                            Text("•", Modifier.width(18.dp), fontSize = 16.sp, lineHeight = 25.sp, color = c.textSub)
+                            Text(item.spans.toAnnotated(c), fontSize = 16.sp, lineHeight = 25.sp, color = color)
                         }
                     }
                 }
@@ -89,15 +93,15 @@ fun MarkdownText(text: String, modifier: Modifier = Modifier, color: Color = pu.
                         Row {
                             Text(
                                 item.number.toString(),
-                                Modifier.width(22.dp),
-                                fontFamily = PlexMono,
+                                Modifier.widthIn(min = 18.dp),
+                                style = MonoStyle,
                                 fontWeight = FontWeight.SemiBold,
-                                fontSize = 14.5.sp,
-                                lineHeight = 23.sp,
-                                color = c.accentText,
+                                fontSize = 16.sp,
+                                lineHeight = 25.sp,
+                                color = c.textSub,
                             )
                             Spacer10()
-                            Text(item.spans.toAnnotated(c), fontSize = 14.5.sp, lineHeight = 23.sp, color = color)
+                            Text(item.spans.toAnnotated(c), fontSize = 16.sp, lineHeight = 25.sp, color = color)
                         }
                     }
                 }
@@ -109,22 +113,11 @@ fun MarkdownText(text: String, modifier: Modifier = Modifier, color: Color = pu.
                         .horizontalScroll(rememberScrollState())
                         .padding(horizontal = 12.dp, vertical = 10.dp),
                 ) {
-                    Text(block.text, fontFamily = PlexMono, fontSize = 13.sp, lineHeight = 20.sp, color = c.text2, softWrap = false)
+                    Text(block.text, fontFamily = PuMono, fontSize = 13.sp, lineHeight = 20.sp, color = c.text2, softWrap = false)
                 }
-                is MdBlock.Quote -> Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .background(c.accentSoft, RoundedCornerShape(12.dp))
-                        .padding(vertical = 10.dp),
-                ) {
-                    Box(Modifier.padding(start = 10.dp).width(3.dp).height(22.dp).background(c.accent, RoundedCornerShape(2.dp)))
-                    Text(
-                        block.spans.toAnnotated(c),
-                        Modifier.padding(start = 10.dp, end = 12.dp),
-                        fontSize = 15.sp,
-                        lineHeight = 24.sp,
-                        color = pu.text,
-                    )
+                is MdBlock.Quote -> Row(Modifier.height(IntrinsicSize.Min)) {
+                    Box(Modifier.width(3.dp).fillMaxHeight().background(c.accentBorder, RoundedCornerShape(2.dp)))
+                    Text(block.spans.toAnnotated(c), Modifier.padding(start = 12.dp), fontSize = 16.sp, lineHeight = 25.sp, color = c.text2)
                 }
                 MdBlock.Rule -> Box(Modifier.fillMaxWidth().height(1.dp).background(c.lineSoft))
             }
@@ -136,19 +129,18 @@ fun MarkdownText(text: String, modifier: Modifier = Modifier, color: Color = pu.
 private fun Spacer10() = Box(Modifier.width(10.dp))
 
 /**
- * ChatAnswer's `.ing` box: a white rounded panel; header in the secondary colour. Column widths come from
+ * A table on a rounded panel; header in the secondary colour. Column widths come from
  * [tableColumnWidths], fed with each cell's real one-line width. Measured here rather than ahead of time, so the
- * widths follow when the downloaded font arrives. Scrolls sideways only when the columns cannot all fit.
+ * widths follow a font size change. Scrolls sideways only when the columns cannot all fit.
  */
 @Composable
 private fun TableBlock(table: MdBlock.Table, color: Color) {
     val c = pu
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(16.dp)
     BoxWithConstraints(
         Modifier
             .fillMaxWidth()
-            .background(c.surface, shape)
-            .border(1.dp, c.line, shape)
+            .background(c.sunken, shape)
             .padding(horizontal = 14.dp, vertical = 12.dp),
     ) {
         val panelWidth = constraints.maxWidth
@@ -159,7 +151,7 @@ private fun TableBlock(table: MdBlock.Table, color: Color) {
                 }
                 Box(Modifier.background(c.lineSoft))
                 for (row in table.rows) {
-                    for (cell in row) Text(cell.toAnnotated(c), fontSize = 14.sp, lineHeight = 21.sp, color = color)
+                    for (cell in row) Text(cell.toAnnotated(c), fontSize = 15.sp, lineHeight = 22.sp, color = color)
                 }
             },
             modifier = Modifier.horizontalScroll(rememberScrollState()),

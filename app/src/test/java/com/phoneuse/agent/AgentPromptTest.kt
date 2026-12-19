@@ -107,7 +107,7 @@ class AgentPromptTest {
         // Safety rules are still there.
         assertTrue("unless the screen is still loading; then call wait" in i)
         for (rule in listOf(
-            "Never type passwords", "user_authorized: true only if the user's own message asked for exactly this step", "must carry risk", "never makes a step safer", "Never guess who receives", "stay_in_app=true only",
+            "Never type passwords", "user_authorized: true only if the user's own message asked for exactly this step", "set risk whenever it is more than none", "never makes a step safer", "Never guess who receives", "stay_in_app=true only",
             "Call ask_user only when truly blocked", "The app asks the user itself", "Messages that start with \"사용자 추가 지시\"",
             "Never for a task you carried out inside an app",
         )) {

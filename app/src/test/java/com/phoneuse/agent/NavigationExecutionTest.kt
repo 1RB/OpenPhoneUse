@@ -243,7 +243,8 @@ class NavigationExecutionTest {
     }
 
     @Test fun compactLookupWillNotActOnAWriteOrControl() = runTest {
-        for (s in listOf(page(row("Delete", 0, true)), page(row("Stats", 0, true).copy(checkable = true)),
+        // A word on the row decides nothing (the model judges risk); what the control is still does.
+        for (s in listOf(page(row("Stats", 0, true).copy(checkable = true)),
             page(row("Stats", 0, true).copy(password = true)), page(row("Stats", 0, true).copy(editable = true)))) {
             val d = phone(s)
             val args = lookup.replace("Stats", s.roots.first().text!!)

@@ -1,6 +1,5 @@
 package com.phoneuse.ui.fold
 
-import com.phoneuse.i18n.tr
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -11,15 +10,15 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -33,9 +32,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
@@ -49,15 +49,17 @@ import androidx.window.layout.WindowInfoTracker
 import androidx.window.layout.WindowLayoutInfo
 import com.phoneuse.cards.CardAction
 import com.phoneuse.chat.StepLog
+import com.phoneuse.i18n.tr
 import com.phoneuse.ui.cards.CardButton
 import com.phoneuse.ui.cards.CardStage
-import com.phoneuse.ui.cards.LocalMovedCardButtons
 import com.phoneuse.ui.cards.LocalCardStage
+import com.phoneuse.ui.cards.LocalMovedCardButtons
 import com.phoneuse.ui.cards.ResultCard
-import com.phoneuse.ui.chat.AgentDot
-import com.phoneuse.ui.theme.PuIcons
-import com.phoneuse.ui.theme.pu
+import com.phoneuse.ui.chat.WorkRing
 import com.phoneuse.ui.theme.IconBtn
+import com.phoneuse.ui.theme.PuIcons
+import com.phoneuse.ui.theme.onDanger
+import com.phoneuse.ui.theme.pu
 import com.phoneuse.ui.voice.InterruptOnPause
 import com.phoneuse.ui.voice.VoiceCaption
 import com.phoneuse.ui.voice.VoiceOrb
@@ -91,7 +93,7 @@ fun rememberMultiWindow(): Boolean {
 /** Board Unfolded / UnfoldedPhotos: the conversation's last card, large, on the right of the chat. */
 @Composable
 fun ResultPane(pane: PaneCard, onAction: (CardAction) -> Unit, modifier: Modifier = Modifier) {
-    Box(modifier.background(pu.surface).semantics { paneTitle = tr("Result", "결과") }) {
+    Box(modifier.background(pu.bg).semantics { paneTitle = tr("Result", "결과") }) {
         Column(
             Modifier
                 .fillMaxSize()
@@ -144,14 +146,14 @@ fun FlexScreen(
                     Modifier.fillMaxWidth().then(
                         if (runningHere) Modifier else Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     ),
-                    fontSize = 15.sp,
-                    lineHeight = 22.sp,
+                    fontSize = 16.sp,
+                    lineHeight = 24.sp,
                     color = c.text,
                     maxLines = 4,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            if (outdated) Text(tr("Previous result", "이전 결과"), fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = c.textSub)
+            if (outdated) Text(tr("Previous result", "이전 결과"), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = c.textSub)
             CompositionLocalProvider(
                 LocalCardStage provides CardStage.PANE,
                 LocalMovedCardButtons provides FoldLayoutPolicy.movedButtons(card),
@@ -160,12 +162,12 @@ fun FlexScreen(
             }
         }
         // The hinge.
-        Box(Modifier.fillMaxWidth().height(8.dp).background(c.line))
+        Box(Modifier.fillMaxWidth().height(8.dp).background(c.bubble))
         Column(
             Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .background(c.lineSoft)
+                .background(Brush.verticalGradient(listOf(c.bg, c.skyTop)))
                 .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
                 .padding(start = 28.dp, end = 28.dp, top = 18.dp, bottom = 22.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -193,15 +195,15 @@ fun FlexScreen(
                     BigStopButton(onStop)
                     Column(Modifier.weight(1f, fill = false)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            AgentDot()
+                            WorkRing(20.dp)
                             Spacer(Modifier.width(8.dp))
-                            Text(tr("Working", "작업 중"), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.text)
+                            Text(tr("Working", "작업 중"), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = c.text)
                         }
                         liveSteps.lastOrNull()?.let {
                             Text(
                                 it.text,
                                 Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                                fontSize = 13.5.sp,
+                                fontSize = 15.sp, lineHeight = 21.sp,
                                 color = c.textSub,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
@@ -232,20 +234,20 @@ private const val FLEX_COLUMNS = 3
 @Composable
 private fun BigStopButton(onStop: () -> Unit) {
     BigCircle(label = tr("Stop task", "작업 중단"), onClick = onStop) {
-        Box(Modifier.size(26.dp).clip(RoundedCornerShape(5.dp)).background(pu.onPrimary))
+        Box(Modifier.size(28.dp).clip(RoundedCornerShape(7.dp)).background(pu.onDanger))
     }
 }
 
-/** 96dp filled circle with a 10dp halo (board UnfoldedFlex). */
+/** A 96dp filled circle with a 10dp halo. */
 @Composable
 private fun BigCircle(label: String, onClick: () -> Unit, content: @Composable () -> Unit) {
     val c = pu
-    Box(Modifier.size(116.dp).clip(CircleShape).background(c.inputBorder), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(116.dp).clip(CircleShape).background(c.dangerSoft), contentAlignment = Alignment.Center) {
         Box(
             Modifier
                 .size(96.dp)
                 .clip(CircleShape)
-                .background(c.primary)
+                .background(c.danger)
                 .clickable(role = Role.Button, onClick = onClick)
                 .semantics { contentDescription = label },
             contentAlignment = Alignment.Center,

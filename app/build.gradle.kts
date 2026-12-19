@@ -81,7 +81,6 @@ dependencies {
     implementation(libs.compose.ui)
     implementation(libs.compose.foundation)
     implementation(libs.compose.material3)
-    implementation(libs.compose.ui.text.google.fonts)
     implementation(libs.activity.compose)
     implementation(libs.browser)
     implementation(libs.fragment) // A library brings 1.1.0, too old for registerForActivityResult (release lint).

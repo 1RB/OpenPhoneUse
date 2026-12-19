@@ -43,8 +43,12 @@ internal fun LiveCall.validate(control: Boolean, width: Int, height: Int): LiveS
         val y = axis("y$suffix", height) ?: return null
         return Pixel(x, y)
     }
+    // The Live model judges each action's risk, as the agent does. An approval of the proposal never stands in for
+    // a declared risk: the executor's card for it is refused (see LiveScreen.perform).
+    val risk = (args["risk"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.trim()?.lowercase() ?: "none"
+    if (risk !in LIVE_RISKS) return null
     fun call(tool: String, body: JsonObjectBuilder.() -> Unit) =
-        InputItem.FunctionCall(id, tool, buildJsonObject(body).toString())
+        InputItem.FunctionCall(id, tool, buildJsonObject { body(); put("risk", risk) }.toString())
     return when (name) {
         "point", "tap", "type_text" -> {
             val p = point("") ?: return null

@@ -1,10 +1,7 @@
 package com.phoneuse.ui.memory
 
-import com.phoneuse.i18n.tr
 import android.widget.Toast
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,36 +10,32 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -56,16 +49,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.phoneuse.i18n.tr
 import com.phoneuse.memory.Confidence
 import com.phoneuse.memory.Memory
 import com.phoneuse.memory.MemoryKind
@@ -73,16 +70,29 @@ import com.phoneuse.memory.MemoryRanker
 import com.phoneuse.memory.MemoryStore
 import com.phoneuse.memory.MemoryText
 import com.phoneuse.memory.NewMemory
+import com.phoneuse.ui.cards.CardButton
+import com.phoneuse.ui.cards.Pill
+import com.phoneuse.ui.theme.Buddy
+import com.phoneuse.ui.theme.GroupShape
 import com.phoneuse.ui.theme.IconBtn
+import com.phoneuse.ui.theme.IconTile
 import com.phoneuse.ui.theme.MonoStyle
-import com.phoneuse.ui.theme.PlexSans
+import com.phoneuse.ui.theme.PanelDivider
+import com.phoneuse.ui.theme.PuButton
+import com.phoneuse.ui.theme.PuDialog
 import com.phoneuse.ui.theme.PuIcons
+import com.phoneuse.ui.theme.PuSans
+import com.phoneuse.ui.theme.PuSwitch
+import com.phoneuse.ui.theme.RoundBtn
+import com.phoneuse.ui.theme.ScreenBar
+import com.phoneuse.ui.theme.TabTitle
 import com.phoneuse.ui.theme.pu
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
+import com.phoneuse.ui.theme.scrollFade
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 
 /** Texts of the memory screen; pure so they can be tested. */
 object MemoryLabels {
@@ -192,19 +202,13 @@ fun MemoryScreen(
             .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars).only(WindowInsetsSides.Bottom)),
     ) {
         if (!wide) {
-            Row(
-                Modifier.fillMaxWidth().height(56.dp).padding(start = 6.dp, end = 6.dp, top = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (onBack != null) IconBtn(PuIcons.Back, tr("Back", "뒤로"), onBack) else Spacer(Modifier.width(44.dp))
-                Text(tr("Memory", "메모리"), Modifier.weight(1f), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.text, textAlign = TextAlign.Center)
-                IconBtn(PuIcons.Plus, tr("Add memory", "기억 추가"), { adding = true })
-            }
+            val add: @Composable () -> Unit = { RoundBtn(PuIcons.Plus, tr("Add memory", "기억 추가"), { adding = true }) }
+            if (onBack != null) ScreenBar(tr("Memory", "메모리"), onBack, action = add) else TabTitle(tr("Memory", "메모리"), action = add)
         }
 
         LazyColumn(
-            Modifier.weight(1f).fillMaxWidth(),
-            contentPadding = if (wide) PaddingValues(horizontal = 28.dp, vertical = 22.dp) else PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 16.dp),
+            Modifier.weight(1f).fillMaxWidth().scrollFade(),
+            contentPadding = if (wide) PaddingValues(horizontal = 28.dp, vertical = 22.dp) else PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
         ) {
             // No list spacing: the memory rows form one card; the items above it space themselves.
             item(key = "head") {
@@ -214,10 +218,10 @@ fun MemoryScreen(
                 item(key = "off") {
                     Text(
                         tr("Memory is off. It isn't used in answers and nothing new is saved.", "기억이 꺼져 있어요. 답할 때 쓰지 않고, 새로 저장하지도 않아요."),
-                        Modifier.padding(bottom = 12.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(c.sunken).padding(horizontal = 12.dp, vertical = 10.dp),
-                        fontSize = 13.sp,
-                        lineHeight = 19.sp,
-                        color = c.text2,
+                        Modifier.padding(bottom = 12.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.memorySoft).padding(horizontal = 18.dp, vertical = 14.dp),
+                        fontSize = 14.5.sp,
+                        lineHeight = 21.sp,
+                        color = c.memoryText,
                     )
                 }
             }
@@ -236,20 +240,24 @@ fun MemoryScreen(
             }
             if (shown.isEmpty()) {
                 item(key = "empty") {
+                    if (memories.isEmpty()) {
+                        Column(Modifier.fillMaxWidth().padding(top = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) { Buddy(76.dp) }
+                    }
                     Text(
                         when {
                             memories.isEmpty() -> tr("Nothing remembered yet. Tell me in a chat or add something yourself.", "아직 기억하고 있는 게 없어요. 대화에서 알려주거나 직접 추가해 보세요.")
                             query.isNotBlank() -> tr("No memories match ‘$query’.", "‘$query’에 맞는 기억이 없어요.")
                             else -> tr("No memories in this category yet.", "이 분류에는 아직 기억이 없어요.")
                         },
-                        Modifier.fillMaxWidth().padding(vertical = 24.dp),
-                        fontSize = 14.sp,
+                        Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 20.dp),
+                        fontSize = 15.sp,
+                        lineHeight = 22.sp,
                         color = c.textSub,
                         textAlign = TextAlign.Center,
                     )
                 }
             } else {
-                // One rounded card, rows divided by hairlines (board .m rows).
+                // One panel, its rows divided by hairlines.
                 itemsIndexed(shown, key = { _, m -> m.id }) { i, m ->
                     MemoryRow(
                         m,
@@ -288,102 +296,72 @@ fun MemoryScreen(
     }
 }
 
+/** How much is remembered, and the switch for all of it. */
 @Composable
 private fun Header(count: Int, newThisWeek: Int, memoryOn: Boolean, wide: Boolean, onMemoryOn: (Boolean) -> Unit, onAdd: () -> Unit) {
     val c = pu
-    Row(Modifier.fillMaxWidth().padding(start = if (wide) 0.dp else 4.dp, end = if (wide) 0.dp else 4.dp, bottom = 12.dp), verticalAlignment = Alignment.Bottom) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            if (wide) {
-                Text(tr("Memory", "메모리"), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = c.text)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(tr("Memories ", "기억하고 있는 것 "), fontSize = 13.sp, color = c.textSub)
-                    Text("$count", style = MonoStyle, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = c.text)
-                    Text(tr(" · $newThisWeek new this week", " · 이번 주 새로 ${newThisWeek}개"), fontSize = 13.sp, color = c.textSub)
-                }
-            } else {
-                Text("$count", style = MonoStyle, fontSize = 30.sp, lineHeight = 30.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-1).sp, color = c.text)
-                Text(tr("Memories · $newThisWeek new this week", "기억하고 있는 것 · 이번 주 새로 ${newThisWeek}개"), fontSize = 13.sp, color = c.textSub)
-            }
-        }
-        SmallButton(if (memoryOn) tr("Turn memory off", "기억 끄기") else tr("Turn memory on", "기억 켜기"), primary = false) { onMemoryOn(!memoryOn) }
-        if (wide) {
-            Spacer(Modifier.width(6.dp))
-            SmallButton(tr("Add manually", "직접 추가"), primary = true, onClick = onAdd)
+    if (wide) {
+        Row(Modifier.fillMaxWidth().padding(bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(tr("Memory", "메모리"), Modifier.weight(1f).semantics { heading() }, fontSize = 26.sp, lineHeight = 34.sp, letterSpacing = (-0.6).sp, fontWeight = FontWeight.Bold, color = c.text)
+            PuButton(tr("Add manually", "직접 추가"), onAdd, fontSize = 15, icon = PuIcons.Plus)
         }
     }
-}
-
-@Composable
-private fun SmallButton(text: String, primary: Boolean, onClick: () -> Unit) {
-    val c = pu
-    val shape = RoundedCornerShape(10.dp)
-    Box(
+    Row(
         Modifier
-            .height(38.dp)
-            .clip(shape)
-            .background(if (primary) c.primary else c.surface)
-            .then(if (primary) Modifier else Modifier.border(1.dp, c.inputBorder, shape))
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 12.dp),
-        contentAlignment = Alignment.Center,
+            .padding(bottom = 12.dp)
+            .fillMaxWidth()
+            .clip(GroupShape)
+            .background(Brush.linearGradient(listOf(c.memorySoft, c.surface)))
+            .padding(start = 20.dp, end = 18.dp, top = 18.dp, bottom = 18.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            text,
-            fontSize = 13.sp,
-            fontWeight = if (primary) FontWeight.SemiBold else FontWeight.Medium,
-            color = if (primary) c.onPrimary else c.text,
-        )
+        Column(Modifier.weight(1f)) {
+            Text("$count", style = MonoStyle, fontSize = 38.sp, lineHeight = 44.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1.4).sp, color = c.text)
+            Text(tr("Memories · $newThisWeek new this week", "기억하고 있는 것 · 이번 주 새로 ${newThisWeek}개"), fontSize = 14.sp, lineHeight = 20.sp, color = c.memoryText)
+        }
+        PuSwitch(memoryOn, onMemoryOn, if (memoryOn) tr("Turn memory off", "기억 끄기") else tr("Turn memory on", "기억 켜기"))
     }
 }
 
 @Composable
 private fun SearchField(value: String, onChange: (String) -> Unit, placeholder: String) {
     val c = pu
-    val shape = RoundedCornerShape(14.dp)
-    Box(
+    Row(
         Modifier
             .fillMaxWidth()
-            .height(44.dp)
-            .clip(shape)
-            .background(c.surface)
-            .border(1.dp, c.line, shape)
-            .padding(horizontal = 14.dp)
+            .heightIn(min = 50.dp)
+            .clip(RoundedCornerShape(25.dp))
+            .background(c.segmentBg)
+            .padding(horizontal = 18.dp, vertical = 10.dp)
             .semantics { contentDescription = tr("Search memories", "기억 검색") },
-        contentAlignment = Alignment.CenterStart,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (value.isEmpty()) Text(placeholder, fontSize = 15.sp, color = c.textSub)
-        BasicTextField(
-            value,
-            onChange,
-            singleLine = true,
-            textStyle = TextStyle(fontFamily = PlexSans, fontSize = 15.sp, color = c.text),
-            cursorBrush = SolidColor(c.accent),
-            modifier = Modifier.fillMaxWidth(),
-        )
+        Icon(PuIcons.Search, null, tint = c.textSub, modifier = Modifier.size(19.dp))
+        Box(Modifier.weight(1f).padding(start = 12.dp), contentAlignment = Alignment.CenterStart) {
+            if (value.isEmpty()) Text(placeholder, fontSize = 16.sp, lineHeight = 22.sp, color = c.textSub, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            BasicTextField(
+                value,
+                onChange,
+                singleLine = true,
+                textStyle = TextStyle(fontFamily = PuSans, fontSize = 16.sp, color = c.text),
+                cursorBrush = SolidColor(c.accent),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
     }
 }
 
 @Composable
-private fun Tab(label: String, count: Int?, on: Boolean, onClick: () -> Unit) {
-    val c = pu
-    val shape = RoundedCornerShape(17.dp)
-    Row(
-        Modifier
-            .height(34.dp)
-            .clip(shape)
-            .background(if (on) c.primary else c.surface)
-            .border(1.dp, if (on) c.primary else c.inputBorder, shape)
-            .clickable(role = Role.Tab, onClick = onClick)
-            .padding(horizontal = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        val fg = if (on) c.onPrimary else c.text
-        Text(label, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = fg)
-        if (count != null) {
-            Spacer(Modifier.width(4.dp))
-            Text("$count", style = MonoStyle, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = fg)
-        }
-    }
+private fun Tab(label: String, count: Int?, on: Boolean, onClick: () -> Unit) =
+    Pill(if (count != null) "$label $count" else label, on, onClick)
+
+private fun MemoryKind.icon(): ImageVector = when (this) {
+    MemoryKind.ME -> PuIcons.Spark
+    MemoryKind.PERSON -> PuIcons.Person
+    MemoryKind.PLACE -> PuIcons.Pin
+    MemoryKind.HABIT -> PuIcons.Clock
+    MemoryKind.TODO -> PuIcons.Check
+    MemoryKind.APP_TIP -> PuIcons.Phone
 }
 
 @Composable
@@ -397,64 +375,47 @@ private fun MemoryRow(
     onConfirm: () -> Unit,
 ) {
     val c = pu
-    val r = 18.dp
+    val r = 24.dp
     val shape = RoundedCornerShape(
         topStart = if (first) r else 0.dp, topEnd = if (first) r else 0.dp,
         bottomStart = if (last) r else 0.dp, bottomEnd = if (last) r else 0.dp,
     )
     val guess = m.confidence == Confidence.GUESS
-    // Each row draws its slice of the one card (rounded at the ends) and the hairline above it.
+    // Each row draws its slice of the one panel (rounded at the ends) and the hairline above it.
     Column(
         Modifier
             .fillMaxWidth()
             .clip(shape)
             .background(if (guess) c.guessBg else c.surface),
     ) {
-        if (!first) Box(Modifier.fillMaxWidth().height(1.dp).background(c.lineSoft))
-        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.Top) {
-            Column(Modifier.weight(1f)) {
-                Text(m.text, fontSize = 14.5.sp, lineHeight = 21.sp, color = c.text)
-                Text(sub, Modifier.padding(top = 2.dp), fontSize = 12.sp, color = c.textSub)
+        if (!first) PanelDivider(start = 66.dp)
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 6.dp, top = 14.dp, bottom = 14.dp), verticalAlignment = Alignment.Top) {
+            IconTile(m.kind.icon(), c.memory, c.memorySoft)
+            Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                Text(m.text, fontSize = 16.sp, lineHeight = 23.sp, color = c.text)
+                Text(sub, Modifier.padding(top = 2.dp), fontSize = 13.sp, lineHeight = 18.sp, color = c.textSub)
                 if (guess) {
-                    Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        TinyButton(tr("Correct", "맞아요"), primary = true, onClick = onConfirm)
-                        TinyButton(tr("Delete", "지우기"), primary = false, onClick = onDelete)
+                    Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        CardButton(tr("Correct", "맞아요"), onConfirm, primary = true)
+                        CardButton(tr("Delete", "지우기"), onDelete)
                     }
                 }
             }
             var menu by remember { mutableStateOf(false) }
-            Box {
-                IconBtn(PuIcons.More, tr("Edit or delete this memory", "이 기억 고치거나 지우기"), { menu = true }, Modifier.size(40.dp), tint = c.textSub, iconSize = 18.dp)
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = c.surface) {
-                    DropdownMenuItem(text = { Text(tr("Edit", "고치기"), color = c.text) }, onClick = {
+            Box(Modifier.offset(y = (-6).dp)) {
+                IconBtn(PuIcons.More, tr("Edit or delete this memory", "이 기억 고치거나 지우기"), { menu = true }, tint = c.textSub, iconSize = 20.dp)
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = c.surface, shape = RoundedCornerShape(20.dp)) {
+                    DropdownMenuItem(text = { Text(tr("Edit", "고치기"), fontSize = 16.sp, color = c.text) }, onClick = {
                         menu = false
                         onEdit()
                     })
-                    DropdownMenuItem(text = { Text(tr("Delete", "지우기"), color = c.danger) }, onClick = {
+                    DropdownMenuItem(text = { Text(tr("Delete", "지우기"), fontSize = 16.sp, color = c.danger) }, onClick = {
                         menu = false
                         onDelete()
                     })
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun TinyButton(text: String, primary: Boolean, onClick: () -> Unit) {
-    val c = pu
-    val shape = RoundedCornerShape(9.dp)
-    Box(
-        Modifier
-            .height(32.dp)
-            .clip(shape)
-            .background(if (primary) c.primary else c.surface)
-            .then(if (primary) Modifier else Modifier.border(1.dp, c.inputBorder, shape))
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 12.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(text, fontSize = 12.5.sp, fontWeight = if (primary) FontWeight.SemiBold else FontWeight.Medium, color = if (primary) c.onPrimary else c.text)
     }
 }
 
@@ -470,45 +431,28 @@ private fun MemoryEditDialog(
     val c = pu
     var text by rememberSaveable { mutableStateOf(initialText) }
     var kind by rememberSaveable { mutableStateOf(initialKind) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = c.surface,
-        shape = RoundedCornerShape(22.dp),
-        title = { Text(title, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = c.text) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                val shape = RoundedCornerShape(14.dp)
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 88.dp)
-                        .clip(shape)
-                        .border(1.dp, c.inputBorder, shape)
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                ) {
-                    if (text.isEmpty()) Text(tr("e.g. Mom's birthday is Nov 20", "예: 엄마 생신은 11월 20일"), fontSize = 15.sp, color = c.textSub)
-                    BasicTextField(
-                        text,
-                        { text = it.take(MemoryStore.MAX_TEXT) },
-                        textStyle = TextStyle(fontFamily = PlexSans, fontSize = 15.sp, lineHeight = 22.sp, color = c.text),
-                        cursorBrush = SolidColor(c.accent),
-                        modifier = Modifier.fillMaxWidth().semantics { contentDescription = tr("Memory text", "기억 내용") },
-                    )
-                }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    for (k in MemoryKind.entries.filter { it != MemoryKind.APP_TIP || initialKind == MemoryKind.APP_TIP }) {
-                        Tab(k.label, null, kind == k) { kind = k }
-                    }
-                }
+    PuDialog(title, onDismiss, tr("Save", "저장"), { onSave(text, kind) }, confirmEnabled = text.isNotBlank()) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 104.dp)
+                .clip(RoundedCornerShape(20.dp))
+                .background(c.sunken)
+                .padding(horizontal = 18.dp, vertical = 15.dp),
+        ) {
+            if (text.isEmpty()) Text(tr("e.g. Mom's birthday is Nov 20", "예: 엄마 생신은 11월 20일"), fontSize = 16.sp, lineHeight = 24.sp, color = c.textSub)
+            BasicTextField(
+                text,
+                { text = it.take(MemoryStore.MAX_TEXT) },
+                textStyle = TextStyle(fontFamily = PuSans, fontSize = 16.sp, lineHeight = 24.sp, color = c.text),
+                cursorBrush = SolidColor(c.accent),
+                modifier = Modifier.fillMaxWidth().semantics { contentDescription = tr("Memory text", "기억 내용") },
+            )
+        }
+        FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            for (k in MemoryKind.entries.filter { it != MemoryKind.APP_TIP || initialKind == MemoryKind.APP_TIP }) {
+                Tab(k.label, null, kind == k) { kind = k }
             }
-        },
-        confirmButton = {
-            TextButton(onClick = { onSave(text, kind) }, enabled = text.isNotBlank()) {
-                Text(tr("Save", "저장"), color = if (text.isNotBlank()) c.text else c.textSub, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(tr("Cancel", "취소"), color = c.text, fontSize = 15.sp) }
-        },
-    )
+        }
+    }
 }

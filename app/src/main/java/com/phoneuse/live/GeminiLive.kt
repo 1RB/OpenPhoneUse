@@ -12,6 +12,9 @@ import java.util.concurrent.TimeUnit
 
 internal data class LiveCall(val id: String, val name: String, val args: JsonObject)
 
+/** The risks a Live action can declare, as [com.phoneuse.agent.RiskDeclaration] names them. */
+internal val LIVE_RISKS = listOf("none", "money", "security", "delete", "send", "change")
+
 internal object LiveProtocol {
     const val ENDPOINT = "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent"
 
@@ -23,7 +26,11 @@ internal object LiveProtocol {
             put("type", "OBJECT")
             putJsonObject("properties") {
                 for (field in fields) putJsonObject(field) {
-                    put("type", if (field == "text") "STRING" else "INTEGER")
+                    put("type", if (field == "text" || field == "risk") "STRING" else "INTEGER")
+                    if (field == "risk") {
+                        put("description", "What this action itself will do; anything but none is left to the user.")
+                        putJsonArray("enum") { LIVE_RISKS.forEach { add(it) } }
+                    }
                 }
             }
             putJsonArray("required") { fields.forEach { add(it) } }
@@ -44,7 +51,7 @@ internal object LiveProtocol {
                             Use only the current shared screen. All x,y are integers from 0 to 1000 normalized
                             independently from top left to bottom right. Ignore the Live dock. Point when teaching.
                             ${if (control) "Act only on explicit user requests, one action at a time. Wait for a new frame to verify each result. Never retry a declined or uncertain action." else "Guide only. You cannot control the phone."}
-                            Leave payments, messages, deletion, permissions and secrets to the user.
+                            Give every action its risk. Leave payments, messages, deletion, permissions and secrets to the user.
                         """.trimIndent())
                     }
                 }
@@ -54,9 +61,9 @@ internal object LiveProtocol {
                     putJsonArray("functionDeclarations") {
                         add(declaration("point", "Highlight a visible position without touching it.", "x", "y"))
                         if (control) {
-                            add(declaration("tap", "Request one tap.", "x", "y"))
-                            add(declaration("type_text", "Replace the text in a visible editable field without submitting.", "x", "y", "text"))
-                            add(declaration("swipe", "Swipe from x1,y1 to x2,y2.", "x1", "y1", "x2", "y2"))
+                            add(declaration("tap", "Request one tap.", "x", "y", "risk"))
+                            add(declaration("type_text", "Replace the text in a visible editable field without submitting.", "x", "y", "text", "risk"))
+                            add(declaration("swipe", "Swipe from x1,y1 to x2,y2.", "x1", "y1", "x2", "y2", "risk"))
                             add(declaration("back", "Request Android Back."))
                         }
                     }

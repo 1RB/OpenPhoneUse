@@ -29,7 +29,7 @@ class LiveScreenTest {
         })
         val step = type.validate(true, 1080, 2400)!!
         assertEquals(Pixel(1079, 0), step.preview.start)
-        assertEquals(setOf("x", "y", "text"), Json.parseToJsonElement(step.request!!.argumentsJson).jsonObject.keys)
+        assertEquals(setOf("x", "y", "text", "risk"), Json.parseToJsonElement(step.request!!.argumentsJson).jsonObject.keys)
     }
 
     @Test fun guideHighlightsWithoutActing() = runTest {
@@ -109,7 +109,8 @@ class LiveScreenTest {
     @Test fun ordinaryApprovalCannotOverrideRisk() = runTest {
         device.snapshots[0] = snapshot.copy(roots = listOf(button.copy(text = "결제하기")))
         screen.frame {}
-        val action = async { screen.perform(tap) }
+        val pay = LiveCall("a", "tap", buildJsonObject { put("x", 500); put("y", 500); put("risk", "money") })
+        val action = async { screen.perform(pay) }
         panel.proposal.filterNotNull().first().decision.complete(true)
         assertTrue(action.await().startsWith("Blocked"))
         assertFalse(device.calls.any { it.startsWith("tap") })

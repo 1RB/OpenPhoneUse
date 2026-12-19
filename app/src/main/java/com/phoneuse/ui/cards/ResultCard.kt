@@ -1,6 +1,5 @@
 package com.phoneuse.ui.cards
 
-import com.phoneuse.i18n.tr
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.ClipData
@@ -13,7 +12,6 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,7 +19,9 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -39,6 +39,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -60,12 +61,14 @@ import com.phoneuse.cards.RouteCard
 import com.phoneuse.cards.RoutineCard
 import com.phoneuse.cards.StatCard
 import com.phoneuse.cards.isPhotoUri
+import com.phoneuse.i18n.tr
 import com.phoneuse.phone.MapsIntents
 import com.phoneuse.phone.PhoneUseNotificationListener
 import com.phoneuse.ui.chat.copyToClipboard
 import com.phoneuse.ui.theme.ButtonKind
 import com.phoneuse.ui.theme.PuButton
 import com.phoneuse.ui.theme.pu
+import kotlinx.coroutines.launch
 
 /**
  * A result card from show_card (boards: Map, Route, Calendar, Photos, Search, ChatWriting, Digest, Parcel).
@@ -232,13 +235,13 @@ private fun start(context: Context, intent: Intent) {
     if (!tryStart(context, intent)) Toast.makeText(context, tr("No app can open this", "열 수 있는 앱이 없어요"), Toast.LENGTH_SHORT).show()
 }
 
-internal val CardShape = RoundedCornerShape(18.dp)
+internal val CardShape = RoundedCornerShape(26.dp)
 
-/** The boards' result card surface: white, 1dp line, 18dp corners. */
+/** The surface of every result card. */
 @Composable
 internal fun CardBox(
     modifier: Modifier = Modifier,
-    padding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+    padding: PaddingValues = PaddingValues(18.dp),
     label: String? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -247,7 +250,6 @@ internal fun CardBox(
             .fillMaxWidth()
             .clip(CardShape)
             .background(pu.surface)
-            .border(1.dp, pu.line, CardShape)
             .then(if (label != null) Modifier.semantics { contentDescription = label } else Modifier)
             .padding(padding),
         content = content,
@@ -265,14 +267,14 @@ val LocalCardStage = staticCompositionLocalOf { CardStage.INLINE }
  */
 val LocalMovedCardButtons = staticCompositionLocalOf { emptySet<String>() }
 
-/** 44dp card button (`.sm` / `.nx` on the boards). */
+/** A button inside a card. */
 @Composable
 internal fun CardButton(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     primary: Boolean = false,
-    height: Dp = 44.dp,
+    height: Dp = 48.dp,
 ) {
     if (text in LocalMovedCardButtons.current) return
     PuButton(
@@ -281,26 +283,27 @@ internal fun CardButton(
         modifier,
         kind = if (primary) ButtonKind.PRIMARY else ButtonKind.OUTLINE,
         height = height,
-        radius = 12.dp,
-        fontSize = 14,
+        fontSize = 15,
     )
 }
 
-/** A rounded pill (tone chips, photo filters); filled with the text colour when [on]. */
+/** A rounded choice (tones, photo filters), filled when [on]; drawn 38dp tall inside a 48dp target. */
 @Composable
-internal fun Pill(text: String, on: Boolean, onClick: () -> Unit, height: Dp = 34.dp) {
-    val shape = RoundedCornerShape(height / 2)
+internal fun Pill(text: String, on: Boolean, onClick: () -> Unit) {
     Box(
         Modifier
-            .height(height)
-            .clip(shape)
-            .background(if (on) pu.primary else pu.surface)
-            .border(1.dp, if (on) pu.primary else pu.inputBorder, shape)
+            .clip(CircleShape)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 12.dp),
+            .semantics { selected = on }
+            .heightIn(min = 48.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = if (on) pu.onPrimary else pu.text, maxLines = 1)
+        Box(
+            Modifier.heightIn(min = 38.dp).clip(CircleShape).background(if (on) pu.primary else pu.chip).padding(horizontal = 16.dp, vertical = 8.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(text, fontSize = 14.5.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium, color = if (on) pu.onPrimary else pu.text, maxLines = 1)
+        }
     }
 }
 

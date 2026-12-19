@@ -284,22 +284,13 @@ class ModelPlansTest {
         }
     }
 
-    @Test fun declineIsTerminalAndCorrectionWhileApprovingPreventsDispatch() = runTest {
-        val question = plan.replace("Paper", "Delete permanently")
+    @Test fun aPlanCannotCarryADeclaredDeletion() = runTest {
+        // Plans only navigate and change settings; a step the model declares as anything else is refused whole.
+        val question = plan.replace("Paper", "Delete permanently\",\"risk\":\"delete")
         val d = device(page("Delete permanently"))
-        val no = FakeUserGate().apply { confirmResult = false }
-        val declined = run(d, question, no)
-        assertEquals(1, no.confirms.size)
-        assertFalse(declined.finishedOk)
-        assertNotNull(declined.finishedSummary)
-        assertEquals(0, d.taps())
-        val correction = object : UserGate by FakeUserGate() {
-            override suspend fun confirm(category: RiskCategory, summary: String): Boolean {
-                steering.post("stop")
-                return true
-            }
-        }
-        assertNull(run(d, question, correction).finishedSummary)
+        val gate = FakeUserGate()
+        run(d, question, gate)
+        assertEquals(0, gate.confirms.size)
         assertEquals(0, d.taps())
     }
 
@@ -476,13 +467,12 @@ class ModelPlansTest {
         assertEquals(1, d.taps())
     }
 
-    @Test fun forkHonoursConfirmationDeclineAndCannotContinueAfterSteering() = runTest {
-        val question = fork.replace("Paper", "Delete permanently")
+    @Test fun forkRefusesADeclaredDeletionAndCannotContinueAfterSteering() = runTest {
+        val question = fork.replace("Paper", "Delete permanently\",\"risk\":\"delete")
         val d = device(page("Delete permanently"))
-        val gate = FakeUserGate().apply { confirmResult = false }
-        val result = run(d, question, gate)
-        assertFalse(result.finishedOk)
-        assertEquals(1, gate.confirms.size)
+        val gate = FakeUserGate()
+        run(d, question, gate)
+        assertEquals(0, gate.confirms.size)
         assertEquals(0, d.taps())
         val d2 = device(first, first, second).apply {
             snapshotHook = { snapshot ->

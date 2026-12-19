@@ -124,7 +124,7 @@ class LiveService : Service() {
         val stop = PendingIntent.getService(this, 0, Intent(this, LiveService::class.java).setAction(STOP),
             PendingIntent.FLAG_IMMUTABLE)
         return Notification.Builder(this, channel)
-            .setSmallIcon(R.drawable.ic_launcher_flat)
+            .setSmallIcon(R.drawable.ic_stat_phoneuse)
             .setContentTitle("Gemini Live")
             .setContentText(tr("Sharing microphone and screen", "마이크와 화면 공유 중"))
             .setOngoing(true)

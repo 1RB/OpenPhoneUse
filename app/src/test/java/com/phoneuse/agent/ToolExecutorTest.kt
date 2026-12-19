@@ -263,7 +263,7 @@ class ToolExecutorTest {
         assertTrue(r.output, r.output.startsWith("OK (no visible change)"))
     }
 
-    @Test fun aReplayGoesThroughTheSameGateAndNeedsADeclarationOnEveryStep() = runTest {
+    @Test fun aReplayGoesThroughTheSameGate() = runTest {
         val s = snap("주문", "B")
         suspend fun replay(actions: String): Triple<ToolResult, FakeUserGate, FakeDeviceController> {
             val dev = FakeDeviceController(listOf(s))
@@ -271,8 +271,6 @@ class ToolExecutorTest {
             val steps = kotlinx.serialization.json.Json.parseToJsonElement(actions) as kotlinx.serialization.json.JsonArray
             return Triple(ToolExecutor(dev, gate).replayRoute(steps, screenOf(s)), gate, dev)
         }
-        // RouteReplay turns this into an error result.
-        assertTrue(runCatching { replay("""[{"tool":"tap","args":{"target":"주문"}}]""") }.exceptionOrNull() is ArgException)
         val (risky, gate, dev) = replay("""[{"tool":"tap","args":{"target":"주문","app":"com.app","risk":"money"}}]""")
         assertEquals(listOf(RiskCategory.MONEY), gate.confirms.map { it.first })
         assertTrue(risky.output, risky.output.contains("CANCELLED by user"))
@@ -821,10 +819,10 @@ class ToolExecutorTest {
     }
 
     @Test fun unlabeledConfirmSummaryHasNoNull() = runTest {
-        val s = ScreenSnapshot("com.android.packageinstaller", 1080, 2400, listOf(button("", 100)))
+        val s = ScreenSnapshot("com.app", 1080, 2400, listOf(button("", 100)))
         val (_, gate, ex) = setup(s)
         gate.confirmResult = false
-        ex.execute(call("tap", """{"index":1,"risk":"none"}"""), screenOf(s))
+        ex.execute(call("tap", """{"index":1,"risk":"money"}"""), screenOf(s))
         assertTrue(gate.confirms.isNotEmpty())
         assertFalse(gate.confirms[0].second.contains("null"))
     }
@@ -2000,7 +1998,7 @@ class ToolExecutorTest {
     @Test fun guardedPaymentStillRequiresApproval() = runTest {
         val (dev, gate, ex) = setup()
         gate.confirmResult = false
-        ex.execute(call("batch", """{"actions":[{"tool":"tap","if_visible":"A","args":{"target":"결제하기","risk":"money","user_authorized":false}}]}"""), screenOf(base))
+        ex.execute(call("batch", """{"actions":[{"tool":"tap","if_visible":"A","args":{"target":"결제하기","risk":"money"}}]}"""), screenOf(base))
         assertEquals(1, gate.confirms.size)
         assertFalse(dev.calls.any { it.startsWith("tap(") })
     }

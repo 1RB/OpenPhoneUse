@@ -112,11 +112,9 @@ class ConnectorsTest {
         assertEquals(before, gate.confirms.size)
     }
 
-    @Test fun anMcpCallWithoutADeclarationNeverReachesTheServer() = runBlocking {
+    @Test fun anMcpCallWithAnUnknownRiskNeverReachesTheServer() = runBlocking {
         val tools = connectorsWith(mcp()).forRun()!!
-        for (bad in listOf("{}", """{"risk":"read"}""", """{"risk":"send"}""")) {
-            assertTrue(runCatching { tools.call("mcp__srv__search", args(bad), FakeUserGate()) }.exceptionOrNull() is ArgException)
-        }
+        assertTrue(runCatching { tools.call("mcp__srv__search", args("""{"risk":"read"}"""), FakeUserGate()) }.exceptionOrNull() is ArgException)
         assertFalse("tools/call" in methods)
     }
 
