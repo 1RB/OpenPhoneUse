@@ -5,6 +5,19 @@ This note explains how a request becomes taps on the phone. Paths below are rela
 
 ![Architecture](media/architecture.svg)
 
+## In short
+
+1. **Read the screen two ways.** Android's AccessibilityService gives the app every window as a tree, compressed into one numbered line per element, for example `[3] Button "Search" clickable (540,212)`. The same screen also goes as a screenshot in which every element you can act on is outlined and tagged with its number (Set-of-Mark), so the model sees layouts, icons, charts and games and still acts by number.
+2. **Call tools.** The model streams back tool calls such as `tap`, `type_text`, `scroll`, `open_app` or `batch`. One `batch` can walk through several screens by naming each target by its visible label. Deep links and `open_app` skip menus.
+3. **Check, then act.** Before every action the live screen is read again and the target is found there; if the screen moved, nothing is done and the new screen goes back to the model. Each tap or typed text carries the model's own risk label (none, money, security, delete, send, change) and effect, judged in the same tool call; no word list backs it up. A confirmation card appears when the [safety rules](#safety) say so, and only then does the accessibility service act.
+4. **Start thinking early.** The model call starts as soon as the screen *looks* settled. If the screen then changes, the call is restarted with the new screen, so you get the speed without acting on an old screen.
+5. **Keep a plan for long tasks.** With `update_plan` the agent writes its own checklist and marks steps as it goes. Its reasoning carries over between steps and old screens shrink to one-line digests, so a 50-step task keeps its goal in view.
+6. **Research.** Questions use the provider's hosted web search (OpenAI or Claude). Tap the search summary under an answer to see the reported queries and any cited pages that aren't already listed on a results card. When a page has to be read or used, the agent opens it in Chrome on the phone and reads it like any other app.
+
+The main model (GPT-6.2 Sol with fast mode by default) makes every decision. Repetitive work, such as scrolling a long list and collecting names and prices, can be handed to a lighter helper model through a `delegate` tool, and the helper goes through the same safety checks. The whole harness is written in Kotlin for this app; it does not use LangChain or another agent framework.
+
+OpenAI, Grok and Gemini are called over HTTP; Claude uses Anthropic's Java SDK.
+
 ## One run, step by step
 
 1. **Entry.** `app/AgentRunner` starts a run for a chat message, the overlay, the side-button assistant, or a
@@ -282,18 +295,17 @@ opens a place (`Taps` in `notify/NotifyRoutes`), through a signed intent (`Launc
 ## Safety
 
 - **The acting model judges, not a word list.** `tap`, `long_press`, `type_text`, `swipe`, `rotate`, `two_finger_swipe`
-  and every MCP tool require `risk`: none, money, security, delete, send or change (`agent/RiskDeclaration`). The model
+  and every MCP tool take `risk`: none, money, security, delete, send or change (`agent/RiskDeclaration`). The model
   fills it in the same call, from the screenshot and the task, with `effect` (what the card shows), `user_authorized`
   (did the user's own message ask for exactly this) and `delete_scope` (one, bulk, permanent). No extra request is made.
-- **No declaration, no action.** A missing or invalid one goes back to the model and nothing is touched. In a batch every
-  step carries its own, and one bad step stops the whole batch before it starts.
+- **No declaration means `none`.** An invalid one goes back to the model and nothing is touched. In a batch one bad step
+  stops the whole batch before it starts.
 - **What asks.**
   - Money, security, and permanent or bulk deletion always ask.
   - Deleting one item that can be undone, and changing a setting, ask unless the user's message asked for it.
   - Sending asks unless the user named the recipient and the content. `agent/ConfirmPolicyGate` holds the settings for
     send and change.
-  - `none` never asks. Package installers and permission dialogs (`risk/SystemSurface`, by package) always ask, whatever
-    is declared.
+  - `none` never asks.
 - **After a card** the screen is read again. The approved control must still be there.
 - **Text is not permission.** `user_authorized` does not count in a run that read text from outside the user, in a run
   the user did not start, or from the helper. For calls and texts the app also checks that the user's own message names
@@ -311,6 +323,21 @@ opens a place (`Taps` in `notify/NotifyRoutes`), through a signed intent (`Launc
   - new memories are stored only as guesses.
 - **Secrets.** `security/SecretBox` encrypts tokens with an Android Keystore key.
 
+## Compared with other ways to automate Android
+
+There are several ways to automate an Android phone. They make different trade-offs; this table is about approaches, not specific projects, and "varies" means it depends on the tool.
+
+| | OpenPhoneUse | PC/ADB-driven agents | Shizuku or root automation | Tasker-style macros | Vendor assistants |
+|---|---|---|---|---|---|
+| Runs on the phone alone | Yes | No, a PC drives the phone | Yes, after setup | Yes | Yes |
+| Needs a PC, ADB or root | No | PC and ADB | Shizuku (started via ADB or root) or root | No for most actions | No |
+| Understands any app's screen | Yes, accessibility tree plus screenshot; refuses apps that block screen capture | Yes, via screenshots or UI dumps | Varies, often scripted | No, follows recorded rules | Only supported apps and actions |
+| Asks before risky actions | Yes, for every step recognised as money or security; deletes unless you asked for that one recoverable item; sends unless you named the recipient and text | Varies | Varies | You decide when writing the macro | Yes, for its own actions |
+| Choice of model | ChatGPT plan, OpenAI API, Claude, Grok, Gemini, any OpenAI-compatible API | Varies | Varies | None | The vendor's own |
+| Open source | Yes (MIT) | Often | Varies | Mostly no | No |
+
+PC-driven agents are great for research and for running many devices; macros are great for fixed, repeatable jobs. OpenPhoneUse aims at the case in between: a single phone, almost any app, a request in plain words, and no extra hardware.
+
 ## Skydive
 
 `skydive/` is a second way to drive the phone, beside the agent loop. The screen goes to OpenAI Skydive as video over
@@ -319,6 +346,16 @@ accessibility service and the conversation store, has its own ChatGPT sign-in, a
 agent run. Skydive sends bare coordinates and cannot declare a risk, so it is the only place that still checks words on
 the screen (`skydive/SkydiveKeywords`, `skydive/PointRisk`). It uses an endpoint OpenAI has not published. See
 [SKYDIVE.md](SKYDIVE.md).
+
+## What the app can reach
+
+- **Built-in tools:** calendar, alarms, timers, reminders, notifications, photos, files, location and routes, plus memory and routines.
+- **Through other apps on screen:** calls, texts and contacts. The APK asks for no SMS, call or contacts permissions.
+- **Connectors:** Gmail and Google Drive search (with a Google client ID you create yourself), Notion, and any remote MCP server. Calendar events come from the phone's own calendar.
+- **Gestures:** in apps that support two fingers, pinch to zoom, rotate small objects with adjustable finger spacing, and swipe side by side to pan a canvas or tilt a 3D map.
+- **No hidden screen:** without shell privileges (ADB or root) Android gives an app no hidden second screen, so the agent operates the screen in front of the user. Split-screen leaves the other half free.
+- **Steps you can check:** in a live or saved chat, open the list of steps and tap an action to see what happened. If the app could not confirm the outcome, the detail says so.
+- **Layouts:** two panes and Flex mode on foldables. Development and testing used a Samsung Galaxy Z Fold and the Android emulator (API 36).
 
 ## Tests
 

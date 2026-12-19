@@ -170,7 +170,7 @@ Outside the app: `bench/` holds the benchmark (`suites/v2.json`, the older `task
 | What a tool returns | Decide whether the output is the user's own words or third-party text (`userText`). Getting this wrong weakens the injection defense. |
 | A model provider or sign-in | Test with `MockWebServer`, including errors, refused options and an expired token. Check that nothing secret reaches the log. |
 | Text the user sees | Write both languages with `tr(en, ko)`. |
-| What the app can do, or a number in the docs | Keep all four READMEs in sync, and `llms.txt` and `docs/index.html` if they say the same thing. |
+| What the app can do, or a number in the docs | Keep all four READMEs in sync, and `llms.txt`, `docs/BENCHMARK.md`, `docs/MODELS.md` and `docs/index.html` if they say the same thing. |
 | Something users will notice | Add a line to [CHANGELOG.md](CHANGELOG.md). |
 
 ## Add a tool module in 5 steps
@@ -254,7 +254,7 @@ Text(tr("Turn on the accessibility service", "접근성 서비스를 켜 주세�
 
 Both languages stay next to each other, and plain JVM code (routines, cards, nudges) can use it without a `Context`. Do not add text in only one language. If you cannot write Korean, put your best attempt in and say so in the pull request. The agent's prompt is in English and tells the model to answer in the user's language.
 
-The READMEs come in English (`README.md`), Korean, Japanese and Simplified Chinese; keep their structure and facts in sync when you change one. If you can only write some of them, say which ones still need the change. Korean-UI screenshots live in `docs/media/ko/`, English-UI ones in `docs/media/en/` with the same file names.
+The READMEs come in English (`README.md`), Korean, Japanese and Simplified Chinese; keep their structure and facts in sync when you change one. If you can only write some of them, say which ones still need the change. They introduce the app to people who have never seen it, so keep them in plain words and put technical detail in `docs/`. Korean-UI screenshots live in `docs/media/ko/`, English-UI ones in `docs/media/en/` with the same file names.
 
 ## Debug tools (debug builds only)
 
@@ -279,6 +279,7 @@ The images in `docs/media/ko/` and `docs/media/en/` come from the real debug bui
 - **Sample conversation.** The chats in the screenshots are seeded, not real: they were written into `databases/chat.db` of the debug build with `run-as com.phoneuse`.
 - **Overlay states.** These come from the debug broadcasts above.
 - **UI tour.** It was recorded with `adb shell screenrecord` and turned into a GIF with `ffmpeg` (12 fps, 360 px wide, 128-color palette).
+- **README images.** In `docs/media/readme/`, `app-*` are real captures of the app put in a frame by `captures.py`, and the rest are illustrations drawn by `build.py`. Run `build.py` after changing their text (the animated hero takes a few minutes for all languages; name the images you need, such as `build.py prices-en`).
 - **Personal details.** Take screenshots signed out or with seeded data, and check them for account names and email addresses before you commit them.
 
 Keep GIFs under about 5 MB so the README loads quickly.
@@ -305,7 +306,7 @@ Before you open one:
 1. Raise `versionCode` (it must always go up) and set `versionName` in `app/build.gradle.kts`.
 2. Update the version in `CITATION.cff` (with `date-released`) and in `docs/index.html` (`softwareVersion` and the facts line under the download button). Set `<lastmod>` in `docs/sitemap.xml` if the page changed.
 3. Rename `## [Unreleased]` in `CHANGELOG.md` to the new version with the date, and add its link at the bottom.
-4. In all four READMEs, update the test badge if the count changed (tests minus skipped, from the report in `app/build/test-results/testDebugUnitTest/`) and the download size if it moved.
+4. In all four READMEs and `llms.txt`, check what they say about the current version. For 1.0.0, delete the lines under the two `RELEASE 1.0.0` comments in each README and the release status line in `llms.txt`, and retake the `app-*` captures if the screens have changed since.
 5. Push these changes to `main`, then run the **Release** workflow (Actions → Release → Run workflow, or `gh workflow run release.yml --ref main`). It runs the unit tests and release lint, builds and signs the APK with the key in the repository secrets, checks that the certificate's SHA-256 is `975d08ddf64b789916a15d1ee5aeb6088a8aa176640f90524e9bd16fa8bec8c6` and the version matches, and creates a draft release `vX.Y.Z` with `OpenPhoneUse.apk`, `OpenPhoneUse.apk.sha256` and this version's CHANGELOG section as notes.
 6. Read the draft on the Releases page and publish it. Publishing creates the tag. **Keep the file names:** the README's download button and QR code point to `releases/latest/download/OpenPhoneUse.apk`, and a versioned file name would break both.
 

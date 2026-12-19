@@ -2,13 +2,14 @@ cff-version: 1.2.0
 message: "If you use OpenPhoneUse in research or a product, please cite it as below."
 title: "OpenPhoneUse: an open-source phone-use AI agent that runs on the Android phone itself"
 abstract: >-
-  OpenPhoneUse is an open-source Android app in which a large language model operates the phone like a
-  person: it reads the screen through Android's AccessibilityService and taps, types, scrolls and moves
-  between apps, seeing each screen both as an element list and as a numbered screenshot. It runs
-  entirely on the phone, without a PC, ADB or root, works with ChatGPT plans, OpenAI, Claude, Grok and
-  Gemini models, always asks before paying or changing security settings, asks before deleting unless
-  the user asked for that one recoverable item and before sending unless the user named the recipient
-  and the text, and never types passwords, handing that step to the user.
+  OpenPhoneUse is a free, open-source Android app that lets AI control the phone. The user says what
+  they want in plain words, and the agent reads the screen through Android's AccessibilityService,
+  taps, types and moves between apps until it is done. It sees each screen both as an element list and
+  as a numbered screenshot, and runs on the phone itself, without a PC, ADB or root. It works with
+  ChatGPT plans, OpenAI, Claude, Grok and Gemini models and OpenAI-compatible servers. It asks before
+  every step it recognises as a payment or a security change, before deleting unless the user asked for
+  that one recoverable item, and before sending unless the user gave the recipient and the exact text.
+  It never types passwords, handing that step to the user.
 type: software
 version: "0.0.10"
 date-released: "2026-12-03"
@@ -18,6 +19,7 @@ repository-code: "https://github.com/joungminsung/openphoneuse"
 url: "https://github.com/joungminsung/openphoneuse"
 license: MIT
 keywords:
+  - AI phone agent
   - mobile use
   - phone use
   - mobile agent
