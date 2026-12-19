@@ -37,7 +37,7 @@ object CardJson {
         explicitNulls = false
     }
 
-    private val KINDS = listOf("places", "route", "event", "photos", "results", "draft", "digest", "stat", "parcel")
+    private val KINDS = listOf("places", "event", "photos", "results", "draft", "digest", "stat")
 
     fun parse(text: String): CardParse {
         val element = try {
@@ -74,8 +74,9 @@ object CardJson {
 
     /**
      * Stored cards, decoded leniently: they were validated when shown, and re-validating would hide old cards
-     * whenever a rule gets stricter. Cards that no longer decode at all (unknown kind) are skipped. Anything
-     * that acts on card data (links, map points, thumbnails) checks it again where it is used.
+     * whenever a rule gets stricter. Kinds the app no longer draws (route, parcel) come back as a results list
+     * ([retired]); cards that still do not decode (unknown kind) are skipped. Anything that acts on card data
+     * (links, map points, thumbnails) checks it again where it is used.
      */
     fun decodeList(raw: String?): List<CardSpec> {
         if (raw.isNullOrEmpty()) return emptyList()
@@ -86,12 +87,52 @@ object CardJson {
         } ?: return emptyList()
         return array.mapNotNull {
             try {
-                json.decodeFromJsonElement(CardSpec.serializer(), it)
+                retired(it) ?: json.decodeFromJsonElement(CardSpec.serializer(), it)
             } catch (e: Exception) {
                 null
             }
         }
     }
+
+    /**
+     * A stored route or parcel card (kinds show_card no longer offers) as the generic list card, so old chats
+     * still show what they said. Null for every other kind. Their text stays as untrusted as before: a results
+     * card keeps it out of the history line.
+     */
+    private fun retired(element: JsonElement): ResultsCard? {
+        val obj = element as? JsonObject ?: return null
+        fun JsonObject.text(key: String) = (this[key] as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }
+        fun JsonObject.list(key: String) = (this[key] as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
+        return when (obj.text("kind")) {
+            "route" -> {
+                val times = listOfNotNull(obj.text("depart_at"), obj.text("arrive_at")).joinToString(" → ").ifEmpty { null }
+                val title = listOfNotNull((obj["dest"] as? JsonObject)?.text("name"), times).joinToString(" · ").ifEmpty { tr("Route", "경로") }
+                val legs = obj.list("legs").mapNotNull { leg ->
+                    leg.text("label")?.let { ResultItem(it, leg.text("detail"), leg.text("at")) }
+                }
+                ResultsCard(title, legs.ifEmpty { listOf(ResultItem(obj.text("summary") ?: title)) })
+            }
+            "parcel" -> {
+                val status = obj.text("status")
+                val stage = RETIRED_PARCEL_STAGES[status]?.let { (en, ko) -> tr(en, ko) } ?: status ?: tr("Parcel", "택배")
+                val head = ResultItem(stage, listOfNotNull(obj.text("carrier"), obj.text("tracking")).joinToString(" · ").ifEmpty { null }, obj.text("source"))
+                val events = obj.list("events").mapNotNull { e -> e.text("text")?.let { ResultItem(it, meta = e.text("at")) } }
+                ResultsCard(obj.text("title") ?: tr("Parcel", "택배"), listOf(head) + events)
+            }
+            else -> null
+        }
+    }
+
+    /** The old parcel card's stage ids, for [retired]; any other status (Korean names saved before ids) shows as it is. */
+    private val RETIRED_PARCEL_STAGES = mapOf(
+        "received" to ("Received" to "접수"),
+        "in_transit" to ("In transit" to "이동 중"),
+        "action_needed" to ("Action needed" to "확인 필요"),
+        "out_for_delivery" to ("Out for delivery" to "배송 출발"),
+        "pickup_ready" to ("Ready for pickup" to "찾아가기"),
+        "delivered" to ("Delivered" to "도착"),
+        "returning" to ("Returning" to "반품 중"),
+    )
 
     /** First text over [MAX_TEXT] chars or array over [MAX_ARRAY] entries, anywhere in the card. */
     private fun sizeError(e: JsonElement, path: String): String? = when (e) {
@@ -107,14 +148,11 @@ object CardJson {
     /** One short text per card, added to the conversation history so later turns can refer to "this event". */
     fun summary(card: CardSpec): String = when (card) {
         is PlacesCard -> "장소 '${card.title}': " + card.items.mapIndexed { i, p -> "${i + 1}. ${p.name} (${p.lat},${p.lng})" }.joinToString("; ")
-        is RouteCard -> "출발 ${card.departAt} → 도착 ${card.arriveAt} ${card.dest.name}" +
-            (if (card.summary.isNotBlank()) " (${card.summary})" else "") + ": " +
-            card.legs.joinToString(" / ") { "${it.at} ${it.label}" }
         is EventCard -> "일정 '${card.title}' ${card.start}–${card.end}" +
             (card.location?.let { " @ $it" } ?: "") + (card.reminderMin?.let { ", ${it}분 전 알림" } ?: "") +
             card.conflicts.mapIndexed { i, c -> "; 겹치는 일정 ${i + 1}. ${c.title} ${c.start}–${c.end}" }.joinToString("")
         is PhotosCard -> "사진 '${card.title}' ${card.uris.size}장: " + card.uris.mapIndexed { i, u -> "${i + 1}. $u" }.joinToString(" ")
-        // Digest, parcel and results cards carry third-party text (notifications, texts, web pages). Their history
+        // Digest and results cards carry third-party text (notifications, texts, web pages). Their history
         // line keeps only structure and our own fields; a follow-up re-reads through a tool, which taints that run.
         is ResultsCard -> "검색 결과 ${card.items.size}개: " +
             card.items.mapIndexed { i, r -> "${i + 1}." + (r.url?.let { domain(it) }?.let { " $it" } ?: "") }.joinToString("; ")
@@ -126,10 +164,6 @@ object CardJson {
             }.joinToString(";", prefix = ":")
         }
         is StatCard -> "${card.label}: ${card.value}" + (card.delta?.let { " ($it)" } ?: "")
-        // The carrier is the model's copy of third-party text: it stays out of the history (only the stage and digits).
-        is ParcelCard -> "택배: ${card.stage()?.wire ?: "?"}" +
-            (card.tracking?.takeIf { TRACKING.matches(it) }?.let { " $it" } ?: "") +
-            (if (card.events.isEmpty()) "" else ", 단계 ${card.events.size}개 " + card.events.mapNotNull { it.at.takeIf { a -> CLOCK.matches(a) } }.joinToString(" "))
         is PermissionCard -> tr("Permission card: ${card.label} [Allow permission]", "권한 요청 카드: ${card.label} [권한 허용]")
         is RoutineCard -> card.parsed()?.let { r ->
             tr("Routine preview '${r.title}': ", "루틴 미리보기 '${r.title}': ") + "${com.phoneuse.routine.RoutineText.whenText(r.trigger)} → " +
@@ -137,9 +171,7 @@ object CardJson {
         } ?: tr("Routine preview", "루틴 미리보기")
     }
 
-
     private val CLOCK = Regex("""(\d{2}/\d{2} )?\d{1,2}:\d{2}""")
-    private val TRACKING = Regex("""[\d-]{6,20}""")
     private val HOST = Regex("""^[a-z][a-z0-9+.-]*://([^/?#:@\s]+)""", RegexOption.IGNORE_CASE)
 
     /** The host of an http(s) URL ("m.example.com"), without "www."; null for anything else. */

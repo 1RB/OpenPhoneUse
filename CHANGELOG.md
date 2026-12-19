@@ -4,6 +4,9 @@ All notable changes to OpenPhoneUse are listed here, newest first. The format fo
 
 ## [Unreleased]
 
+- **Gemini Live is experimental** and hidden by default. Turn it on under **Settings → Advanced → Experimental features**; only then does it appear in the chat's ⋯ menu.
+- **Removed:** the voice approval for alarm cards (alarm cards are approved by tapping, like the other cards), the foldable result pane and tabletop (Flex) screen (unfolded and tabletop screens show the one chat in the middle, with the tab bar; the small progress window in split screen stays), the **On the unfolded screen** setting, and the route and parcel cards. Route and parcel cards in older chats now show as a plain list.
+
 ## [1.0.0-beta.1] - 2026-12-19
 
 A pre-release of 1.0.0 for testing and feedback. It brings together everything planned for 1.0.0 so far. Expect rough edges; please report them on GitHub.

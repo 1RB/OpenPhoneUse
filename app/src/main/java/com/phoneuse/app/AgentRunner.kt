@@ -327,7 +327,6 @@ class AgentRunner(
         if (finishing || job?.isActive != true) return false
         val queue = steering ?: return false
         if (!queue.post(text)) return false
-        com.phoneuse.voice.AlarmTicket.interrupt()
         session?.addLine(tr("Me: $text", "나: $text"))
         return true
     }

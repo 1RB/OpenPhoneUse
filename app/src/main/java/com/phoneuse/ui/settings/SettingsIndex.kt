@@ -87,16 +87,15 @@ object SettingsIndex {
         SettingEntry("voice.language", SettingsDest.VOICE, "Speak by voice", "음성으로 말하기", listOf("language", "언어", "dictation", "받아쓰기")),
         SettingEntry("voice.wait", SettingsDest.VOICE, "Dictation wait time", "받아쓰기 대기 시간", listOf("pause", "mic", "마이크")),
         SettingEntry("voice.readAloud", SettingsDest.VOICE, "Read answers aloud", "답 소리 내어 읽기", listOf("tts", "speak", "읽어")),
-        SettingEntry("voice.alarm", SettingsDest.VOICE, "Voice approval for alarms", "알람 음성 승인", listOf("alarm", "알람")),
         // Display
         SettingEntry("display.theme", SettingsDest.DISPLAY, "Theme", "테마", listOf("dark mode", "다크 모드", "light", "라이트")),
         SettingEntry("display.font", SettingsDest.DISPLAY, "Text size", "글자 크기", listOf("font", "폰트", "large", "크게")),
-        SettingEntry("display.unfolded", SettingsDest.DISPLAY, "On the unfolded screen", "펼친 화면에서", listOf("fold", "폴드", "tablet", "태블릿")),
         // Privacy and data
         SettingEntry("privacy.retention", SettingsDest.PRIVACY, "Keep chat history", "대화 기록 보관", listOf("history", "기록", "delete old", "자동 삭제")),
         SettingEntry("privacy.export", SettingsDest.EXPORT, "Export chats", "대화 내보내기", listOf("backup", "백업", "json", "markdown", "download", "다운로드")),
         SettingEntry("privacy.deleteAll", SettingsDest.PRIVACY, "Delete all chats and memory", "모든 대화와 기억 삭제", listOf("wipe", "reset", "초기화", "delete", "삭제")),
         // Advanced and about
+        SettingEntry("advanced.geminiLive", SettingsDest.ADVANCED, "Gemini Live (experimental)", "Gemini Live (실험)", listOf("experimental", "실험", "live", "라이브", "gemini", "제미나이")),
         SettingEntry("advanced.diagnostics", SettingsDest.ADVANCED, "Show diagnostic controls", "진단 도구 표시", listOf("debug", "디버그", "log", "로그")),
         SettingEntry("about.version", SettingsDest.ABOUT, "Version", "버전", listOf("app info", "앱 정보", "build")),
         SettingEntry("about.licenses", SettingsDest.LICENSES, "Open-source licenses", "오픈소스 라이선스", listOf("license", "라이선스", "open source")),

@@ -32,7 +32,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -51,13 +50,11 @@ import com.phoneuse.cards.CardSpec
 import com.phoneuse.cards.DigestCard
 import com.phoneuse.cards.DraftCard
 import com.phoneuse.cards.EventCard
-import com.phoneuse.cards.ParcelCard
 import com.phoneuse.cards.PermissionCard
 import com.phoneuse.cards.PermissionFlow
 import com.phoneuse.cards.PhotosCard
 import com.phoneuse.cards.PlacesCard
 import com.phoneuse.cards.ResultsCard
-import com.phoneuse.cards.RouteCard
 import com.phoneuse.cards.RoutineCard
 import com.phoneuse.cards.StatCard
 import com.phoneuse.cards.isPhotoUri
@@ -71,10 +68,9 @@ import com.phoneuse.ui.theme.pu
 import kotlinx.coroutines.launch
 
 /**
- * A result card from show_card (boards: Map, Route, Calendar, Photos, Search, ChatWriting, Digest, Parcel).
- * [stateKey] (PaneCard.key) names the card across its places on screen: with [LocalCardStates] every copy
- * uses the same [CardUiState], so selection and filters carry over between the chat, the unfolded result pane
- * and flex mode.
+ * A result card from show_card (boards: Map, Calendar, Photos, Search, ChatWriting, Digest).
+ * [stateKey] ([cardKey]) names the card: with [LocalCardStates] every copy uses the same [CardUiState], so
+ * selection and filters survive the card leaving the screen.
  */
 @Composable
 fun ResultCard(card: CardSpec, onAction: (CardAction) -> Unit, modifier: Modifier = Modifier, stateKey: String? = null) {
@@ -88,14 +84,12 @@ fun ResultCard(card: CardSpec, onAction: (CardAction) -> Unit, modifier: Modifie
 private fun CardContent(card: CardSpec, onAction: (CardAction) -> Unit, modifier: Modifier) {
     when (card) {
         is PlacesCard -> PlacesCardView(card, onAction, modifier)
-        is RouteCard -> RouteCardView(card, onAction, modifier)
         is EventCard -> EventCardView(card, onAction, modifier)
         is PhotosCard -> PhotosCardView(card, onAction, modifier)
         is ResultsCard -> ResultsCardView(card, onAction, modifier)
         is DraftCard -> DraftCardView(card, onAction, modifier)
         is DigestCard -> DigestCardView(card, onAction, modifier)
         is StatCard -> StatCardView(card, modifier)
-        is ParcelCard -> ParcelCardView(card, onAction, modifier)
         is PermissionCard -> PermissionCardView(card, onAction, modifier)
         is RoutineCard -> RoutineCardView(card, onAction, modifier)
     }
@@ -256,17 +250,6 @@ internal fun CardBox(
     )
 }
 
-/** Where a card is drawn: in the chat, or large in the unfolded result pane / flex mode's top half. */
-enum class CardStage { INLINE, PANE }
-
-val LocalCardStage = staticCompositionLocalOf { CardStage.INLINE }
-
-/**
- * In flex mode's top half: the labels of the card buttons drawn in the bottom half instead (FlexButton.replaces).
- * Only those are left out; any other button the card draws stays in the card.
- */
-val LocalMovedCardButtons = staticCompositionLocalOf { emptySet<String>() }
-
 /** A button inside a card. */
 @Composable
 internal fun CardButton(
@@ -276,7 +259,6 @@ internal fun CardButton(
     primary: Boolean = false,
     height: Dp = 48.dp,
 ) {
-    if (text in LocalMovedCardButtons.current) return
     PuButton(
         text,
         onClick,

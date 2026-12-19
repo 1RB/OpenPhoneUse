@@ -70,8 +70,8 @@ internal class ReplyModule(private val lastLocation: () -> LatLng? = { null }) :
         val SPECS: List<ToolSpec> = listOf(
             ToolSpec(
                 "show_card",
-                "Show a result card under your reply: places on a map, a route with when to leave, an event preview, " +
-                    "photos, search results, a draft text, a digest of notifications, a parcel's delivery stage, or a stat. The app draws it with " +
+                "Show a result card under your reply: places on a map, an event preview, photos, search results " +
+                    "(any other list), a draft text, a digest of notifications, or a stat. The app draws it with " +
                     "action buttons. Still write a text reply: the key point and one recommendation with its reason in 2-4 " +
                     "sentences, without re-listing the card's items. Several cards may be shown in one answer.",
                 schema(required = listOf("card"), props = mapOf("card" to cardSchema)),
@@ -114,19 +114,15 @@ private val cardSchema = buildJsonObject {
         "The card. Fields by kind - " +
             "places: title, center?{lat,lng} (the user's location or search origin, drawn as a blue dot), " +
             "items[1-10]{name, lat, lng, distance_m?, walk_min?, status_text?, phone?, address?} (nearest/best first). " +
-            "route: depart_at (HH:mm), arrive_at (HH:mm), summary, legs[{at (HH:mm), kind: walk|bus|subway|train|car, label, detail}], " +
-            "dest{name, lat?, lng?}. " +
             "event: title, start (ISO 8601), end (ISO 8601), location?, reminder_min?, conflicts[{title, start, end}]. " +
             "photos: title, uris[1-60] (content:// URIs), filters?[{label, uris[] (subset of uris)}]. " +
             "results: title, items[1-10]{title, subtitle?, meta?, url?}, sources[{title, url}]. " +
             "draft: channel: sms|email|note, to?, subject?, body. " +
             "digest: groups[{label, tone: urgent|money|info|muted, items[{who?, text, at?, action?}]}]. " +
-            "stat: label, value, delta?, bars?[{label, value (number)}]. " +
-            "parcel: title (the item), status: received|in_transit|action_needed|out_for_delivery|pickup_ready|delivered|returning, carrier?, tracking?, source? (where you found it), " +
-            "events?[{at, text}] (newest first).",
+            "stat: label, value, delta?, bars?[{label, value (number)}].",
     )
     putJsonObject("properties") {
-        put("kind", enumProp("Card type.", listOf("places", "route", "event", "photos", "results", "draft", "digest", "stat", "parcel")))
+        put("kind", enumProp("Card type.", listOf("places", "event", "photos", "results", "draft", "digest", "stat")))
         put("title", str())
         put("center", latLng)
         put(
@@ -137,22 +133,6 @@ private val cardSchema = buildJsonObject {
                     "results: {title, subtitle?, meta?, url?}.",
             ),
         )
-        put("depart_at", str("HH:mm"))
-        put("arrive_at", str("HH:mm"))
-        put("summary", str())
-        put(
-            "legs",
-            arr(
-                obj(
-                    "at" to str("HH:mm"),
-                    "kind" to enumProp("Leg type.", listOf("walk", "bus", "subway", "train", "car")),
-                    "label" to str(),
-                    "detail" to str(),
-                    required = listOf("at", "kind", "label"),
-                ),
-            ),
-        )
-        put("dest", obj("name" to str(), "lat" to num(), "lng" to num(), required = listOf("name")))
         put("start", str("ISO 8601 date-time"))
         put("end", str("ISO 8601 date-time"))
         put("location", str())
@@ -179,11 +159,6 @@ private val cardSchema = buildJsonObject {
         put("value", str())
         put("delta", str())
         put("bars", arr(obj("label" to str(), "value" to num())))
-        put("status", enumProp("Parcel stage.", com.phoneuse.cards.ParcelStage.entries.map { it.wire }))
-        put("carrier", str())
-        put("tracking", str())
-        put("source", str())
-        put("events", arr(obj("at" to str(), "text" to str(), required = listOf("at", "text"))))
     }
     putJsonArray("required") { add(JsonPrimitive("kind")) }
 }

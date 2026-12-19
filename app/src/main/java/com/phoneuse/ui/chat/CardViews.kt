@@ -134,11 +134,6 @@ fun ChatCardView(card: ChatCard, onAnswer: (Long, String) -> Unit, modifier: Mod
         is ChatCard.Confirm -> {
             val look = card.category.look(c)
             val copy = confirmCopy(card.category, card.summary)
-            card.alarm?.let { ticket ->
-                com.phoneuse.voice.AlarmVoiceEffect(ticket, copy) { yes ->
-                    onAnswer(card.id, if (yes) ChatUserGate.CONFIRM_YES else ChatUserGate.CONFIRM_NO)
-                }
-            }
             CardShell(modifier) {
                 CardHeader(look.icon, look.fg, look.soft, copy.kicker, copy.question)
                 ConfirmDetails(copy)

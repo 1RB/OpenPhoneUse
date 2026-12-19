@@ -91,7 +91,7 @@ import com.phoneuse.i18n.tr
 import com.phoneuse.notify.NotifyText
 import com.phoneuse.ui.cards.ResultCard
 import com.phoneuse.ui.cards.rememberCardActionRunner
-import com.phoneuse.ui.fold.PaneCard
+import com.phoneuse.ui.cards.cardKey
 import com.phoneuse.ui.theme.PuButton
 import com.phoneuse.ui.theme.PuIcons
 import com.phoneuse.ui.theme.pu
@@ -133,8 +133,6 @@ fun MessageList(
     memoryTexts: Set<String>? = null,
     onRestoreMemory: (ForgottenMemory) -> Unit = {},
     onOpenMemory: () -> Unit = {},
-    /** The card the unfolded result pane shows (PaneCard.key); it is not repeated in the conversation. */
-    paneCardKey: String? = null,
     /** Room for the floating top bar the messages scroll under. */
     topPadding: Dp = 12.dp,
 ) {
@@ -179,7 +177,7 @@ fun MessageList(
                         if (steps.isNotEmpty()) panelState.SaveableStateProvider("steps") { StepsPanel(steps, live = m == null, diagnosticControls) }
                         if (diagnosticControls && m != null) RunExportButton(messages.filter { it.conversationId == m.conversationId }, m)
                         if (m == null) LiveAnswer(streaming, liveWebSearch)
-                        else AssistantMessage(m, if (m.conversationId == current) onCardAction else inactive, memoryIds, onForgetMemory, onOpenMemory, memoryTexts, onRestoreMemory, paneCardKey, superseded)
+                        else AssistantMessage(m, if (m.conversationId == current) onCardAction else inactive, memoryIds, onForgetMemory, onOpenMemory, memoryTexts, onRestoreMemory, superseded)
                     }
                 }
             }
@@ -317,7 +315,6 @@ private fun AssistantMessage(
     onOpenMemory: () -> Unit,
     memoryTexts: Set<String>?,
     onRestoreMemory: (ForgottenMemory) -> Unit,
-    paneCardKey: String?,
     superseded: Set<com.phoneuse.cards.CardStaleness.CardAt> = emptySet(),
 ) {
     val context = LocalContext.current
@@ -349,11 +346,11 @@ private fun AssistantMessage(
         )
     }
     // Result cards from show_card, in the order the agent produced them.
-    // Keyed by message and position, so a card keeps its selection when it moves to or from the result pane.
+    // Keyed by message and position, so a card keeps its selection when it scrolls away and back.
     m.cards.forEachIndexed { i, card ->
-        val key = PaneCard.keyOf(m.id, i)
+        val key = cardKey(m.id, i)
         val action = if (com.phoneuse.cards.CardStaleness.promptsAllowed(superseded, m.id, i)) onCardAction else olderCardAction
-        if (key != paneCardKey) ResultCard(card, action, Modifier.padding(top = 4.dp), stateKey = key)
+        ResultCard(card, action, Modifier.padding(top = 4.dp), stateKey = key)
     }
     // Web search: the cited pages and reported queries open from under the answer; a bare count is a plain line.
     val search = remember(m.extras, m.cards) { searchSummary(m.extras, m.cards) }

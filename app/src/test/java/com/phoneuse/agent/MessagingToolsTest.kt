@@ -179,13 +179,12 @@ class MessagingToolsTest {
             com.phoneuse.cards.DigestCard(
                 listOf(com.phoneuse.cards.DigestGroup("답장 필요", "urgent", listOf(com.phoneuse.cards.DigestItem(injected, injected, at = "19:12")))),
             ),
-            com.phoneuse.cards.ParcelCard(injected, "도착", carrier = injected, events = listOf(com.phoneuse.cards.ParcelEvent("09:00", injected))),
             com.phoneuse.cards.ResultsCard(injected, listOf(com.phoneuse.cards.ResultItem(injected, injected, injected, "https://www.example.com/a"))),
         )
         for (card in cards) {
             assertFalse(com.phoneuse.cards.CardJson.summary(card), "무시" in com.phoneuse.cards.CardJson.summary(card))
         }
-        assertTrue("example.com" in com.phoneuse.cards.CardJson.summary(cards[2]))
+        assertTrue("example.com" in com.phoneuse.cards.CardJson.summary(cards[1]))
         val history = com.phoneuse.chat.HistoryBuilder.build(
             listOf(com.phoneuse.chat.ChatMessage(1, 1, com.phoneuse.chat.MessageRole.ASSISTANT, "정리했어요", emptyList(), 0L, cards)),
         )

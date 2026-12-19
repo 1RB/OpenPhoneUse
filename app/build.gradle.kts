@@ -93,7 +93,6 @@ dependencies {
     implementation(libs.savedstate)
     implementation(libs.exifinterface)
     implementation(libs.osmdroid)
-    implementation(libs.window)
     // Place routines: geofences (Galaxy phones have Play services; without them place routines are off).
     implementation(libs.play.services.location)
     // Claude (Anthropic API key). Its Jackson Kotlin module needs kotlin-reflect at the compiler's version.

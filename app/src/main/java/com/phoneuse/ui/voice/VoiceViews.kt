@@ -176,7 +176,7 @@ private fun VoiceErrorText(state: VoiceState, fontSize: Float, align: TextAlign 
 }
 
 /**
- * The agent as the big voice button (fold flex mode, the assistant's voice sheet), in a light that swells with the
+ * The agent as the big voice button (the assistant's voice sheet), in a light that swells with the
  * voice. Its eyes stretch while it listens. Tapping it starts or stops.
  */
 @Composable

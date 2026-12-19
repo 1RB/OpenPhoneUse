@@ -4,12 +4,12 @@ import android.content.Context
 import java.io.File
 
 /**
- * Deletes what removed features (the home tiles, nudges, notification analysis, home-screen widgets) left in the app's
+ * Deletes what removed features (the home tiles, nudges, notification analysis, home-screen widgets, alarm voice approval) left in the app's
  * files, some of it taken from notifications. Their database tables go in ChatDbSchema, their settings in
  * [SettingsStore.dropRetiredPrefs]. Runs at every start and does nothing once they are gone.
  */
 internal object RetiredData {
-    private val PREFS = listOf("nudges", "widget_tiles", "widget_brief")
+    private val PREFS = listOf("nudges", "widget_tiles", "widget_brief", "alarm_voice")
 
     fun delete(context: Context) {
         for (name in PREFS) {

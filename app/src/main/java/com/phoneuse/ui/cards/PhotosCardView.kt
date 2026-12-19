@@ -59,7 +59,7 @@ private const val COLUMNS = 3
 private const val WIDE_COLUMNS = 4
 private const val COLLAPSED = 9
 
-/** At least this wide (the unfolded screen's result panel), the grid has 4 columns and shows every photo. */
+/** At least this wide, the grid has 4 columns and shows every photo. */
 private val WIDE = 560.dp
 
 /**
@@ -69,7 +69,7 @@ private val WIDE = 560.dp
 @Composable
 fun PhotosCardView(card: PhotosCard, onAction: (CardAction) -> Unit, modifier: Modifier = Modifier) {
     val c = pu
-    // Shared with the card's other copies (chat, result pane, flex mode).
+    // Shared with the card's other copies.
     val ui = rememberCardUi()
     var filter by ui::photoFilter
     var selected by ui::photoSelected

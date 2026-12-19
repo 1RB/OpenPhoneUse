@@ -39,9 +39,6 @@ enum class ControlSpeed(val waitScale: Double) { FAST(0.7), NORMAL(1.0), SLOW(1.
 /** Settings "글자 크기": multiplies the system font scale inside the app. */
 enum class FontSize(val scale: Float) { DEFAULT(1f), LARGE(1.15f), LARGEST(1.3f) }
 
-/** Settings "펼친 화면에서": the result pane beside the chat, or the chat alone. */
-enum class UnfoldedLayout { SIDE_BY_SIDE, CHAT_ONLY }
-
 /** Settings "음성으로 말하기": the speech recognizer's language; [tag] null = the system's. */
 enum class VoiceLanguage(val tag: String?) { KOREAN("ko-KR"), ENGLISH("en-US"), SYSTEM(null) }
 
@@ -211,7 +208,6 @@ class SettingsStore internal constructor(
     }
 
     val fontSize: Flow<FontSize> = store.data.map { prefs -> enumOf(prefs[FONT_SIZE], FontSize.DEFAULT) }
-    val unfoldedLayout: Flow<UnfoldedLayout> = store.data.map { prefs -> enumOf(prefs[UNFOLDED], UnfoldedLayout.SIDE_BY_SIDE) }
     val voiceLanguage: Flow<VoiceLanguage> = store.data.map { prefs -> enumOf(prefs[VOICE_LANG], DEFAULT_VOICE_LANGUAGE) }
 
     /** Settings "받아쓰기 대기 시간": how long the mic waits for the first word and through a pause, in seconds. */
@@ -221,6 +217,9 @@ class SettingsStore internal constructor(
 
     /** Settings "답 소리 내어 읽기": replies are read aloud when a run ends; off by default. */
     val readAloud: Flow<Boolean> = store.data.map { it[READ_ALOUD] ?: false }
+
+    /** Settings "고급 › 실험 기능 › Gemini Live (실험)": shows Gemini Live in the chat's ⋯ menu; off by default. */
+    val geminiLive: Flow<Boolean> = store.data.map { it[GEMINI_LIVE] ?: false }
 
     val notificationsAsked: Flow<Boolean> = store.data.map { it[NOTIF_ASKED] ?: false }
 
@@ -395,10 +394,6 @@ class SettingsStore internal constructor(
         store.edit { it[FONT_SIZE] = v.name }
     }
 
-    suspend fun setUnfoldedLayout(v: UnfoldedLayout) {
-        store.edit { it[UNFOLDED] = v.name }
-    }
-
     suspend fun setVoiceLanguage(v: VoiceLanguage) {
         store.edit { it[VOICE_LANG] = v.name }
     }
@@ -410,6 +405,10 @@ class SettingsStore internal constructor(
 
     suspend fun setReadAloud(v: Boolean) {
         store.edit { it[READ_ALOUD] = v }
+    }
+
+    suspend fun setGeminiLive(v: Boolean) {
+        store.edit { it[GEMINI_LIVE] = v }
     }
 
     // Keystore AES-GCM is a Binder call (keystore2 / StrongBox): never on the caller's thread, which may be Main.
@@ -457,6 +456,8 @@ class SettingsStore internal constructor(
             booleanPreferencesKey("risk_judge"),
             // "모델에 보내는 화면 내용": the model always gets the whole screen, screenshots included.
             stringPreferencesKey("screen_content"),
+            // "펼친 화면에서": unfolded screens show the single chat now.
+            stringPreferencesKey("unfolded_layout"),
         )
         private val NOTIF_ASKED = booleanPreferencesKey("notifications_asked")
         private val PLAN_WELCOME = booleanPreferencesKey("plan_welcome_shown")
@@ -492,10 +493,10 @@ class SettingsStore internal constructor(
         private val QUIET_START = intPreferencesKey("quiet_start")
         private val QUIET_END = intPreferencesKey("quiet_end")
         private val FONT_SIZE = stringPreferencesKey("font_size")
-        private val UNFOLDED = stringPreferencesKey("unfolded_layout")
         private val VOICE_LANG = stringPreferencesKey("voice_language")
         private val DICTATION_WAIT_SECONDS = intPreferencesKey("dictation_wait_seconds")
         private val READ_ALOUD = booleanPreferencesKey("read_aloud")
+        private val GEMINI_LIVE = booleanPreferencesKey("experimental_gemini_live")
 
         private inline fun <reified E : Enum<E>> enumOf(name: String?, default: E): E =
             name?.let { n -> enumValues<E>().firstOrNull { it.name == n } } ?: default

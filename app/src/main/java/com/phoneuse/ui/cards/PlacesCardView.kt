@@ -72,18 +72,15 @@ import org.osmdroid.views.overlay.Marker
 import org.osmdroid.views.overlay.TilesOverlay
 
 /** Board "Map": a map with numbered pins above the list; the selected place (first by default) is blue. */
-private val PANE_MAP_HEIGHT = 380.dp
-
 @Composable
 fun PlacesCardView(card: PlacesCard, onAction: (CardAction) -> Unit, modifier: Modifier = Modifier) {
-    // Shared with the card's other copies (chat, result pane, flex mode).
+    // Shared with the card's other copies.
     var selected by rememberCardUi()::placeSelected
     var full by remember { mutableStateOf(false) }
     val sel = selected.coerceIn(card.items.indices)
     CardBox(modifier, padding = PaddingValues(0.dp), label = card.title) {
-        // MapView draws past its bounds unless clipped. The unfolded result pane gives the map most of its height (board Unfolded).
-        val mapHeight = if (LocalCardStage.current == CardStage.PANE) PANE_MAP_HEIGHT else 212.dp
-        Box(Modifier.fillMaxWidth().height(mapHeight).clipToBounds()) {
+        // MapView draws past its bounds unless clipped.
+        Box(Modifier.fillMaxWidth().height(212.dp).clipToBounds()) {
             PinMap(card.items, card.center, sel, interactive = false, Modifier.fillMaxSize().clipToBounds())
             // Covers the map so the list keeps scrolling over it; a tap opens the large map.
             Box(

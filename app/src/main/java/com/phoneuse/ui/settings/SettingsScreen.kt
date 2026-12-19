@@ -203,7 +203,7 @@ fun SettingsScreen(
             SettingsDest.NOTIFICATIONS -> NotificationsPage(settings, resumeTick, back, modifier)
             SettingsDest.VOICE -> VoicePage(settings, back, modifier)
             SettingsDest.DISPLAY -> DisplayPage(settings, theme, back, modifier)
-            SettingsDest.ADVANCED -> AdvancedPage(back, modifier)
+            SettingsDest.ADVANCED -> AdvancedPage(settings, back, modifier)
             SettingsDest.ABOUT -> AboutPage(onOpenLicenses = { go(SettingsDest.LICENSES, null) }, back, modifier)
             SettingsDest.LICENSES -> LicensesPage(onBack = back, modifier = modifier)
             else -> Unit

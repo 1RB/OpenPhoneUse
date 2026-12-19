@@ -158,6 +158,20 @@ class RetiredSignInTest {
         assertEquals(after, prefs.data.first())
     }
 
+    @Test fun theOldUnfoldedLayoutIsDroppedAndGeminiLiveStaysOffUntilTurnedOn() = runBlocking {
+        val unfolded = stringPreferencesKey("unfolded_layout")
+        prefs.edit { it[unfolded] = "SIDE_BY_SIDE" }
+        assertFalse(settings.geminiLive.first())
+
+        settings.dropRetiredPrefs()
+
+        assertNull(prefs.data.first()[unfolded])
+        settings.setGeminiLive(true)
+        assertTrue(settings.geminiLive.first())
+        settings.dropRetiredPrefs()
+        assertTrue(settings.geminiLive.first())
+    }
+
     @Test fun aPlanSignInIsUntouched() = runBlocking {
         seedOldSignIn()
         planStore.save(planTokens)

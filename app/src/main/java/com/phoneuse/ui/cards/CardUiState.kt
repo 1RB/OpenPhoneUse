@@ -10,7 +10,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 
 /**
  * What the user changed on a card (places selection, photo filter and selection). One object per card, shared
- * by every copy of it (chat, unfolded result pane, flex mode), so the state moves with the card.
+ * by every copy of it, so the state survives the card scrolling out of the chat and back.
  */
 class CardUiState {
     var placeSelected by mutableIntStateOf(0)
@@ -20,7 +20,7 @@ class CardUiState {
 }
 
 /**
- * Card states by PaneCard.key, held above every layout. Keeps the [max] most recently used cards. One store per
+ * Card states by [cardKey], held above every layout. Keeps the [max] most recently used cards. One store per
  * conversation on screen (MainActivity remembers it keyed by the conversation), so switching drops the old states.
  */
 class CardStateStore<T>(private val max: Int = MAX_CARDS, private val create: () -> T) {
@@ -37,6 +37,9 @@ class CardStateStore<T>(private val max: Int = MAX_CARDS, private val create: ()
         const val MAX_CARDS = 20
     }
 }
+
+/** Names the [index]th card of message [messageId] wherever it is drawn, so its state is shared. */
+fun cardKey(messageId: Long, index: Int) = "card:$messageId:$index"
 
 /** The card states of the activity; null (each card keeps its own) where nothing provides it. */
 val LocalCardStates = staticCompositionLocalOf<CardStateStore<CardUiState>?> { null }

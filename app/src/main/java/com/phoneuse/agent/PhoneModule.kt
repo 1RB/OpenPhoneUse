@@ -140,9 +140,7 @@ internal class PhoneModule(
                     val result = a.alarms!!.set(hour, minute, args.str("label").orEmpty(), days,
                         onRequested = { context.recordFact(ActionFact.Native(PhoneOutcome.alarmRequested)) },
                     ) { summary ->
-                        userAsked(args) && !tainted() || kotlinx.coroutines.withContext(com.phoneuse.voice.AlarmTicket(summary)) {
-                            gate!!.confirm(RiskCategory.CHANGE, summary)
-                        }
+                        userAsked(args) && !tainted() || gate!!.confirm(RiskCategory.CHANGE, summary)
                     }
                     reply(result)
                 }

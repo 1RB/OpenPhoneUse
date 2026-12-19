@@ -355,7 +355,7 @@ the screen (`skydive/SkydiveKeywords`, `skydive/PointRisk`). It uses an endpoint
 - **Gestures:** in apps that support two fingers, pinch to zoom, rotate small objects with adjustable finger spacing, and swipe side by side to pan a canvas or tilt a 3D map.
 - **No hidden screen:** without shell privileges (ADB or root) Android gives an app no hidden second screen, so the agent operates the screen in front of the user. Split-screen leaves the other half free.
 - **Steps you can check:** in a live or saved chat, open the list of steps and tap an action to see what happened. If the app could not confirm the outcome, the detail says so.
-- **Layouts:** two panes and Flex mode on foldables. Development and testing used a Samsung Galaxy Z Fold and the Android emulator (API 36).
+- **Layouts:** on wide (unfolded) screens the chat is centred with the tab bar; in split screen a small window shows the run's progress. Development and testing used a Samsung Galaxy Z Fold and the Android emulator (API 36).
 
 ## Tests
 

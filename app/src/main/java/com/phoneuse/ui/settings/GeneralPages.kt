@@ -31,7 +31,6 @@ import com.phoneuse.app.FontSize
 import com.phoneuse.app.QuietHours
 import com.phoneuse.app.SettingsStore
 import com.phoneuse.app.ThemeMode
-import com.phoneuse.app.UnfoldedLayout
 import com.phoneuse.i18n.tr
 import com.phoneuse.ui.chat.DeleteDialog
 import com.phoneuse.ui.theme.BodyText
@@ -162,11 +161,6 @@ internal fun VoicePage(settings: SettingsStore, onBack: () -> Unit, modifier: Mo
         Section(tr("It speaks", "읽어 주기"))
         Group {
             SwitchRow(PuIcons.Chat, tr("Read answers aloud", "답 소리 내어 읽기"), tr("Reads the answer when a task finishes", "작업이 끝나면 답을 읽어 줘요"), readAloud, first = true, anchor = "voice.readAloud") { v -> scope.launch { settings.setReadAloud(v) } }
-            com.phoneuse.voice.AlarmVoiceSetting { enabled, change ->
-                SwitchRow(PuIcons.Bell, tr("Voice approval for alarms", "알람 음성 승인"),
-                    tr("Reads alarms aloud, then listens for “approve alarm” or “cancel” for 5 seconds. Anyone nearby could answer. Requires offline speech and the phone speaker.",
-                        "알람을 읽고 5초간 ‘알람 승인’ 또는 ‘취소’를 들어요. 주변 사람도 답할 수 있어요. 기기 내 음성 인식과 휴대전화 스피커가 필요해요."), enabled, anchor = "voice.alarm", onChange = change)
-            }
         }
     }
     when (choice) {
@@ -179,20 +173,16 @@ internal fun VoicePage(settings: SettingsStore, onBack: () -> Unit, modifier: Mo
     }
 }
 
-/** "화면 표시": theme, text size and the unfolded layout, each chosen right on the page. */
+/** "화면 표시": theme and text size, each chosen right on the page. */
 @Composable
 internal fun DisplayPage(settings: SettingsStore, theme: ThemeMode, onBack: () -> Unit, modifier: Modifier = Modifier) {
     val scope = rememberCoroutineScope()
     val fontSize by settings.fontSize.collectAsState(FontSize.DEFAULT)
-    val unfolded by settings.unfoldedLayout.collectAsState(UnfoldedLayout.SIDE_BY_SIDE)
     SettingsPage(tr("Display", "화면 표시"), onBack, modifier) {
         Section(tr("Theme", "테마"))
         AnchoredSegment("display.theme") { Segmented(THEME_OPTIONS, theme, { scope.launch { settings.setThemeMode(it) } }) }
         Section(tr("Text size", "글자 크기"))
         AnchoredSegment("display.font") { Segmented(FONT_LABELS, fontSize, { scope.launch { settings.setFontSize(it) } }) }
-        Section(tr("On the unfolded screen", "펼친 화면에서"))
-        AnchoredSegment("display.unfolded") { Segmented(UNFOLDED_LABELS, unfolded, { scope.launch { settings.setUnfoldedLayout(it) } }) }
-        Note(tr("For foldables and tablets: show the result beside the chat, or the chat alone.", "폴더블·태블릿에서 결과를 대화 옆에 보여 주거나 대화만 보여 줘요."))
     }
 }
 
@@ -209,11 +199,13 @@ private fun AnchoredSegment(anchor: String, content: @Composable () -> Unit) {
     Box(Modifier.bringIntoViewRequester(requester)) { content() }
 }
 
-/** "고급": tools for looking into how a run went. */
+/** "고급": tools for looking into how a run went, and experimental features (off by default). */
 @Composable
-internal fun AdvancedPage(onBack: () -> Unit, modifier: Modifier = Modifier) {
+internal fun AdvancedPage(settings: SettingsStore, onBack: () -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var diagnosticControls by remember { mutableStateOf(com.phoneuse.chat.diagnosticsEnabled(context)) }
+    val geminiLive by settings.geminiLive.collectAsState(false)
     SettingsPage(tr("Advanced", "고급"), onBack, modifier) {
         Group(Modifier.padding(top = 6.dp)) {
             SwitchRow(PuIcons.Gear, tr("Show diagnostic controls", "진단 도구 표시"),
@@ -223,6 +215,12 @@ internal fun AdvancedPage(onBack: () -> Unit, modifier: Modifier = Modifier) {
             }
             NavRow(PuIcons.Gear, tr("App info in Android settings", "Android 앱 정보"), null, onClick = { Permissions.openAppDetails(context) },
                 sub = tr("Storage, battery use, force stop", "저장공간, 배터리 사용량, 강제 종료"))
+        }
+        Section(tr("Experimental features", "실험 기능"))
+        Group {
+            SwitchRow(PuIcons.Mic, tr("Gemini Live (experimental)", "Gemini Live (실험)"),
+                tr("Experimental: may change or stop working. Adds it to the chat's ⋯ menu.", "실험 기능이라 바뀌거나 잘 안 될 수 있어요. 대화 화면 ⋯ 메뉴에 나와요."),
+                geminiLive, first = true, anchor = "advanced.geminiLive") { v -> scope.launch { settings.setGeminiLive(v) } }
         }
     }
 }

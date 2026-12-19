@@ -96,9 +96,6 @@ import kotlinx.coroutines.launch
 enum class ChatPaneLayout {
     NORMAL,
 
-    /** Beside the unfolded result pane: the pane's card is not repeated in the conversation. */
-    BESIDE_RESULT,
-
     /** A small window beside the app being operated (board UnfoldedSplit): progress header and the current request only. */
     PROGRESS,
 }
@@ -131,12 +128,14 @@ fun ChatScreen(
     layout: ChatPaneLayout = ChatPaneLayout.NORMAL,
     /** Floats Skydive over the other apps. */
     onSkydive: (() -> Unit)? = null,
-    /** Scroll position and attach sheet; held by the caller so they survive flex mode, where no chat is drawn. */
+    /** Scroll position and attach sheet; held by the caller so they survive layout changes. */
     paneState: ChatPaneState = remember { ChatPaneState() },
     /** What the home screen asks the user to set up first. */
     setup: SetupNeeds = SetupNeeds(),
     onSetupAccount: () -> Unit = {},
     onSetupAccessibility: () -> Unit = {},
+    /** Settings "Gemini Live (실험)": only then does the ⋯ menu offer Gemini Live. */
+    geminiLive: Boolean = false,
 ) {
     // A tab bar below has already consumed its own height.
     val bottomInsets = WindowInsets.ime.union(WindowInsets.navigationBars).only(WindowInsetsSides.Bottom)
@@ -179,7 +178,7 @@ fun ChatScreen(
     val listState = paneState.listState(if (unified) null else current)
     // Newest content is item 0 of the reversed list. The list keeps its position by item key, so a new
     // message would land below the screen: follow new messages and the start/end of a live answer.
-    // Only for a change: coming back from flex mode keeps the position the user scrolled to.
+    // Only for a change: a layout change keeps the position the user scrolled to.
     val followKey = Triple(if (unified) null else current, messages.lastOrNull()?.id, live)
     val reveal = paneState.reveal
     LaunchedEffect(followKey, reveal) {
@@ -255,7 +254,6 @@ fun ChatScreen(
                         memoryTexts = memoryTexts,
                         onRestoreMemory = onRestoreMemory,
                         onOpenMemory = onOpenMemory,
-                        paneCardKey = if (layout == ChatPaneLayout.BESIDE_RESULT) FoldLayoutPolicy.resultCard(topic)?.key else null,
                         // A card button that needs the agent sends its text as the next message here.
                         onCardPrompt = { text ->
                             if (!vm.sendCardPrompt(text, current)) Toast.makeText(context, tr("You can do that when the current task finishes", "지금 작업이 끝나면 할 수 있어요"), Toast.LENGTH_SHORT).show()
@@ -270,7 +268,7 @@ fun ChatScreen(
                             .background(Brush.verticalGradient(0f to c.bg, 0.9f to c.bg, 1f to c.bg.copy(alpha = 0f))),
                     )
                     AgentPresence(home, mood, large, largeTop, inset, level = hearing?.level ?: 0f)
-                    TopBar(home, mood, model, fast, showMenuButton, onMenu, onModelChip, onNewChat, Modifier.padding(top = inset))
+                    TopBar(home, mood, model, fast, showMenuButton, onMenu, onModelChip, onNewChat, geminiLive, Modifier.padding(top = inset))
                     if (false) {
                         TimelineHeader(
                             current, titles[current].orEmpty(), detail,
@@ -446,6 +444,7 @@ private fun TopBar(
     onMenu: () -> Unit,
     onModelChip: () -> Unit,
     onNewChat: () -> Unit,
+    geminiLive: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val c = pu
@@ -484,7 +483,8 @@ private fun TopBar(
             )
             Icon(PuIcons.ChevronDown, null, tint = c.textSub, modifier = Modifier.size(14.dp))
         }
-        Box(Modifier.align(Alignment.CenterEnd)) {
+        // The menu holds only the experimental Gemini Live, so it is there only when that is turned on.
+        if (geminiLive) Box(Modifier.align(Alignment.CenterEnd)) {
             IconBtn(PuIcons.More, tr("More", "더 보기"), { menu = true })
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = c.surface, shape = RoundedCornerShape(20.dp)) {
                 // An empty chat is already new.
@@ -496,7 +496,7 @@ private fun TopBar(
             }
         }
     }
-    if (live) com.phoneuse.live.LiveDialog { live = false }
+    if (live && geminiLive) com.phoneuse.live.LiveDialog { live = false }
 }
 
 /** In a small window beside the app being operated: who is working and the way to stop it, in place of the top bar. */

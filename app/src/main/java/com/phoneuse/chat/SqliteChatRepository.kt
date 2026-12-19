@@ -52,16 +52,7 @@ class SqliteChatRepository(private val helper: ChatDb, private val attachmentsDi
     }.flowOn(Dispatchers.IO)
 
     override fun preview(conversationId: Long): Flow<List<ChatMessage>> = version.map {
-        val recent = rows(conversationId, "id DESC", TimelineSql.SIZE).use { it.decoded().toList().asReversed() }
-        if (recent.size < TimelineSql.SIZE || recent.any { it.cards.isNotEmpty() }) return@map recent
-        // A foldable's result pane can still show the last card from an older turn.
-        // The same column also holds reply metadata, which need not contain a card.
-        val previous = helper.readableDatabase.rawQuery(
-            "SELECT ${TimelineSql.COLUMNS} FROM messages WHERE conversation_id=? AND id<? " +
-                "AND cards_json IS NOT NULL ORDER BY id DESC",
-            arrayOf(conversationId.toString(), recent.first().id.toString()),
-        ).use { cursor -> cursor.decoded().firstOrNull { it.cards.isNotEmpty() } }
-        if (previous == null) recent else listOf(previous) + recent
+        rows(conversationId, "id DESC", TimelineSql.SIZE).use { it.decoded().toList().asReversed() }
     }.flowOn(Dispatchers.IO)
 
     override suspend fun interruptedBefore(startedAt: Long): List<Long> = withContext(Dispatchers.IO) {

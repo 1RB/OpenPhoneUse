@@ -101,12 +101,9 @@ import com.phoneuse.ui.chat.appendSpeech
 import com.phoneuse.ui.chat.rememberAttachActions
 import com.phoneuse.ui.chat.rememberConversationDraft
 import com.phoneuse.ui.connectors.ConnectorsScreen
-import com.phoneuse.ui.fold.FlexScreen
 import com.phoneuse.ui.fold.FoldLayoutPolicy
 import com.phoneuse.ui.fold.FoldMode
-import com.phoneuse.ui.fold.ResultPane
 import com.phoneuse.ui.fold.rememberMultiWindow
-import com.phoneuse.ui.fold.rememberPosture
 import com.phoneuse.ui.memory.MemoryScreen
 import com.phoneuse.ui.routines.RoutinesScreen
 import com.phoneuse.ui.settings.AccountInfo
@@ -129,12 +126,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private enum class Screen { CHAT, SETTINGS, USAGE, MEMORY, CONNECTORS, ROUTINES }
-
-/** Width from which the conversation list stays on screen (unfolded Fold, tablets). */
-private val WIDE = FoldLayoutPolicy.WIDE_DP.dp
-
-/** The conversation list as a rail (two-pane, and very wide screens beside the result pane). */
-private val LIST_RAIL = 300.dp
 
 class MainActivity : ComponentActivity() {
     /** Bumped on every resume so screens re-read state changed in system settings. */
@@ -180,8 +171,7 @@ class MainActivity : ComponentActivity() {
                 onDispose { }
             }
             PhoneUseTheme(dark, fontSize.scale) {
-                // Card state by card, above every layout: a card keeps its selection when it moves between
-                // the chat, the unfolded result pane and flex mode.
+                // Card state by card, above every layout: a card keeps its selection when the window changes layout.
                 AppRoot(theme, resumeTick, openRequest, screenRequest, { screenRequest = null }) { openRequest = null }
             }
         }
@@ -472,6 +462,7 @@ private fun AppRoot(
         }
     }
     val webSearch by settings.webSearch.collectAsState(true)
+    val geminiLive by settings.geminiLive.collectAsState(false)
     val memoryOn by settings.memoryEnabled.collectAsState(true)
     val autoRemember by settings.autoRemember.collectAsState(true)
     val personalization by settings.personalization.collectAsState(Personalization())
@@ -479,8 +470,6 @@ private fun AppRoot(
     val memories by remember { AppGraph.memories.references() }.collectAsState(null)
     val memoryIds = remember(memories) { memories?.mapTo(HashSet()) { it.id } }
     val memoryTexts = remember(memories) { memories?.mapTo(HashSet()) { it.text } }
-    // Settings "펼친 화면에서: 대화만" keeps the result pane (and flex mode's card) away.
-    val unfoldedLayout by settings.unfoldedLayout.collectAsState(com.phoneuse.app.UnfoldedLayout.SIDE_BY_SIDE)
     var accountRead by remember { mutableStateOf(false) }
     val account by produceState(AccountInfo(), accountVersion, resumeTick, authMode, model.isNotBlank()) {
         // Off the main thread: reading the sign-in decrypts with the Keystore.
@@ -490,25 +479,13 @@ private fun AppRoot(
     val conversations by vm.conversations.collectAsState()
     val current by vm.current.collectAsState()
     // Inputs of the fold layouts (FoldLayoutPolicy).
-    val topicMessages by vm.messages.collectAsState()
-    val messages = topicMessages.takeIf { it.lastOrNull()?.conversationId == current }.orEmpty()
     val runningHere by vm.runningHere.collectAsState()
     val asking by vm.cardHere.collectAsState()
-    val liveSteps by vm.liveSteps.collectAsState()
-    val resultCard = remember(messages) { FoldLayoutPolicy.resultCard(messages) }
-    val streaming by vm.streamingText.collectAsState()
     // Card states belong to the conversation on screen (a new store per conversation, remembered, so a discarded
     // composition changes nothing); every layout below shares it, so a card keeps its state across them.
     val cardStates = remember(current) { CardStateStore { CardUiState() } }
     CompositionLocalProvider(LocalCardStates provides cardStates) {
-    // Scroll position and attach sheet of the chat (chatPaneState above), kept while flex mode shows no chat.
-    val posture = rememberPosture()
     val multiWindow = rememberMultiWindow()
-    val onResultAction = key(current) {
-        rememberCardActionRunner { text ->
-            if (!vm.sendCardPrompt(text, current)) Toast.makeText(context, tr("You can do that when the current task finishes", "지금 작업이 끝나면 할 수 있어요"), Toast.LENGTH_SHORT).show()
-        }
-    }
 
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
     LaunchedEffect(Unit) {
@@ -580,6 +557,7 @@ private fun AppRoot(
                 layout = layout,
                 paneState = chatPaneState,
                 onSkydive = { scope.launch { SkydiveRuntime.openOrSetUp(context) } },
+                geminiLive = geminiLive,
                 setup = setupState.value,
                 onSetupAccount = { screen = Screen.SETTINGS },
                 onSetupAccessibility = { Permissions.open(context, PermissionKey.ACCESSIBILITY) },
@@ -592,21 +570,15 @@ private fun AppRoot(
     val sideInsets = WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)
 
     BoxWithConstraints(Modifier.fillMaxSize().background(c.bg)) {
-        val wide = maxWidth >= WIDE
-        val chatColumn = FoldLayoutPolicy.chatColumnDp(maxWidth.value.toInt()).dp
         val fold = FoldLayoutPolicy.decide(
             widthDp = maxWidth.value.toInt(),
-            posture = posture,
             multiWindow = multiWindow,
-            hasCard = resultCard != null && unfoldedLayout == com.phoneuse.app.UnfoldedLayout.SIDE_BY_SIDE,
             runningHere = runningHere,
-            asking = asking != null,
         )
-        // The list is in the drawer on the phone layout, the progress layout and the result pane without a rail.
-        val hasDrawer = when (fold.mode) {
+        // The list is in the drawer on the phone and progress layouts.
+        val hasDrawer = when (fold) {
             FoldMode.PHONE, FoldMode.SPLIT_PROGRESS -> true
-            FoldMode.RESULT_PANE -> true
-            FoldMode.TWO_PANE, FoldMode.FLEX -> false
+            FoldMode.TWO_PANE -> false
         }
         // Back closes the drawer only where the drawer exists; unfolding with it open just closes it.
         BackHandler(enabled = screen == Screen.CHAT && hasDrawer && drawerState.isOpen) { scope.launch { drawerState.close() } }
@@ -614,9 +586,8 @@ private fun AppRoot(
             if (!hasDrawer && drawerState.isOpen) drawerState.snapTo(DrawerValue.Closed)
         }
 
-        // The four places are tabs on every screen but the flat-open and side-by-side progress layouts:
-        // there is one conversation, so no list rail.
-        val tabs = fold.mode != FoldMode.FLEX && fold.mode != FoldMode.SPLIT_PROGRESS
+        // The four places are tabs on every screen but the side-by-side progress layout.
+        val tabs = fold != FoldMode.SPLIT_PROGRESS
 
         @Composable
         fun drawer(modifier: Modifier) = DrawerContent(
@@ -739,52 +710,19 @@ private fun AppRoot(
                     )
                 }
                 Screen.CHAT -> {
-                    val card = resultCard
                     when {
-                        fold.mode == FoldMode.TWO_PANE -> Row(Modifier.fillMaxSize()) {
+                        // Unfolded, tablets and tabletop: the single chat, centered, with the tab bar.
+                        fold == FoldMode.TWO_PANE -> Row(Modifier.fillMaxSize()) {
                             Box(Modifier.weight(1f).fillMaxHeight().windowInsetsPadding(sideInsets), contentAlignment = Alignment.TopCenter) {
                                 chatPane(false, Modifier.widthIn(max = 560.dp), ChatPaneLayout.NORMAL, current to draftState)
                             }
-                        }
-                        // Board UnfoldedFlex: the whole screen; opening the device flat again returns to the chat.
-                        fold.mode == FoldMode.FLEX && card != null -> FlexScreen(
-                            pane = card,
-                            // While the agent answers here, its live text; otherwise the newest reply.
-                            reply = FoldLayoutPolicy.flexReply(messages, runningHere, streaming),
-                            outdated = FoldLayoutPolicy.cardIsOutdated(messages, card),
-                            onAction = onResultAction,
-                            runningHere = runningHere,
-                            liveSteps = liveSteps,
-                            onVoice = { spoken ->
-                                if (!vm.send(spoken)) Toast.makeText(context, tr("You can speak when the task in the other chat finishes", "다른 대화의 작업이 끝나면 말할 수 있어요"), Toast.LENGTH_SHORT).show()
-                            },
-                            onStop = { vm.stop() },
-                            modifier = Modifier.fillMaxSize().windowInsetsPadding(topInsets),
-                        )
-                        // Board Unfolded / UnfoldedPhotos: the chat, then the conversation's last card large.
-                        fold.mode == FoldMode.RESULT_PANE && card != null -> {
-                            @Composable
-                            fun panes() = Row(Modifier.fillMaxSize()) {
-                                if (false) {
-                                    Box(Modifier.width(LIST_RAIL).fillMaxHeight().background(c.surface)) {
-                                        drawer(Modifier.fillMaxWidth())
-                                    }
-                                    Box(Modifier.width(1.dp).fillMaxHeight().background(c.line))
-                                }
-                                Box(Modifier.width(chatColumn).fillMaxHeight().windowInsetsPadding(sideInsets)) {
-                                    chatPane(true, Modifier.fillMaxSize(), ChatPaneLayout.BESIDE_RESULT, current to draftState)
-                                }
-                                Box(Modifier.width(1.dp).fillMaxHeight().background(c.line))
-                                ResultPane(card, onResultAction, Modifier.weight(1f).fillMaxHeight().windowInsetsPadding(topInsets))
-                            }
-                            panes()
                         }
                         else -> {
                             @Composable
                             fun chat() {
                                 Box(Modifier.fillMaxSize().background(c.bg).windowInsetsPadding(sideInsets)) {
                                     // Board UnfoldedSplit: a small window beside the app being operated shows the progress only.
-                                    val layout = if (fold.mode == FoldMode.SPLIT_PROGRESS) ChatPaneLayout.PROGRESS else ChatPaneLayout.NORMAL
+                                    val layout = if (fold == FoldMode.SPLIT_PROGRESS) ChatPaneLayout.PROGRESS else ChatPaneLayout.NORMAL
                                     chatPane(true, Modifier.fillMaxSize(), layout, current to draftState)
                                 }
                             }
