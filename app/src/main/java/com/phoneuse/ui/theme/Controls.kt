@@ -180,10 +180,13 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier) {
 
 val GroupShape = RoundedCornerShape(24.dp)
 
-/** Rows that belong together on one white panel. */
+/**
+ * Rows that belong together on one panel, edged with a hairline so it shows on a page of the same colour in both
+ * themes (its grey buttons stay visible on it, as they would not on the sunken fill).
+ */
 @Composable
 fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Column(modifier.fillMaxWidth().clip(GroupShape).background(pu.surface), content = content)
+    Column(modifier.fillMaxWidth().clip(GroupShape).background(pu.surface).border(1.dp, pu.line, GroupShape), content = content)
 }
 
 /** The hairline between two rows of a [Panel], starting where the text does. */

@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -92,6 +93,14 @@ internal fun ModelsPage(
                 SwitchRow(PuIcons.Globe, tr("Web search", "웹 검색"), tr("Looks things up on the web when needed and shows sources", "필요하면 웹에서 찾아보고 출처를 보여줘요"), webSearch, first = true, anchor = "model.web") { v -> scope.launch { settings.setWebSearch(v) } }
             }
         }
+        // The same switch as the model menu's "Fast" pill: OpenAI's priority tier, the only fast mode there is.
+        if (ModelProviders.supportsFast(account.mode)) {
+            val fast by settings.fastMode.collectAsState(false)
+            Section(tr("Speed", "속도"))
+            Group {
+                SwitchRow(PuIcons.Bolt, com.phoneuse.ui.chat.FAST_MODE_LABEL, tr("About 1.5x faster; uses your plan or credits faster", "약 1.5배 빠르게, 요금제나 크레딧을 더 빨리 써요"), fast, first = true, anchor = "model.fast") { v -> scope.launch { settings.setFastMode(v) } }
+            }
+        }
     }
 }
 
@@ -122,6 +131,8 @@ internal fun ProviderPage(
     var connecting by rememberSaveable(mode) { mutableStateOf<Boolean?>(null) }
     val s = state
     if (connecting == null && s != null) connecting = !s.connected || s.needsPlanConsent
+    // Signed out or removed while managing it (the account section's 로그아웃): back to connecting it.
+    if (connecting == false && s != null && !s.connected) connecting = true
     when {
         s == null || connecting == null -> SettingsPage(providerName(mode), onBack, modifier) {
             Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { Spinner() }
@@ -226,9 +237,7 @@ private fun ManageProvider(
                 confirmRemove = false
                 scope.launch {
                     val ok = removeCredential(settings, http, credentialOf(s))
-                    ModelCatalogs.forget(mode)
-                    // The default moves to another connected AI, so tasks keep working.
-                    if (active) loadProviders(settings).firstOrNull { it.connected && it.mode != mode && !it.needsPlanConsent }?.let { settings.setAuthMode(it.mode) }
+                    // removeCredential also moves the default to another connected AI, so tasks keep working.
                     onChanged()
                     if (!ok) Toast.makeText(context, tr("Removed on this phone, but the provider didn't confirm. You can also end the session on its website.", "이 폰에서는 지웠지만 제공자가 확인해 주지 않았어요. 웹사이트에서도 세션을 끝낼 수 있어요."), Toast.LENGTH_LONG).show()
                     onBack()

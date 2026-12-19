@@ -132,6 +132,9 @@ internal fun ChatGptSignInSection(settings: SettingsStore, http: OkHttpClient, a
                         // The account's registration stays, so signing in again does not register it again.
                         runCatching { AppGraph.usage.clearPlanLimits() }
                         val confirmed = PlanAuth(planStore, PlanTokenClient(http)).signOut()
+                        ModelCatalogs.forget(AuthMode.CHATGPT)
+                        // Like every removal: if ChatGPT was the default, another connected AI takes over.
+                        moveDefaultOff(settings, AuthMode.CHATGPT)
                         signingOut = false
                         onChanged()
                         if (!confirmed) {
