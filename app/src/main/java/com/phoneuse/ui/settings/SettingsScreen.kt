@@ -238,7 +238,7 @@ private fun MainPage(
             .background(c.bg)
             .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars).only(WindowInsetsSides.Bottom)),
     ) {
-        if (onBack != null) ScreenBar(tr("Settings", "설정"), onBack) else TabTitle(tr("Me", "나"))
+        if (onBack != null) ScreenBar(tr("Settings", "설정"), onBack) else TabTitle(tr("Settings", "설정"))
         SettingsColumn(Modifier.weight(1f)) {
             SearchField(query, { query = it })
             if (query.isNotBlank()) {
@@ -255,7 +255,7 @@ private fun MainPage(
                 val modelLine = if (account.ready) providerShort(account.mode) + " · " + modelDisplayName(model) else tr("Not connected", "연결 필요")
                 NavRow(PuIcons.Cube, tr("AI models", "AI 모델"), modelLine, onClick = { go(SettingsDest.MODELS, null) }, first = true,
                     dot = if (account.ready) null else c.accentText, anchor = "models")
-                NavRow(PuIcons.SparkFilled, tr("Memory", "기억 관리"), if (memory.enabled) tr("${memory.count}", "${memory.count}개") else tr("Off", "꺼짐"), onClick = { go(SettingsDest.MEMORY_BOARD, null) })
+                NavRow(com.phoneuse.ui.memory.MemoryIcons.Outline, tr("Memory", "기억 관리"), if (memory.enabled) tr("${memory.count}", "${memory.count}개") else tr("Off", "꺼짐"), onClick = { go(SettingsDest.MEMORY_BOARD, null) })
                 NavRow(PuIcons.Plug, tr("Connectors", "커넥터"), null, sub = connectorsSummary.ifEmpty { tr("Google, Notion, MCP servers", "Google, Notion, MCP 서버") }, onClick = { go(SettingsDest.CONNECTORS_BOARD, null) })
                 NavRow(null, "Skydive", null, sub = tr("Floats over other apps, by voice or typing", "다른 앱 위에 띄워 말이나 글로 쓰기"), onClick = { go(SettingsDest.SKYDIVE_SHEET, null) })
             }

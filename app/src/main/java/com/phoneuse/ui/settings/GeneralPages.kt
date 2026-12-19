@@ -61,7 +61,7 @@ internal fun PersonalPage(settings: SettingsStore, memory: MemorySettings, onOpe
         Section(tr("Memory", "기억"))
         Group {
             NavRow(
-                PuIcons.SparkFilled, tr("Manage memory", "기억 관리"),
+                com.phoneuse.ui.memory.MemoryIcons.Outline, tr("Manage memory", "기억 관리"),
                 tr("${memory.count}", "${memory.count}개"), onClick = onOpenMemory, first = true, anchor = "memory.manage",
             )
             SwitchRow(PuIcons.Spark, tr("Use memory", "기억 사용"), tr("Uses what it remembered when answering", "답할 때 기억해 둔 것을 참고해요"), memory.enabled, anchor = "memory.use") { v -> scope.launch { settings.setMemoryEnabled(v) } }
