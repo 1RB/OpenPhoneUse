@@ -67,7 +67,6 @@ import com.phoneuse.routine.Trigger
 import com.phoneuse.routine.TriggerKind
 import com.phoneuse.ui.cards.PermissionCardView
 import com.phoneuse.ui.cards.rememberCardActionRunner
-import com.phoneuse.ui.theme.ButtonKind
 import com.phoneuse.ui.theme.GroupShape
 import com.phoneuse.ui.theme.PuButton
 import com.phoneuse.ui.theme.PuIcons
@@ -345,7 +344,7 @@ private fun TemplateGrid(templates: List<RoutineTemplate>, onPick: (RoutineTempl
                         Modifier
                             .weight(1f)
                             .clip(RoundedCornerShape(20.dp))
-                            .background(c.surface)
+                            .background(c.bubble)
                             .clickable(role = Role.Button, onClickLabel = tr("Start from this", "이 틀로 시작")) { onPick(t) }
                             .heightIn(min = 76.dp)
                             .padding(horizontal = 14.dp, vertical = 12.dp),
@@ -375,7 +374,7 @@ private fun SuggestSection(
     Column {
         Caption(tr("Suggested for you", "맞춤 추천"))
         Column(
-            Modifier.fillMaxWidth().clip(GroupShape).background(c.surface).padding(horizontal = 16.dp, vertical = 14.dp),
+            Modifier.fillMaxWidth().clip(GroupShape).background(c.bubble).padding(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -390,7 +389,6 @@ private fun SuggestSection(
                 PuButton(
                     if (suggestions.isEmpty()) tr("Suggest", "추천 받기") else tr("Again", "다시 추천"),
                     onSuggest,
-                    kind = ButtonKind.OUTLINE,
                     height = 38.dp,
                     fontSize = 13,
                     maxLines = 1,
@@ -409,7 +407,7 @@ private fun SuggestionRow(s: RoutineSuggestion, onAdd: () -> Unit, appName: (Str
     val c = pu
     val routine = remember(s) { (s.draft.toRoutineOrNull()) }
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.segmentBg).padding(start = 14.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.surface).padding(start = 14.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
@@ -457,7 +455,7 @@ private fun RoutineRow(
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
-            .background(c.surface)
+            .background(c.bubble)
             .clickable(role = Role.Button, onClickLabel = tr("Edit routine", "루틴 고치기"), onClick = onOpen)
             .padding(start = 16.dp, end = 14.dp, top = 14.dp, bottom = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
