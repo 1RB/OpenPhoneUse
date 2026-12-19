@@ -2,6 +2,7 @@ package com.phoneuse.ui.theme
 
 import androidx.compose.ui.draw.shadow
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -56,6 +57,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
@@ -395,7 +397,10 @@ fun ButtonPair(content: @Composable RowScope.() -> Unit) {
 /** A tab of the bottom bar: its outline icon, and the filled one while it is open. */
 data class PuTab<T>(val value: T, val label: String, val icon: ImageVector, val filled: ImageVector, val badge: Boolean = false)
 
-/** The bottom tabs: a floating pill of icons, the open one in a dark pill. The label is read aloud. */
+/**
+ * The bottom tabs: a floating pill of icons. The open one is a dark pill with its name beside the icon, and it widens
+ * smoothly as it opens; the others are icons only, their names read aloud.
+ */
 @Composable
 fun <T> TabBar(tabs: List<PuTab<T>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier) {
     Box(modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
@@ -409,15 +414,17 @@ fun <T> TabBar(tabs: List<PuTab<T>>, selected: T, onSelect: (T) -> Unit, modifie
                 .border(1.dp, pu.lineSoft, CircleShape)
                 .selectableGroup()
                 .padding(6.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             for (tab in tabs) {
                 val on = tab.value == selected
                 val fill by animateColorAsState(if (on) pu.primary else Color.Transparent, label = "tabFill")
                 val tint by animateColorAsState(if (on) pu.onPrimary else pu.text, label = "tab")
+                // The open tab takes more of the row, so its name fits beside the icon.
+                val share by animateFloatAsState(if (on) 1.9f else 1f, spring(stiffness = 500f), label = "tabShare")
                 Box(
                     Modifier
-                        .weight(1f)
+                        .weight(share)
                         .height(48.dp)
                         .clip(CircleShape)
                         .background(fill)
@@ -425,9 +432,15 @@ fun <T> TabBar(tabs: List<PuTab<T>>, selected: T, onSelect: (T) -> Unit, modifie
                         .semantics { contentDescription = tab.label },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Box(contentAlignment = Alignment.TopEnd) {
-                        Icon(if (on) tab.filled else tab.icon, null, tint = tint, modifier = Modifier.size(24.dp))
-                        if (tab.badge) Box(Modifier.size(8.dp).clip(CircleShape).background(pu.accent))
+                    Row(Modifier.animateContentSize(spring(stiffness = 500f)).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(contentAlignment = Alignment.TopEnd) {
+                            Icon(if (on) tab.filled else tab.icon, null, tint = tint, modifier = Modifier.size(22.dp))
+                            if (tab.badge) Box(Modifier.size(8.dp).clip(CircleShape).background(pu.accent))
+                        }
+                        if (on) Text(
+                            tab.label, color = tint, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false,
+                            overflow = TextOverflow.Clip, modifier = Modifier.padding(start = 7.dp).clearAndSetSemantics {},
+                        )
                     }
                 }
             }
