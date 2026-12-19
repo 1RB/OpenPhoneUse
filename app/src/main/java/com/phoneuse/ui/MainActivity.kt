@@ -70,7 +70,6 @@ import androidx.compose.ui.unit.dp
 import com.phoneuse.agent.Personalization
 import com.phoneuse.app.AppGraph
 import com.phoneuse.app.ModelProviders
-import com.phoneuse.app.ReasoningEffort
 import com.phoneuse.app.SettingsStore
 import com.phoneuse.app.ThemeMode
 import com.phoneuse.i18n.tr
@@ -94,7 +93,6 @@ import com.phoneuse.ui.chat.ChatViewModel
 import com.phoneuse.ui.chat.ConversationDraft
 import com.phoneuse.ui.chat.ConversationDrafts
 import com.phoneuse.ui.chat.DrawerContent
-import com.phoneuse.ui.chat.ModelChoices
 import com.phoneuse.ui.chat.ModelSheet
 import com.phoneuse.ui.chat.SetupNeeds
 import com.phoneuse.ui.chat.appendSpeech
@@ -424,51 +422,18 @@ private fun AppRoot(
         .takeIf { it.isNotEmpty() }?.joinToString(" · ", postfix = tr(" connected", " 연결됨")).orEmpty()
 
     val model by settings.model.collectAsState(SettingsStore.DEFAULT_MODEL)
-    val modelAuto by settings.modelAuto.collectAsState(true)
     val fast by settings.fastMode.collectAsState(SettingsStore.DEFAULT_FAST_MODE)
-    val effort by settings.reasoningEffort.collectAsState(ReasoningEffort.MEDIUM)
     val authMode by settings.authMode.collectAsState(null)
-    // The chosen provider's presets and, with its key, the models its own endpoint lists.
-    var refresh by remember { mutableIntStateOf(0) }
+    // The chosen provider's own model list, now and then: storing its newest default is how "자동" follows releases.
     val catalogWindow = remember(resumeTick) { System.currentTimeMillis() / (6 * 60 * 60 * 1000L) }
-    val modelChoices by produceState(ModelChoices(), authMode, accountVersion, refresh, catalogWindow) {
-        val mode = authMode ?: return@produceState
-        val base = ModelChoices(
-            provider = ModelProviders.label(mode),
-            presets = ModelProviders.presets(mode), defaultModel = settings.automaticModel(mode),
-            fastSupported = ModelProviders.supportsFast(mode),
-            autoSupported = mode != com.phoneuse.app.AuthMode.COMPATIBLE,
-        )
-        value = base
-        // The plan sign-in lists the account's own models.
-        val compatible = mode == com.phoneuse.app.AuthMode.COMPATIBLE
-        val (baseUrl, savedKey) = if (compatible) settings.compatibleCredentials() else "" to settings.providerKey(mode).first()
-        val key = if (mode == com.phoneuse.app.AuthMode.CHATGPT) {
-            val plan = com.phoneuse.auth.SettingsPlanStore(settings).load() ?: return@produceState
-            value = value.copy(planUsage = plan.canUsePlan)
-            try {
-                com.phoneuse.auth.PlanAuth(com.phoneuse.auth.SettingsPlanStore(settings), com.phoneuse.auth.PlanTokenClient(AppGraph.http))
-                    .headers().getValue("Authorization").removePrefix("Bearer ")
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                plan.accessToken
-            }
-        } else savedKey
-        if (if (compatible) baseUrl.isBlank() else key.isBlank()) return@produceState
-        val shown = value.copy(onRefresh = { refresh++ })
-        value = shown.copy(loading = true)
-        value = try {
-            val listed = ModelProviders.listModels(mode, key, AppGraph.http, baseUrl).filter { it.isNotBlank() }.distinct()
-            settings.rememberListedModels(mode, listed, baseUrl)
-            shown.copy(
-                listed = listed, defaultModel = settings.automaticModel(mode),
-                listError = if (listed.isEmpty()) tr("No models returned", "제공사가 반환한 모델이 없어요") else null,
-            )
-        } catch (e: kotlinx.coroutines.CancellationException) {
+    LaunchedEffect(authMode, accountVersion, catalogWindow) {
+        val mode = authMode ?: return@LaunchedEffect
+        try {
+            com.phoneuse.ui.settings.ModelCatalogs.load(settings, AppGraph.http, mode)
+        } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            shown.copy(listError = tr("Couldn't load the model list: ", "모델 목록을 불러오지 못했어요: ") + (e.message ?: e.javaClass.simpleName).take(120))
+            android.util.Log.w("PhoneUse", "model list unavailable: ${e.javaClass.simpleName}")
         }
     }
     val webSearch by settings.webSearch.collectAsState(true)
@@ -545,7 +510,8 @@ private fun AppRoot(
                 onNewChat = vm::newChat,
                 current = owner,
                 attach = attach,
-                model = model,
+                // Blank while no AI can run a task: the chip offers to connect one.
+                model = if (accountRead && !account.ready) "" else model,
                 fast = fast && authMode?.let { ModelProviders.supportsFast(it) } == true,
                 // One conversation: there is no list of chats to open.
                 showMenuButton = false,
@@ -655,14 +621,11 @@ private fun AppRoot(
             http = AppGraph.http,
             account = account,
             model = model,
-            fast = fast,
-            effort = effort,
             theme = theme,
             resumeTick = resumeTick,
             webSearch = webSearch,
             memory = MemorySettings(memoryOn, autoRemember, memories?.size ?: 0, personalization),
             onAccountChanged = { accountVersion++ },
-            onOpenModelSheet = { sheetOpen = true },
             onOpenUsage = { screen = Screen.USAGE },
             // Memory has its own tab: settings takes you there.
             onOpenMemory = { openMemory(Screen.MEMORY) },
@@ -828,20 +791,8 @@ private fun AppRoot(
     if (liveSheetOpen) {
         SkydiveSheet(microphone, onMicrophone = { microphone = it; SkydiveRuntime.enableMicrophone(context) }, onDismiss = { liveSheetOpen = false })
     }
-    val sheetMode = authMode
-    if (sheetOpen && sheetMode != null && modelChoices.provider == ModelProviders.label(sheetMode)) {
-        ModelSheet(
-            model = model,
-            fast = fast,
-            effort = effort,
-            onModel = { scope.launch { settings.setModel(it, sheetMode) } },
-            auto = modelAuto,
-            onAuto = if (modelChoices.autoSupported) ({ scope.launch { settings.setModelAuto(sheetMode) } }) else null,
-            onFast = { scope.launch { settings.setFastMode(it) } },
-            onEffort = { scope.launch { settings.setReasoningEffort(it) } },
-            onDismiss = { sheetOpen = false },
-            choices = modelChoices,
-        )
+    if (sheetOpen) {
+        ModelSheet(settings, AppGraph.http, account, fast, onAccountChanged = { accountVersion++ }, onDismiss = { sheetOpen = false })
     }
     }
 }

@@ -145,7 +145,7 @@ class RetiredSignInTest {
             it[fastOff] = false
         }
         settings.setFastMode(false)
-        settings.setRoutineLightModel(true)
+        settings.setWebSearch(false)
 
         settings.dropRetiredPrefs()
 
@@ -153,7 +153,7 @@ class RetiredSignInTest {
         assertNull(after[alert])
         assertNull(after[fastOff])
         assertFalse(settings.fastMode.first())
-        assertTrue(settings.routineLightModel.first())
+        assertFalse(settings.webSearch.first())
         settings.dropRetiredPrefs()
         assertEquals(after, prefs.data.first())
     }
@@ -272,7 +272,6 @@ class RetiredSignInTest {
             prefs.edit { it[modeKey] = name }
             assertEquals(AuthMode.CHATGPT, settings.authMode.first())
             assertTrue(settings.model.first().isNotBlank())
-            assertTrue(settings.routineModel.first().isNotBlank())
             assertNull(settings.chosenBackend(planAuth))
             assertFalse(loadAccount(settings).chatGptSignedIn)
         }

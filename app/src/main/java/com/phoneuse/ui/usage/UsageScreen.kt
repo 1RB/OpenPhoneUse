@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -29,7 +28,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -51,10 +49,7 @@ import com.phoneuse.i18n.tr
 import com.phoneuse.ui.theme.ButtonKind
 import com.phoneuse.ui.theme.GroupShape
 import com.phoneuse.ui.theme.MonoStyle
-import com.phoneuse.ui.theme.Panel
-import com.phoneuse.ui.theme.PanelDivider
 import com.phoneuse.ui.theme.PuButton
-import com.phoneuse.ui.theme.PuSwitch
 import com.phoneuse.ui.theme.ScreenBar
 import com.phoneuse.ui.theme.pu
 import com.phoneuse.ui.theme.scrollFade
@@ -63,7 +58,6 @@ import com.phoneuse.usage.RequestKind
 import com.phoneuse.usage.UsageStore
 import java.time.format.TextStyle
 import java.util.Locale
-import kotlinx.coroutines.launch
 
 /** Texts of the usage screens; pure so they can be tested. */
 object UsageText {
@@ -102,7 +96,7 @@ object UsageText {
     }
 }
 
-/** Board Usage: the way to the ChatGPT plan's usage, the last 7 days of requests, and the usage switches. */
+/** Board Usage: the way to the ChatGPT plan's usage and the last 7 days of requests. */
 @Composable
 fun UsageScreen(
     settings: SettingsStore,
@@ -111,11 +105,8 @@ fun UsageScreen(
     modifier: Modifier = Modifier,
 ) {
     val c = pu
-    val scope = rememberCoroutineScope()
     val version by usage.version.collectAsState()
     val days by produceState(emptyList<DayUsage>(), version) { value = usage.daily(7) }
-    val routineLight by settings.routineLightModel.collectAsState(false)
-    val helper by settings.helperModel.collectAsState(true)
     val authMode by settings.authMode.collectAsState(null)
 
     Column(
@@ -136,10 +127,6 @@ fun UsageScreen(
             // The plan's usage only applies to ChatGPT sign-in; with an API key only request counts are shown.
             if (authMode == AuthMode.CHATGPT) PlanUsageCard()
             RequestsCard(days)
-            SwitchGroup {
-                UsageSwitch(tr("Use a light model for routines", "루틴은 가벼운 모델로"), routineLight, first = true) { v -> scope.launch { settings.setRoutineLightModel(v) } }
-                UsageSwitch(tr("Quick helper (light model for simple repeats)", "빠른 도우미 (단순 반복은 가벼운 모델)"), helper) { v -> scope.launch { settings.setHelperModel(v) } }
-            }
         }
     }
 }
@@ -265,23 +252,5 @@ private fun DayBars(days: List<DayUsage>) {
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun SwitchGroup(content: @Composable () -> Unit) {
-    Panel { content() }
-}
-
-@Composable
-private fun UsageSwitch(title: String, checked: Boolean, first: Boolean = false, onChange: (Boolean) -> Unit) {
-    val c = pu
-    if (!first) PanelDivider()
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 20.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(title, Modifier.weight(1f).padding(end = 12.dp), fontSize = 16.sp, lineHeight = 22.sp, color = c.text)
-        PuSwitch(checked, onChange, title)
     }
 }

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -237,6 +238,7 @@ internal fun CompatibleServerFields(settings: SettingsStore, http: OkHttpClient,
                         return@launch
                     }
                     if (listed.isNotEmpty()) settings.rememberListedModels(AuthMode.COMPATIBLE, listed, parsed.baseUrl)
+                    if (check) ModelCatalogs.put(AuthMode.COMPATIBLE, listed, parsed.baseUrl) else ModelCatalogs.forget(AuthMode.COMPATIBLE)
                     urlText = parsed.baseUrl
                     saved = true
                     onSaved()
@@ -252,18 +254,15 @@ internal fun CompatibleServerFields(settings: SettingsStore, http: OkHttpClient,
                 tr("Enter the server address, e.g. https://openrouter.ai/api/v1", "서버 주소를 넣어 주세요. 예: https://openrouter.ai/api/v1")
         }
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+        if (offerAnyway) ChipButton(tr("Save anyway", "그래도 저장"), { save(false) }, enabled = !checking)
         ChipButton(
             when {
                 checking -> tr("Checking…", "확인 중…")
                 saved -> tr("Saved", "저장됨")
-                else -> tr("Check and save", "확인하고 저장")
+                else -> tr("Connect", "연결하기")
             },
             { save(true) }, kind = ChipKind.PRIMARY, enabled = !checking && urlText.isNotBlank(),
         )
-        if (offerAnyway) ChipButton(tr("Save anyway", "그래도 저장"), { save(false) }, enabled = !checking)
-    }
-    if (account.compatibleBaseUrl.isNotBlank() && !account.hasModel && account.mode == AuthMode.COMPATIBLE) {
-        SmallBody(tr("Next, choose a model above.", "이제 위에서 모델을 골라 주세요."))
     }
 }

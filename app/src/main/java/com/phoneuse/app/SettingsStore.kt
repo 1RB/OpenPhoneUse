@@ -26,8 +26,6 @@ private val Context.dataStore by preferencesDataStore(name = "settings")
 /** The model provider; [COMPATIBLE] is any OpenAI-compatible server at a base URL (see [CompatibleEndpoints]). */
 enum class AuthMode { CHATGPT, API_KEY, CLAUDE, GROK, GEMINI, COMPATIBLE }
 
-enum class ReasoningEffort { LOW, MEDIUM, HIGH }
-
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
 /** The side-button modes. TYPE is the stored name for "Talk right away". */
@@ -86,28 +84,11 @@ class SettingsStore internal constructor(
         )
     }
 
-    /** Fast mode (priority tier); on until the user turns it off. */
+    /** Fast mode (OpenAI's priority tier, see [ModelProviders.supportsFast]); on until the user turns it off. */
     val fastMode: Flow<Boolean> = store.data.map { it[FAST_MODE] ?: DEFAULT_FAST_MODE }
-    val reasoningEffort: Flow<ReasoningEffort> = store.data.map { prefs ->
-        prefs[REASONING]?.let { s -> ReasoningEffort.entries.firstOrNull { it.name == s } } ?: ReasoningEffort.MEDIUM
-    }
 
     /** The model-hosted web search tool; on by default. */
     val webSearch: Flow<Boolean> = store.data.map { it[WEB_SEARCH] ?: true }
-
-    /** Board Usage: routines run on [ROUTINE_LIGHT_MODEL] instead of the chosen model; off by default. */
-    val routineLightModel: Flow<Boolean> = store.data.map { it[ROUTINE_LIGHT] ?: false }
-
-    /**
-     * Board Usage "빠른 도우미": the main model may hand mechanical phone work (scrolling a list, collecting items)
-     * to [HELPER_MODEL] while it keeps every decision; on by default.
-     */
-    val helperModel: Flow<Boolean> = store.data.map { it[HELPER] ?: true }
-
-    /** The model a routine run should use. */
-    val routineModel: Flow<String> = store.data.map { prefs ->
-        ModelProviders.routineModel(prefs, modeOf(prefs), light = prefs[ROUTINE_LIGHT] == true)
-    }
 
     /** The API key of [mode] (Claude, Grok, Gemini or OpenAI); empty when none is saved. */
     fun providerKey(mode: AuthMode): Flow<String> {
@@ -305,6 +286,17 @@ class SettingsStore internal constructor(
 
     suspend fun setModelAuto(mode: AuthMode) = setModel("", mode)
 
+    /**
+     * The model sheet's one tap: [mode] becomes the AI every task uses and [model] its model, together in one write,
+     * so nothing can run on the new provider with the old one's model. [model] null = "자동" (follow its newest).
+     */
+    suspend fun useModel(mode: AuthMode, model: String?) {
+        store.edit { prefs ->
+            prefs[AUTH_MODE] = mode.name
+            prefs[ModelProviders.modelPref(mode)] = model?.trim().orEmpty()
+        }
+    }
+
     val modelAuto: Flow<Boolean> = store.data.map { ModelProviders.pin(it, modeOf(it)) == null }
 
     suspend fun automaticModel(mode: AuthMode) = ModelProviders.defaultModel(store.data.first(), mode)
@@ -329,20 +321,8 @@ class SettingsStore internal constructor(
         store.edit { it[FAST_MODE] = v }
     }
 
-    suspend fun setReasoningEffort(v: ReasoningEffort) {
-        store.edit { it[REASONING] = v.name }
-    }
-
     suspend fun setWebSearch(v: Boolean) {
         store.edit { it[WEB_SEARCH] = v }
-    }
-
-    suspend fun setRoutineLightModel(v: Boolean) {
-        store.edit { it[ROUTINE_LIGHT] = v }
-    }
-
-    suspend fun setHelperModel(v: Boolean) {
-        store.edit { it[HELPER] = v }
     }
 
     suspend fun setMemoryEnabled(v: Boolean) {
@@ -434,10 +414,15 @@ class SettingsStore internal constructor(
         val DEFAULT_ASSIST_ACTION: AssistAction = AssistAction.SUGGEST
         /** Dictation follows the device language until the user picks one. */
         val DEFAULT_VOICE_LANGUAGE: VoiceLanguage = VoiceLanguage.SYSTEM
-        /** The lighter preset routines use when "루틴은 가벼운 모델로" is on. */
+        /** OpenAI's light model: the fast helper and side calls (see [ModelProviders.lightModel]). */
         const val ROUTINE_LIGHT_MODEL = "gpt-6-luna"
         /** The fast helper's model: quick, with a large quota. */
         const val HELPER_MODEL = ROUTINE_LIGHT_MODEL
+        /**
+         * How long the main model thinks. No longer a setting: medium keeps simple tasks quick, and the fast helper
+         * and lookups already run at low on their own.
+         */
+        const val REASONING_EFFORT = "medium"
         const val KEY_API = "api_key"
         /** Sign in with ChatGPT plan usage: the sign-in, each account's registration and this install's host id. */
         const val KEY_PLAN_TOKENS = "chatgpt_plan_tokens"
@@ -457,6 +442,9 @@ class SettingsStore internal constructor(
             booleanPreferencesKey("risk_judge"),
             // "모델에 보내는 화면 내용": the model always gets the whole screen, screenshots included.
             stringPreferencesKey("screen_content"),
+            // "추론 강도", "빠른 도우미" and "루틴은 가벼운 모델로": automatic now (medium effort, the helper always on
+            // where the provider has a light model, routines on the chosen model).
+            stringPreferencesKey("reasoning_effort"), booleanPreferencesKey("helper_model"), booleanPreferencesKey("routine_light_model"),
         )
         private val NOTIF_ASKED = booleanPreferencesKey("notifications_asked")
         private val PLAN_WELCOME = booleanPreferencesKey("plan_welcome_shown")
@@ -464,11 +452,8 @@ class SettingsStore internal constructor(
         private val AUTH_MODE = stringPreferencesKey("auth_mode")
         private val COMPATIBLE_BASE_URL = stringPreferencesKey("compatible_base_url")
         private val FAST_MODE = booleanPreferencesKey("fast_mode")
-        private val REASONING = stringPreferencesKey("reasoning_effort")
         private val THEME = stringPreferencesKey("theme_mode")
         private val WEB_SEARCH = booleanPreferencesKey("web_search")
-        private val ROUTINE_LIGHT = booleanPreferencesKey("routine_light_model")
-        private val HELPER = booleanPreferencesKey("helper_model")
         private val MEMORY_ON = booleanPreferencesKey("memory_enabled")
         private val AUTO_REMEMBER = booleanPreferencesKey("auto_remember")
         private val CALL_NAME = stringPreferencesKey("call_name")
