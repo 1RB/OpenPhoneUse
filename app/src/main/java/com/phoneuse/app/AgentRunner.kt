@@ -481,7 +481,8 @@ class AgentRunner(
             // Built from settings only (not from where the message came from): a card run's instructions and
             // tools match a typed run's, and remember is refused there instead. Toggling memory, web search
             // or a connector failing still changes them, and costs that message its cache hit.
-            val images = settings.screenContent.first() == ScreenContent.ALL
+            // The model always gets the whole screen: screenshots as well as its text and structure.
+            val images = true
             val vision = ModelProviders.vision(backend.mode, options.model)
             val instructions = AgentPrompt.build(
                 personalization, policy.inject, policy.offerRemember, webSearch,
