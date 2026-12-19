@@ -13,6 +13,7 @@ on:
       - docs/robots.txt
       - docs/llms.txt
       - docs/media/**
+      - docs/site/**
       - .github/workflows/pages.yml
       - .github/scripts/downloads_badge.py
   release:
@@ -44,6 +45,8 @@ jobs:
           mkdir -p site/media/en site/media/ko
           cp docs/index.html docs/sitemap.xml docs/robots.txt docs/llms.txt site/
           cp -r docs/ko site/
+          # The landing pages load site/site.css, site.js, fonts and images from here.
+          cp -r docs/site site/
           cp -r docs/media/brand site/media/
           cp docs/media/icon.png site/media/
           cp docs/media/en/hero.png site/media/en/
