@@ -125,12 +125,19 @@ internal suspend fun menuOptions(settings: SettingsStore, mode: AuthMode, listed
     return ModelMenu.options(mode, listed, automatic, pin, inUse)
 }
 
-/** The line a failed model list shows. */
-internal fun catalogError(e: Exception): String = when {
-    e is com.phoneuse.model.ModelException && (e.status == 401 || e.status == 403) ->
-        tr("The provider refused the saved key. Change it in Settings › AI models.", "제공자가 저장된 키를 거절했어요. 설정 › AI 모델에서 키를 바꿔 주세요.")
-    e is java.io.IOException -> tr("Couldn't load the model list. Check the network.", "모델 목록을 불러오지 못했어요. 네트워크를 확인해 주세요.")
-    else -> tr("Couldn't load the model list.", "모델 목록을 불러오지 못했어요.")
+/** The line a failed model list shows: the provider refused the saved key or sign-in, the network, or neither. */
+internal fun catalogError(e: Exception, mode: AuthMode? = null): String {
+    val who = mode?.let(::providerName)
+    return when {
+        e is com.phoneuse.model.ModelException && ModelProviders.keyRejected(e) -> when {
+            mode == AuthMode.CHATGPT -> tr("ChatGPT didn't accept the sign-in. Sign in again in Settings › AI models.", "ChatGPT에서 로그인을 받지 않았어요. 설정 › AI 모델에서 다시 로그인해 주세요.")
+            who != null -> tr("$who rejected the saved key. Change it in Settings › AI models.", "${who}에서 저장된 키를 거절했어요. 설정 › AI 모델에서 키를 바꿔 주세요.")
+            else -> tr("The provider rejected the saved key. Change it in Settings › AI models.", "제공자가 저장된 키를 거절했어요. 설정 › AI 모델에서 키를 바꿔 주세요.")
+        }
+        e is java.io.IOException || (e is com.phoneuse.model.ModelException && e.status == null) ->
+            tr("Couldn't load the model list. Check the network.", "모델 목록을 불러오지 못했어요. 네트워크를 확인해 주세요.")
+        else -> tr("Couldn't load the model list.", "모델 목록을 불러오지 못했어요.")
+    }
 }
 
 /**
@@ -146,17 +153,18 @@ internal fun rememberProviderMenus(settings: SettingsStore, http: OkHttpClient, 
         val inUse = mode ?: return@produceState
         val providers = runCatching { loadProviders(settings) }.getOrNull() ?: return@produceState
         val connected = providers.filter { it.connected }.sortedBy { if (it.mode == inUse) 0 else 1 }
-        var menus = connected.map { p -> ProviderMenu(p, p.mode == inUse, menuOptions(settings, p.mode, ModelCatalogs.cached(p.mode), p.mode == inUse), loading = true) }
+        var menus = connected.map { p -> ProviderMenu(p, p.mode == inUse, menuOptions(settings, p.mode, ModelCatalogs.cached(p.mode), p.mode == inUse), loading = !p.needsPlanConsent) }
         value = menus
         coroutineScope {
-            for (p in connected) launch {
+            // A sign-in without plan use has no models to offer: the sheet asks to allow it instead.
+            for (p in connected.filter { !it.needsPlanConsent }) launch {
                 val updated = try {
                     val listed = ModelCatalogs.load(settings, http, p.mode)
                     ProviderMenu(p, p.mode == inUse, menuOptions(settings, p.mode, listed, p.mode == inUse))
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    menus.first { it.mode == p.mode }.copy(loading = false, error = catalogError(e))
+                    menus.first { it.mode == p.mode }.copy(loading = false, error = catalogError(e, p.mode))
                 }
                 menus = menus.map { if (it.mode == p.mode) updated else it }
                 value = menus

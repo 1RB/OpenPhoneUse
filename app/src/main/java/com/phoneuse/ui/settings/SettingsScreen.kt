@@ -78,10 +78,10 @@ data class AccountInfo(
     /** A model is chosen (or the server's one listed model is used); a compatible server has no default. */
     val hasModel: Boolean = true,
 ) {
-    /** A task can be sent: signed in or a key or server is set, with a model. */
+    /** A task can be sent: signed in with plan use allowed, or a key or server is set, with a model. */
     val ready: Boolean
         get() = when (mode) {
-            AuthMode.CHATGPT -> chatGptSignedIn
+            AuthMode.CHATGPT -> chatGptSignedIn && planEnabled
             AuthMode.COMPATIBLE -> compatibleBaseUrl.isNotBlank() && hasModel
             else -> hasApiKey
         }
@@ -89,7 +89,11 @@ data class AccountInfo(
     /** The drawer's line under 설정. */
     val summary: String
         get() = when (mode) {
-            AuthMode.CHATGPT -> if (chatGptSignedIn) tr("Signed in to ChatGPT", "ChatGPT 로그인됨") + (email?.let { " · $it" } ?: "") else tr("Sign-in needed", "로그인이 필요해요")
+            AuthMode.CHATGPT -> when {
+                !chatGptSignedIn -> tr("Sign-in needed", "로그인이 필요해요")
+                !planEnabled -> tr("Allow plan use to run tasks", "작업에 쓰려면 요금제 사용을 허용해 주세요")
+                else -> tr("Signed in to ChatGPT", "ChatGPT 로그인됨") + (email?.let { " · $it" } ?: "")
+            }
             AuthMode.API_KEY -> if (hasApiKey) tr("Using API key", "API 키 사용 중") else tr("Enter an API key", "API 키를 넣어 주세요")
             AuthMode.CLAUDE, AuthMode.GROK, AuthMode.GEMINI -> ModelProviders.label(mode) + " · " +
                 if (hasApiKey) tr("Using API key", "API 키 사용 중") else tr("Enter an API key", "API 키를 넣어 주세요")
@@ -246,7 +250,7 @@ private fun MainPage(
         SettingsColumn(Modifier.weight(1f)) {
             SearchField(query, { query = it })
             if (query.isNotBlank()) {
-                SearchResults(query, go)
+                SearchResults(query, account.mode, go)
                 return@SettingsColumn
             }
 
@@ -349,8 +353,8 @@ private fun SearchField(query: String, onChange: (String) -> Unit) {
 }
 
 @Composable
-private fun SearchResults(query: String, go: (SettingsDest, String?) -> Unit) {
-    val results = remember(query) { SettingsIndex.search(query) }
+private fun SearchResults(query: String, mode: AuthMode, go: (SettingsDest, String?) -> Unit) {
+    val results = remember(query, mode) { SettingsIndex.search(query, SettingsIndex.available(mode)) }
     if (results.isEmpty()) {
         Note(tr("No setting matches ‘$query’.", "‘$query’에 맞는 설정이 없어요."), Modifier.padding(top = 14.dp))
         return

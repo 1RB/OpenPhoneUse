@@ -22,6 +22,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -41,8 +42,12 @@ import androidx.compose.ui.unit.sp
 import com.phoneuse.app.AuthMode
 import com.phoneuse.app.ModelProviders
 import com.phoneuse.app.SettingsStore
+import com.phoneuse.auth.PlanSignIn
+import com.phoneuse.auth.SignInState
 import com.phoneuse.i18n.tr
 import com.phoneuse.ui.settings.AccountInfo
+import com.phoneuse.ui.settings.ChipButton
+import com.phoneuse.ui.settings.ChipKind
 import com.phoneuse.ui.settings.ConnectFlow
 import com.phoneuse.ui.settings.ModelOptionList
 import com.phoneuse.ui.settings.ProviderHeader
@@ -118,30 +123,32 @@ private fun ModelSheetContent(
                 if (i > 0) Box(Modifier.padding(horizontal = 12.dp, vertical = 6.dp).fillMaxWidth().height(1.dp).background(c.lineSoft))
                 ProviderHeader(
                     menu,
-                    trailing = if (ModelProviders.supportsFast(menu.mode)) ({
+                    trailing = if (ModelProviders.supportsFast(menu.mode) && !menu.provider.needsPlanConsent) ({
                         FastToggle(fast) { v -> scope.launch { settings.setFastMode(v) } }
                     }) else null,
                 )
-                if (menu.mode == AuthMode.CHATGPT) PlanUsageBars(Modifier.padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 8.dp))
-                ModelOptionList(
-                    menu.options,
-                    onPick = { o ->
-                        scope.launch {
-                            settings.useModel(menu.mode, o.model)
-                            onAccountChanged()
-                            onDismiss()
-                        }
-                    },
-                    onCustom = { id ->
-                        scope.launch {
-                            settings.useModel(menu.mode, id)
-                            onAccountChanged()
-                            onDismiss()
-                        }
-                    },
-                    loading = menu.loading,
-                    error = menu.error,
-                )
+                if (menu.provider.needsPlanConsent) PlanConsentRow() else {
+                    if (menu.mode == AuthMode.CHATGPT) PlanUsageBars(Modifier.padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 8.dp))
+                    ModelOptionList(
+                        menu.options,
+                        onPick = { o ->
+                            scope.launch {
+                                settings.useModel(menu.mode, o.model)
+                                onAccountChanged()
+                                onDismiss()
+                            }
+                        },
+                        onCustom = { id ->
+                            scope.launch {
+                                settings.useModel(menu.mode, id)
+                                onAccountChanged()
+                                onDismiss()
+                            }
+                        },
+                        loading = menu.loading,
+                        error = menu.error,
+                    )
+                }
             }
             Box(Modifier.padding(horizontal = 12.dp, vertical = 8.dp).fillMaxWidth().height(1.dp).background(c.lineSoft))
             Row(
@@ -156,6 +163,28 @@ private fun ModelSheetContent(
                 Text(tr("Connect an AI", "AI 연결하기"), fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium, color = c.text)
             }
         }
+    }
+}
+
+/**
+ * A ChatGPT sign-in that wasn't granted plan use can't run a task, so in place of its models: why, and
+ * "요금제 사용 허용", which asks the same account for the permission in the browser.
+ */
+@Composable
+private fun PlanConsentRow() {
+    val c = pu
+    val login by PlanSignIn.state.collectAsState()
+    val busy = login == SignInState.Waiting || login == SignInState.Verifying
+    Row(
+        Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            tr("Plan use isn't allowed for this sign-in, so it can't run tasks yet.", "이 로그인은 요금제 사용이 허용되지 않아 아직 작업에 쓸 수 없어요."),
+            Modifier.weight(1f).padding(end = 8.dp), fontSize = 13.sp, lineHeight = 18.sp, color = c.textSub,
+        )
+        if (busy) com.phoneuse.ui.settings.Spinner()
+        else ChipButton(tr("Allow plan use", "요금제 사용 허용"), { PlanSignIn.start(null, true) }, kind = ChipKind.PRIMARY)
     }
 }
 

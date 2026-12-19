@@ -168,6 +168,31 @@ suspend fun loadProviders(settings: SettingsStore): List<ProviderState> = withCo
     }
 }
 
+/** Whether [p] can run a task as it is: connected, ChatGPT with plan use allowed, a server with a model. */
+internal fun canRun(p: ProviderState): Boolean = p.connected && !p.needsPlanConsent && (p.mode != AuthMode.COMPATIBLE || p.model.isNotBlank())
+
+/**
+ * The AI that takes over when [removed] (the default) loses its sign-in, key or server: the first one in
+ * [PROVIDER_ORDER] that can run a task. Null when there is none; the default then stays and setup asks to connect.
+ */
+internal fun nextDefault(providers: List<ProviderState>, removed: AuthMode): AuthMode? =
+    providers.sortedBy { PROVIDER_ORDER.indexOf(it.mode) }.firstOrNull { it.mode != removed && canRun(it) }?.mode
+
+/**
+ * After [removed]'s sign-in, key or server is gone: if it was the default, another connected AI becomes the default,
+ * so tasks keep working. Every way of removing one goes through here.
+ */
+suspend fun moveDefaultOff(settings: SettingsStore, removed: AuthMode) {
+    try {
+        if (settings.authMode.first() != removed) return
+        nextDefault(loadProviders(settings), removed)?.let { settings.setAuthMode(it) }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        // Reading a secret failed: the default stays, and setup asks to connect if it can't run.
+    }
+}
+
 /** Something stored on the phone that lets the app act as the user somewhere: a sign-in, a key or a token. */
 sealed class StoredCredential {
     abstract val id: String
@@ -180,7 +205,7 @@ sealed class StoredCredential {
     }
     data class Key(val mode: AuthMode, override val detail: String) : StoredCredential() {
         override val id = "key.${mode.name}"
-        override val title get() = providerName(mode) + tr(" API key", " API 키")
+        override val title get() = providerName(mode).removeSuffix(" API") + tr(" API key", " API 키")
     }
     data class Server(override val detail: String) : StoredCredential() {
         override val id = "compatible"
@@ -242,16 +267,23 @@ suspend fun removeCredential(settings: SettingsStore, http: OkHttpClient, creden
             is StoredCredential.Plan -> {
                 AppGraph.runner.stop()
                 runCatching { AppGraph.usage.clearPlanLimits() }
-                PlanAuth(SettingsPlanStore(settings), PlanTokenClient(http)).signOut()
+                PlanAuth(SettingsPlanStore(settings), PlanTokenClient(http)).signOut().also {
+                    ModelCatalogs.forget(AuthMode.CHATGPT)
+                    moveDefaultOff(settings, AuthMode.CHATGPT)
+                }
             }
             is StoredCredential.Key -> {
                 if (settings.authMode.first() == credential.mode) AppGraph.runner.stop()
                 settings.setProviderKey(credential.mode, "")
+                ModelCatalogs.forget(credential.mode)
+                moveDefaultOff(settings, credential.mode)
                 true
             }
             is StoredCredential.Server -> {
                 if (settings.authMode.first() == AuthMode.COMPATIBLE) AppGraph.runner.stop()
                 settings.clearCompatibleServer()
+                ModelCatalogs.forget(AuthMode.COMPATIBLE)
+                moveDefaultOff(settings, AuthMode.COMPATIBLE)
                 true
             }
             is StoredCredential.Skydive -> {

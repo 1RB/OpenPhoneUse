@@ -579,11 +579,22 @@ class PlanLogin(
 object PlanModels {
     private val json = Json { ignoreUnknownKeys = true }
 
+    /**
+     * Throws [ModelException]: with the HTTP status when the server refused (401/403 a rejected token or key), with
+     * no status and [com.phoneuse.model.ModelFailure.NETWORK] when it couldn't be reached.
+     */
     suspend fun list(http: OkHttpClient, accessToken: String, baseUrl: String = PlanConfig.BASE_URL): List<String> = withContext(Dispatchers.IO) {
         val request = Request.Builder().url(baseUrl + "models").header("Authorization", "Bearer $accessToken").build()
-        http.newCall(request).execute().use { r ->
-            if (!r.isSuccessful) throw IOException("HTTP ${r.code}")
-            parse(r.body?.string().orEmpty())
+        try {
+            http.newCall(request).execute().use { r ->
+                if (!r.isSuccessful) {
+                    val body = r.body?.string().orEmpty().take(500)
+                    throw ModelException(r.code, if (r.code == 401 || r.code == 403) "Unauthorized (HTTP ${r.code})" else "HTTP ${r.code} $body".trim(), retryable = false)
+                }
+                parse(r.body?.string().orEmpty())
+            }
+        } catch (e: IOException) {
+            throw ModelException(null, "Network error: ${e.message}", failure = com.phoneuse.model.ModelFailure.NETWORK)
         }
     }
 

@@ -102,7 +102,7 @@ private fun UsageBar(label: String, w: LimitWindow, now: Long) {
             Spacer(Modifier.weight(1f))
             reset?.let { Text(it, fontSize = 12.sp, lineHeight = 16.sp, color = c.textSub) }
         }
-        Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(c.segmentBg)) {
+        Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(c.switchOff)) {
             if (pct > 0) Box(Modifier.fillMaxWidth(pct / 100f).height(4.dp).clip(CircleShape).background(if (pct >= 90) c.danger else c.text))
         }
     }

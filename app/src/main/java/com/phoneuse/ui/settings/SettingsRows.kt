@@ -174,7 +174,7 @@ internal fun SettingRow(
         modifier
             .fillMaxWidth()
             .bringIntoViewRequester(requester)
-            .background(pu.accentSoft.copy(alpha = flash.value))
+            .background(pu.text.copy(alpha = 0.09f * flash.value))
             .then(if (onClick != null) Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick) else Modifier)
             .heightIn(min = 50.dp)
             .padding(start = 14.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),

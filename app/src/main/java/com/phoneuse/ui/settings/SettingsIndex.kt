@@ -45,6 +45,7 @@ object SettingsIndex {
         SettingEntry("model.default", SettingsDest.MODELS, "Connected AIs", "연결된 AI", listOf("default ai", "기본 AI", "default model", "기본 모델", "모델 변경", "disconnect", "연결 해제", "키 바꾸기")),
         SettingEntry("model.add", SettingsDest.MODELS, "Connect an AI", "AI 연결하기", listOf("add", "추가", "api key", "api 키", "connect", "연결", "로그인", "sign in", "openrouter", "ollama", "server", "서버")),
         SettingEntry("model.web", SettingsDest.MODELS, "Web search", "웹 검색", listOf("internet", "인터넷", "sources", "출처")),
+        SettingEntry("model.fast", SettingsDest.MODELS, "Fast mode", "Fast 모드", listOf("fast", "빠른 모드", "빠르게", "speed", "속도", "priority")),
         SettingEntry("usage", SettingsDest.USAGE_BOARD, "Usage", "사용량", listOf("tokens", "토큰", "cost", "비용", "limit", "한도")),
         // Personalization
         SettingEntry("personal.style", SettingsDest.PERSONAL, "Tone and name", "말투와 호칭", listOf("formal", "존댓말", "반말", "name", "이름", "answer length", "답 길이")),
@@ -102,6 +103,15 @@ object SettingsIndex {
     private fun norm(s: String) = s.lowercase().filterNot { it.isWhitespace() }
 
     /** The settings whose names (in either language) or keywords hold [query]; names that start with it come first. */
+    /** The entries whose row the AI models page shows for the default [mode]: web search and Fast only where offered. */
+    fun available(mode: com.phoneuse.app.AuthMode): List<SettingEntry> = entries.filter { e ->
+        when (e.id) {
+            "model.web" -> com.phoneuse.app.ModelProviders.supportsWebSearch(mode)
+            "model.fast" -> com.phoneuse.app.ModelProviders.supportsFast(mode)
+            else -> true
+        }
+    }
+
     fun search(query: String, all: List<SettingEntry> = entries): List<SettingEntry> {
         val q = norm(query)
         if (q.isEmpty()) return emptyList()

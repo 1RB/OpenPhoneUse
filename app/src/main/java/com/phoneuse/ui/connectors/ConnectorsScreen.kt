@@ -10,6 +10,7 @@ import android.os.Build
 import android.provider.Settings
 import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -161,6 +162,8 @@ fun ConnectorsScreen(connectors: Connectors, resumeTick: Int, onBack: () -> Unit
     val status = remember { mutableStateMapOf<String, String>() }
     var busy by remember { mutableStateOf<String?>(null) }
     var job by remember { mutableStateOf<Job?>(null) }
+    // A browser sign-in is out (MCP or Google): only then does "브라우저가 열리면…" show.
+    var signingIn by remember { mutableStateOf(false) }
     var googleDialog by remember { mutableStateOf(false) }
     var serverDialog by remember { mutableStateOf<String?>(null) }
     var url by remember { mutableStateOf("") }
@@ -184,18 +187,22 @@ fun ConnectorsScreen(connectors: Connectors, resumeTick: Int, onBack: () -> Unit
             } finally {
                 busy = null
                 job = null
+                signingIn = false
             }
         }
     }
 
     suspend fun loginServer(id: String) {
         try {
+            signingIn = true
             status[id] = connectors.login(id) { openBrowser(context, it) }.let { n -> tr("$n tools", "도구 ${n}개") }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             status[id] = tr("Sign-in needed", "로그인 필요")
             throw Exception(tr("Couldn't sign in. You can connect with a token instead (${e.message})", "로그인하지 못했어요. 토큰으로 연결할 수 있어요 (${e.message})"))
+        } finally {
+            signingIn = false
         }
     }
 
@@ -265,6 +272,8 @@ fun ConnectorsScreen(connectors: Connectors, resumeTick: Int, onBack: () -> Unit
                     button = if (google?.connected == true) tr("Manage", "관리") else tr("Connect", "연결"),
                     primary = google?.connected != true,
                     first = true,
+                    enabled = busy == null,
+                    loading = busy == "google",
                 ) { googleDialog = true }
                 // Only the ones that work now; presets without an address are not listed.
                 for (preset in McpPreset.entries) {
@@ -278,6 +287,8 @@ fun ConnectorsScreen(connectors: Connectors, resumeTick: Int, onBack: () -> Unit
                         },
                         button = if (server != null) tr("Manage", "관리") else tr("Connect", "연결"),
                         primary = server == null,
+                        // One action at a time: the others wait, visibly, instead of ignoring the tap.
+                        enabled = busy == null,
                         loading = busy == preset.key,
                     ) {
                         if (server != null) serverDialog = server.id else act(preset.key) { add(presetUrl, preset.key) }
@@ -301,11 +312,11 @@ fun ConnectorsScreen(connectors: Connectors, resumeTick: Int, onBack: () -> Unit
                 }
             }
             Row(Modifier.padding(top = if (custom.isEmpty()) 0.dp else 10.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Field(url, { url = it.trim() }, tr("MCP server address https://…", "MCP 서버 주소 https://…"), tr("MCP server address", "MCP 서버 주소"), Modifier.weight(1f), keyboard = KeyboardType.Uri, fill = c.surface)
+                Field(url, { url = it.trim() }, tr("MCP server address https://…", "MCP 서버 주소 https://…"), tr("MCP server address", "MCP 서버 주소"), Modifier.weight(1f), keyboard = KeyboardType.Uri)
                 PuButton(
                     tr("Add", "추가"),
                     { act("add") { add(url, null).also { url = "" } } },
-                    enabled = Connectors.isAllowedUrl(url),
+                    enabled = Connectors.isAllowedUrl(url) && busy == null,
                     loading = busy == "add",
                 )
             }
@@ -318,7 +329,10 @@ fun ConnectorsScreen(connectors: Connectors, resumeTick: Int, onBack: () -> Unit
             )
             if (job != null && busy != null) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 4.dp)) {
-                    Text(tr("When the browser opens, finish signing in", "브라우저가 열리면 로그인을 마쳐 주세요"), Modifier.weight(1f), fontSize = 14.sp, color = c.text2)
+                    Text(
+                        if (signingIn) tr("When the browser opens, finish signing in", "브라우저가 열리면 로그인을 마쳐 주세요") else tr("Working on it…", "처리하는 중…"),
+                        Modifier.weight(1f), fontSize = 14.sp, color = c.text2,
+                    )
                     TextButton(onClick = { job?.cancel() }) { Text(tr("Cancel", "취소"), color = c.text, fontSize = 13.sp) }
                 }
             }
@@ -331,8 +345,10 @@ fun ConnectorsScreen(connectors: Connectors, resumeTick: Int, onBack: () -> Unit
             email = google?.email,
             savedClientId = google?.clientId.orEmpty(),
             busy = busy == "google",
+            locked = busy != null && busy != "google",
             onConnect = { id, secret ->
                 act("google") {
+                    signingIn = true
                     connectors.connectGoogle(id, secret) { openBrowser(context, it) }
                     Toast.makeText(context, tr("Connected Google", "Google을 연결했어요"), Toast.LENGTH_SHORT).show()
                     googleDialog = false
@@ -355,6 +371,7 @@ fun ConnectorsScreen(connectors: Connectors, resumeTick: Int, onBack: () -> Unit
                 server = server,
                 status = status[id],
                 busy = busy == id,
+                locked = busy != null && busy != id,
                 onEnabled = { v -> act(id) { connectors.setEnabled(id, v) } },
                 onLogin = { act(id) { loginServer(id) } },
                 onToken = { token ->
@@ -409,6 +426,7 @@ private fun PhoneTile(s: PhoneSource, modifier: Modifier, onClick: () -> Unit) {
         modifier
             .clip(RoundedCornerShape(22.dp))
             .background(c.surface)
+            .border(1.dp, c.line, RoundedCornerShape(22.dp))
             .clickable(role = Role.Button, onClickLabel = tr("${s.title} permissions", "${s.title} 권한 설정"), onClick = onClick)
             .padding(16.dp),
     ) {
@@ -495,6 +513,8 @@ private fun GoogleDialog(
     email: String?,
     savedClientId: String,
     busy: Boolean,
+    /** Another connector action is running: nothing here starts until it ends. */
+    locked: Boolean,
     onConnect: (String, String?) -> Unit,
     onCancel: () -> Unit,
     onDisconnect: () -> Unit,
@@ -528,10 +548,10 @@ private fun GoogleDialog(
                     if (connected) tr("Reconnect", "다시 연결") else tr("Connect with Google", "Google로 연결"),
                     { onConnect(clientId, secret.ifEmpty { null }) },
                     Modifier.fillMaxWidth(),
-                    enabled = GoogleOAuth.looksLikeClientId(clientId),
+                    enabled = GoogleOAuth.looksLikeClientId(clientId) && !locked,
                     loading = busy,
                 )
-                if (connected) PuButton(tr("Disconnect", "연결 끊기"), onDisconnect, Modifier.fillMaxWidth(), kind = ButtonKind.OUTLINE, enabled = !busy)
+                if (connected) PuButton(tr("Disconnect", "연결 끊기"), onDisconnect, Modifier.fillMaxWidth(), kind = ButtonKind.OUTLINE, enabled = !busy && !locked)
             }
     }
 }
@@ -541,6 +561,8 @@ private fun ServerDialog(
     server: McpServer,
     status: String?,
     busy: Boolean,
+    /** Another connector action is running: nothing here starts until it ends. */
+    locked: Boolean,
     onEnabled: (Boolean) -> Unit,
     onLogin: () -> Unit,
     onToken: (String?) -> Unit,
@@ -561,16 +583,16 @@ private fun ServerDialog(
                 Text(listOfNotNull(status, auth).joinToString(" · "), fontSize = 13.5.sp, color = c.text)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(tr("Enabled", "사용"), Modifier.weight(1f), fontSize = 15.sp, color = c.text)
-                    PuSwitch(server.enabled, onEnabled, tr("Enable ${server.name}", "${server.name} 사용"))
+                    PuSwitch(server.enabled, onEnabled, tr("Enable ${server.name}", "${server.name} 사용"), enabled = !busy && !locked)
                 }
-                PuButton(tr("Sign in with browser", "브라우저로 로그인"), onLogin, Modifier.fillMaxWidth(), loading = busy)
+                PuButton(tr("Sign in with browser", "브라우저로 로그인"), onLogin, Modifier.fillMaxWidth(), enabled = !busy && !locked, loading = busy)
                 Text(tr("For servers that can't sign in, paste an access token to connect.", "로그인이 안 되는 서버는 발급받은 토큰을 붙여 넣어 연결해요."), fontSize = 14.sp, lineHeight = 20.sp, color = c.textSub)
                 Field(token, { token = it.trim() }, tr("Bearer token", "Bearer 토큰"), tr("${server.name} token", "${server.name} 토큰"), secret = true)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PuButton(tr("Connect with token", "토큰으로 연결"), { onToken(token) }, Modifier.weight(1f), kind = ButtonKind.OUTLINE, enabled = token.isNotEmpty() && !busy)
-                    PuButton(tr("Check again", "다시 확인"), onTest, Modifier.weight(1f), kind = ButtonKind.OUTLINE, enabled = !busy)
+                    PuButton(tr("Connect with token", "토큰으로 연결"), { onToken(token) }, Modifier.weight(1f), kind = ButtonKind.OUTLINE, enabled = token.isNotEmpty() && !busy && !locked)
+                    PuButton(tr("Check again", "다시 확인"), onTest, Modifier.weight(1f), kind = ButtonKind.OUTLINE, enabled = !busy && !locked)
                 }
-                PuButton(tr("Delete", "삭제"), onRemove, Modifier.fillMaxWidth(), kind = ButtonKind.DANGER, enabled = !busy)
+                PuButton(tr("Delete", "삭제"), onRemove, Modifier.fillMaxWidth(), kind = ButtonKind.DANGER, enabled = !busy && !locked)
             }
     }
 }

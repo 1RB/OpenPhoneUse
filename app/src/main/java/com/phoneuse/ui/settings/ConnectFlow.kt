@@ -31,6 +31,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -133,12 +134,15 @@ internal fun ConnectFlow(
         else -> ({ go(Step.Pick) })
     }
     BackHandler(enabled = back != null) { back?.invoke() }
-    val providers by produceState(emptyList<ProviderState>(), account) { value = runCatching { loadProviders(settings) }.getOrDefault(value) }
+    // Bumped on every change made here: connecting an AI that isn't the default leaves [account] as it was.
+    var refresh by remember { mutableIntStateOf(0) }
+    val changed: () -> Unit = { refresh++; onAccountChanged() }
+    val providers by produceState(emptyList<ProviderState>(), account, refresh) { value = runCatching { loadProviders(settings) }.getOrDefault(value) }
     // A new connection becomes the default at once when the current one can't run a task, even if the model step is left.
     val connected: (AuthMode) -> Unit = { mode ->
         scope.launch {
             if (!account.ready || account.mode == mode) settings.setAuthMode(mode)
-            onAccountChanged()
+            changed()
             go(Step.Model(mode))
         }
     }
@@ -189,14 +193,14 @@ internal fun ConnectFlow(
             // The server form explains itself.
             if (connectMethod(mode) != ConnectMethod.SERVER) Note(methodBlurb(mode))
             when (connectMethod(mode)) {
-                ConnectMethod.SIGN_IN -> Card { ChatGptSignInSection(settings, http, account, onChanged = onAccountChanged, onSignedIn = { connected(mode) }) }
+                ConnectMethod.SIGN_IN -> Card { ChatGptSignInSection(settings, http, account, onChanged = changed, onSignedIn = { connected(mode) }) }
                 ConnectMethod.API_KEY -> ApiKeyStep(mode, settings, http, onSaved = { connected(mode) })
                 ConnectMethod.SERVER -> Card { CompatibleServerFields(settings, http, account, onSaved = { connected(mode) }) }
             }
             ProviderCompany.of(mode).noPlanNote?.let { Note(it) }
         }
         is Step.Model -> chrome(tr("Choose a model", "모델 고르기"), back) {
-            ModelStep(step.mode, settings, http, account, onAccountChanged, onDone)
+            ModelStep(step.mode, settings, http, account, changed, onDone)
         }
     }
 }
@@ -221,7 +225,7 @@ internal fun NameRow(title: String, sub: String?, onClick: (() -> Unit)?, anchor
     Row(
         Modifier.fillMaxWidth()
             .bringIntoViewRequester(requester)
-            .background(pu.accentSoft.copy(alpha = flash.value))
+            .background(pu.text.copy(alpha = 0.09f * flash.value))
             .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
             .heightIn(min = 56.dp)
             .padding(start = 16.dp, end = 14.dp, top = 10.dp, bottom = 10.dp),
@@ -277,8 +281,9 @@ internal fun ApiKeyStep(mode: AuthMode, settings: SettingsStore, http: OkHttpCli
                     val listed = try {
                         ModelProviders.listModels(mode, entered, http)
                     } catch (e: com.phoneuse.model.ModelException) {
-                        val rejected = e.status == 401 || e.status == 403
+                        val rejected = ModelProviders.keyRejected(e)
                         error = if (rejected) tr("${providerName(mode)} didn't accept this key. Check that it was copied whole.", "${providerName(mode)}에서 이 키를 받지 않았어요. 키 전체를 복사했는지 확인해 주세요.")
+                        else if (e.status == null) tr("Couldn't reach ${providerName(mode)}. Check the network.", "${providerName(mode)}에 연결하지 못했어요. 네트워크를 확인해 주세요.")
                         else tr("Couldn't check the key: ", "키를 확인하지 못했어요: ") + (e.message ?: "").take(120)
                         offerAnyway = !rejected
                         return@launch
@@ -382,7 +387,7 @@ private fun ModelStep(
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
-            error = catalogError(e)
+            error = catalogError(e, mode)
             ModelCatalogs.cached(mode)
         }
         value = menuOptions(settings, mode, listed, inUse = false)

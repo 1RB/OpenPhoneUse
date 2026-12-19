@@ -158,6 +158,16 @@ object ModelProviders {
             }
         }
 
+    /**
+     * Whether [e] from [listModels] means the provider refused the key or sign-in, not a network or server fault:
+     * 401/403, or Gemini's 400 with API_KEY_INVALID ("API key not valid").
+     */
+    fun keyRejected(e: com.phoneuse.model.ModelException): Boolean {
+        if (e.status == 401 || e.status == 403) return true
+        val m = e.message.orEmpty()
+        return e.status == 400 && (m.contains("API_KEY_INVALID") || m.contains("API key not valid", ignoreCase = true))
+    }
+
     /** Model ids a provider's list holds that cannot drive the agent (embeddings, image and speech models). */
     fun chatCapable(id: String): Boolean {
         val lower = id.lowercase()
