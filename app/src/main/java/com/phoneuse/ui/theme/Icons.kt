@@ -78,6 +78,8 @@ object PuIcons {
     val ChevronRight by lazy { stroke("right", 2f, "m9 6 6 6-6 6") }
     val Back by lazy { stroke("back", 2.2f, "M19.500 12H5M11 5.500 4.500 12l6.500 6.500") }
     val Check by lazy { stroke("check", 2.2f, "m5 12 5 5 9-10") }
+    /** An empty thin ring: something optional, not turned on. */
+    val Ring by lazy { stroke("ring", 1.5f, circle(12f, 12f, 7.5f)) }
     val Alert by lazy { stroke("alert", 2.2f, "M12 7v6M12 17h.01") }
     val MicOff by lazy { stroke("micOff", 2f, "M3 3l18 18M9 5a3 3 0 0 1 6 1v5M9 9v2a3 3 0 0 0 4 2.8M5.5 11a6.5 6.5 0 0 0 11 4.7M18.5 11v1M12 18v3") }
     val Mic by lazy { stroke("mic", 2f, rect(9f, 3f, 6f, 11f, 3f), "M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21") }

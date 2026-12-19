@@ -31,7 +31,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.phoneuse.app.SettingsStore
 import com.phoneuse.i18n.tr
+import androidx.compose.ui.graphics.vector.ImageVector
 import com.phoneuse.ui.theme.BodyText
+import com.phoneuse.ui.theme.BrandMarks
 import com.phoneuse.ui.theme.PuDialog
 import com.phoneuse.ui.theme.PuIcons
 import com.phoneuse.ui.theme.pu
@@ -125,7 +127,7 @@ internal fun PermissionsPage(
                 list.isEmpty() -> SettingRow(PuIcons.Lock, tr("Nothing stored", "저장된 로그인·키 없음"), sub = tr("No sign-ins, API keys or tokens on this phone", "이 폰에 로그인, API 키, 토큰이 없어요"), anchor = "accounts")
                 else -> list.forEachIndexed { i, cred ->
                     RowDivider(i == 0)
-                    SettingRow(PuIcons.Lock, cred.title, sub = cred.detail, subLines = 1, anchor = if (i == 0) "accounts" else null) {
+                    SettingRow(credentialMark(cred), cred.title, sub = cred.detail, subLines = 1, anchor = if (i == 0) "accounts" else null) {
                         ChipButton(tr("Remove", "삭제"), { removing = cred }, kind = ChipKind.DANGER)
                     }
                 }
@@ -192,9 +194,20 @@ private fun PermissionRow(p: PermissionStatus, first: Boolean, onGrant: (Permiss
     val c = pu
     RowDivider(first)
     Column {
+        // Only Accessibility is needed to run tasks; everything else is optional.
+        val required = p.key == PermissionKey.ACCESSIBILITY
         SettingRow(
-            if (p.granted) PuIcons.Check else PuIcons.Alert, p.title,
-            sub = (if (p.granted) tr("Allowed · ", "허용됨 · ") else if (p.key.optional) tr("Off · ", "꺼짐 · ") else tr("Needed · ", "필요 · ")) + p.purpose,
+            when {
+                p.granted -> PuIcons.Check
+                required -> PuIcons.Alert
+                else -> PuIcons.Ring
+            },
+            p.title,
+            sub = (when {
+                p.granted -> tr("Allowed · ", "허용됨 · ")
+                required -> tr("Needed · ", "필요 · ")
+                else -> tr("Optional · ", "선택 · ")
+            }) + p.purpose,
             subLines = 2, anchor = "perm.${p.key.name}",
         ) {
             if (p.granted) ChipButton(tr("Turn off", "해제"), { onRevoke(p) })
@@ -220,4 +233,13 @@ private fun PermissionRow(p: PermissionStatus, first: Boolean, onGrant: (Permiss
 @Composable
 internal fun StatusDot(on: Boolean) {
     Box(Modifier.size(7.dp).clip(CircleShape).background(if (on) pu.success else pu.accentText))
+}
+
+/** Whose sign-in or key this is, as its mark. */
+private fun credentialMark(cred: StoredCredential): ImageVector = when (cred) {
+    is StoredCredential.Plan, is StoredCredential.Skydive -> BrandMarks.OpenAI
+    is StoredCredential.Key -> providerMark(cred.mode)
+    is StoredCredential.Server -> BrandMarks.Server
+    is StoredCredential.Google -> BrandMarks.Google
+    is StoredCredential.Mcp -> if (cred.name.contains("notion", ignoreCase = true)) BrandMarks.Notion else BrandMarks.Server
 }
