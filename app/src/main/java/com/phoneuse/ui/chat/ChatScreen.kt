@@ -470,7 +470,6 @@ private fun TopBar(
             horizontalArrangement = Arrangement.spacedBy(7.dp),
         ) {
             if (face > 0f) Box(Modifier.graphicsLayer { alpha = face }) { Buddy(28.dp, mood = mood) }
-            if (fast) Icon(PuIcons.Bolt, null, tint = c.accentText, modifier = Modifier.size(13.dp))
             Text(
                 // Blank: nothing is connected yet, and the sheet it opens is the connect flow.
                 if (model.isBlank()) tr("Connect an AI", "AI 연결하기") else modelChipName(model),
