@@ -1,114 +1,45 @@
 /* OpenPhoneUse site. No dependencies, no requests, nothing stored. */
 const $ = (s, el = document) => el.querySelector(s)
 const $$ = (s, el = document) => [...el.querySelectorAll(s)]
-const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
 const press = (group, on) => group.forEach((b) => b.setAttribute('aria-pressed', b === on))
 
-/* ---------- hero: one phone, apps passing through it ---------- */
-const hero = $('.hero')
-if (hero) {
-  const S = JSON.parse($('#strings').textContent)
-  const stage = $('[data-stage]'), finger = $('.finger', stage), dock = $('[data-dock]')
-  const phase = $('[data-phase]'), line = $('[data-line]'), stopBtn = $('[data-stop]'), stopText = $('span', stopBtn)
-  const asks = $$('[data-ask]')
-  const order = asks.map((b) => b.dataset.ask)
-  let scene = order[0], at = 0, state = 'idle', run = 0, touched = false, visible = true
-
-  // Waits that hold while the demo is off screen and end when the run is replaced.
-  const wait = async (ms, id) => {
-    for (let left = ms; left > 0; left -= 100) {
-      await new Promise((r) => setTimeout(r, 100))
-      if (id !== run) throw 'replaced'
-      while (!visible || document.hidden) { await new Promise((r) => setTimeout(r, 200)); if (id !== run) throw 'replaced' }
+/* The original emulator recording stays in the same frame throughout playback. */
+const video = $('#order')
+if (video) {
+  const controls = $('.demo-controls')
+  const button = $('button', controls), seek = $('input', controls), time = $('time', controls)
+  const sync = () => {
+    controls.classList.toggle('playing', !video.paused)
+    $('span', button).textContent = video.ended ? button.dataset.replay : video.paused ? button.dataset.play : button.dataset.pause
+    if (!Number.isFinite(video.duration)) return
+    seek.max = video.duration
+    seek.value = video.currentTime
+    seek.style.setProperty('--played', 100 * video.currentTime / video.duration + '%')
+    const left = Math.round(video.duration - video.currentTime)
+    time.textContent = '0:' + String(left).padStart(2, '0')
+  }
+  const toggle = async () => {
+    if (!video.paused) return video.pause()
+    try {
+      await video.play()
+      const rect = video.getBoundingClientRect()
+      if (rect.bottom > innerHeight || rect.top < $('.top').offsetHeight) {
+        video.scrollIntoView({ block: 'center' })
+      }
+    } catch (error) {
+      if (error.name !== 'AbortError') {
+        controls.hidden = true
+        video.controls = true
+      }
     }
   }
-  const faces = $$('.buddy', stage).filter((f) => !f.closest('.strip'))
-  const say = (p, l, button, rest, mood) => { faces.forEach((f) => { f.dataset.mood = mood }); phase.textContent = p; line.textContent = l; stopText.textContent = button; dock.classList.toggle('rest', rest) }
-  const strip = () => $(`[data-strip=${scene}]`)
-  const show = (n) => {
-    hero.style.setProperty('--step', n)
-    strip().style.setProperty('--at', n)
-    $$('.pane', strip()).forEach((p, i) => p.classList.toggle('now', i === n))
-  }
-  const point = (el, dx = 0) => {
-    const a = stage.getBoundingClientRect(), b = el.getBoundingClientRect()
-    finger.style.transform = `translate(${b.left - a.left + b.width * (.5 + dx)}px, ${b.top - a.top + b.height / 2}px)`
-  }
-  const reset = () => {
-    hero.dataset.scene = scene
-    hero.classList.remove('dusked')
-    $$('[data-strip]').forEach((s) => { s.hidden = s !== strip() })
-    $$('.did', strip()).forEach((e) => e.classList.remove('did'))
-    finger.classList.remove('on', 'tap')
-    press(asks, asks.find((b) => b.dataset.ask === scene))
-  }
-  async function play(from = 0) {
-    const id = ++run
-    state = 'running'
-    if (!from) { reset(); show(0) }
-    try {
-      for (at = from; at < S.plan[scene].length; at++) {
-        const step = S.plan[scene][at]
-        if (step.done) {
-          finger.classList.remove('on')
-          show(step.s); state = 'done'; say(S.done, S.doneLine, S.again, true, 'happy')
-          if (touched || scene === order.at(-1)) return
-          await wait(4200, id)
-          scene = order[order.indexOf(scene) + 1]
-          return void play()
-        }
-        say(step.p, step.l, S.stop, false, at ? 'working' : 'thinking')
-        show(step.s)
-        await wait(at === 0 ? 1900 : 1000, id)
-        const name = step.tap || step.drag || step.look
-        const el = name && $(`.now [data-t=${name}]`, strip())
-        if (!el) continue
-        if (step.look) { finger.classList.remove('on'); el.classList.add('did'); await wait(1500, id); continue }
-        finger.classList.remove('tap')
-        point(el, step.drag ? .2 : 0); finger.classList.add('on')
-        await wait(700, id)
-        finger.classList.add('tap')
-        if (step.drag) { point(el, -.4); await wait(100, id) }
-        el.classList.add('did')
-        if (step.dusk) hero.classList.add('dusked')
-        await wait(1100, id)
-      }
-    } catch (e) { if (e !== 'replaced') throw e }
-  }
-  const choose = (k) => {
-    touched = true; scene = k
-    if (calm) { run++; finish() } else play()
-  }
-  function finish() {
-    reset()
-    $$('[data-t]', strip()).forEach((e) => e.classList.add('did'))
-    if (scene === 'night') hero.classList.add('dusked')
-    at = S.plan[scene].length - 1; state = 'done'
-    show(S.plan[scene][at].s); say(S.done, S.doneLine, S.again, true, 'happy')
-  }
-  asks.forEach((b) => b.addEventListener('click', () => choose(b.dataset.ask)))
-  stopBtn.addEventListener('click', () => {
-    touched = true
-    if (state === 'running') { run++; state = 'stopped'; finger.classList.remove('on'); say(S.stopped, S.stoppedLine, S.go, true, 'idle') }
-    else if (state === 'stopped') play(at)
-    else choose(scene)
-  })
-  new IntersectionObserver(([e]) => { visible = e.isIntersecting }, { threshold: .05 }).observe(stage)
-  if (calm) finish(); else play()
-}
-
-/* ---------- stop ---------- */
-const halt = $('[data-halt]')
-if (halt) {
-  const feed = $('[data-feed]'), note = $('[data-haltstate]')
-  halt.addEventListener('click', () => {
-    const held = feed.classList.toggle('held')
-    halt.setAttribute('aria-pressed', held)
-    $('.buddy', feed).dataset.mood = held ? 'idle' : 'working'
-    $('span', halt).textContent = held ? halt.dataset.on : halt.dataset.off
-    note.textContent = held ? note.dataset.held : note.dataset.run
-  })
-  new IntersectionObserver(([e]) => feed.classList.toggle('offscreen', !e.isIntersecting)).observe(feed)
+  for (const event of ['loadedmetadata', 'play', 'pause', 'ended', 'timeupdate']) video.addEventListener(event, sync)
+  button.addEventListener('click', toggle)
+  video.addEventListener('click', () => { if (!video.controls) toggle() })
+  seek.addEventListener('input', () => { video.currentTime = Number(seek.value) })
+  video.controls = false
+  controls.hidden = false
+  sync()
 }
 
 /* ---------- confirm ---------- */
@@ -131,6 +62,25 @@ $$('[data-answer]').forEach((b) => b.addEventListener('click', () => {
   judge.dataset.mood = { yes: 'happy', no: 'idle' }[answer] || 'asking'
   $(answer ? '.said button' : '.answer .no', card).focus({ preventScroll: true })
 }))
+
+/* Keep the gallery controls in sync with touch and keyboard scrolling. */
+const gallery = $('.shots')
+if (gallery) {
+  const nav = $('.shot-nav'), [prev, next] = $$('button', nav)
+  const slides = [...gallery.children]
+  const offset = (slide) => slide.offsetLeft - slides[0].offsetLeft
+  const update = () => {
+    const index = slides.findLastIndex((slide) => gallery.scrollLeft >= offset(slide) - slide.offsetWidth / 2)
+    prev.disabled = index <= 0
+    next.disabled = index === slides.length - 1
+    $('span', nav).textContent = `${index + 1} / ${slides.length}`
+  }
+  nav.hidden = false
+  prev.onclick = () => gallery.scrollBy({ left: -offset(slides[1]) })
+  next.onclick = () => gallery.scrollBy({ left: offset(slides[1]) })
+  gallery.addEventListener('scroll', update)
+  new ResizeObserver(update).observe(gallery)
+}
 
 /* ---------- models: a wire from the phone to the chosen provider ---------- */
 const map = $('[data-models]')

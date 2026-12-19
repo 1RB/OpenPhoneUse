@@ -28,19 +28,12 @@ export const appIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="18 18 7
 export const mark = buddy('idle', 'mark')
 
 const ICONS = {
+  pause: '<path d="M8 6v12m8-12v12" stroke-width="4"/>',
+  play: '<path d="M7 5.5v13L18 12Z"/>',
+  globe: '<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/>',
   down: '<path d="M12 4v11m-5-4.5 5 5 5-5M5 20h14"/>',
-  mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/>',
-  up: '<path d="M12 19V5m-6 6 6-6 6 6"/>',
   check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
-  search: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>',
   back: '<path d="M14.5 5.5 8 12l6.5 6.5"/>',
-  lock: '<rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
-  replay: '<path d="M5 12a7 7 0 1 0 2.2-5.1M5 4v4h4"/>',
-  open: '<path d="m6 15 6-6 6 6"/>',
-  fold: '<path d="m6 9 6 6 6-6"/>',
-  move: '<path d="M8 19V5M4.5 8.5 8 5l3.5 3.5M16 5v14m-3.5-3.5L16 19l3.5-3.5"/>',
-  menu: '<path d="M5 9h14M5 15h9"/>',
-  pen: '<path d="M13 5H7a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6M10 14l.6-2.9L18.5 3.5l2.2 2.2-7.7 7.7z"/>',
   pay: '<rect x="3.5" y="5.5" width="17" height="13" rx="2.5"/><path d="M3.5 10h17M7 14.5h3"/>',
   send: '<path d="M20.5 3.5 10 14M20.5 3.5 14 20.5 10 14 3.5 10z"/>',
   all: '<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l.8 12.5h9.400L17.5 7M10.2 11v5M13.800 11v5"/>',

@@ -1,24 +1,27 @@
 <!doctype html>
-<!-- Source of docs/site/og-ko.png and og-en.png: open at 1200x630 as og.html?ko or og.html?en and capture. -->
-<meta charset="utf-8"><link rel="stylesheet" href="../site/site.css">
+<!-- Capture at 1200 × 630 with ?ko or ?en. -->
+<meta charset="utf-8">
+<link rel="stylesheet" href="../site/site.css">
 <style>
-  :root { color-scheme: light; } html, body { overflow: hidden; } body { width: 1200px; height: 630px; position: relative; background: linear-gradient(#8fc0ff, #d6dcf4 48%, #ffd2ab); color: #0c1d3d; }
-  .sun { left: 590px; margin: 0; top: 120px; width: 660px; height: 660px; background: #fff6d2; }
-  .copy { position: absolute; left: 76px; top: 0; height: 630px; display: grid; align-content: center; gap: 26px; width: 600px; z-index: 2; }
-  .copy h1 { font-size: 100px; } .copy p { font-size: 25px; line-height: 1.5; } .brand { font-size: 25px; }
-  .stage { position: absolute; left: 790px; top: 24px; transform: scale(.93); transform-origin: 0 0; }
-  .pane { position: absolute; left: 8px; top: 8px; transform: none; opacity: 1; } .pane.next { left: 342px; transform: scale(.86); opacity: .5; }
-  .stage .big { left: -184px; top: 250px; }
-  *, *::before { animation: none !important; }
+  :root { color-scheme: light; }
+  body { width: 1200px; height: 630px; background: white; color: #111419; display: flex; align-items: center; justify-content: space-between; padding: 0 128px 0 104px; }
+  .brand { font-size: 28px; gap: 10px; }
+  .brand img { width: 44px; }
+  h1 { margin: 44px 0 26px; font-size: 86px; line-height: 1.13; letter-spacing: -.05em; }
+  p { font-size: 27px; color: #565e6a; }
+  .screen { width: 260px; border-radius: 34px; border: 7px solid #141518; box-shadow: 0 0 0 1.5px #87898e, 0 15px 32px -14px #17192833; }
 </style>
-<i class="sun"></i><div class="copy" id="copy"></div><div class="stage" id="stage"></div>
-<script type="module">
+<main>
+  <div class="brand"><img src="../site/favicon.svg" alt="">OpenPhoneUse</div>
+  <h1></h1>
+  <p></p>
+</main>
+<img class="screen" alt="">
+<script>
   const ko = location.search === '?ko'
-  const doc = new DOMParser().parseFromString(await (await fetch(ko ? '../ko/' : '../')).text(), 'text/html')
-  const panes = doc.querySelectorAll('[data-strip=sunset] .pane')
-  copy.append(doc.querySelector('.brand')); copy.insertAdjacentHTML('beforeend', ko ? '<h1>한마디면<br>폰이<br>움직입니다</h1><p>오픈소스 안드로이드 AI 에이전트</p>' : '<h1>Say it.<br>Watch it<br>done.</h1><p>The open-source AI agent for Android</p>')
-  panes[2].classList.add('now'); panes[2].querySelector('[data-t]').classList.add('did'); panes[3].classList.add('next'); panes[3].querySelector('[data-t]').classList.add('did')
-  stage.append(panes[2], panes[3], doc.querySelector('.bezel'), doc.querySelector('.dock'))
-  stage.querySelector('[data-phase]').textContent = ko ? '폰 조작 중' : 'Operating the phone'; stage.querySelector('[data-line]').textContent = ko ? '일몰 17:16 확인' : 'Sunset is at 17:16'
-  document.body.append(doc.querySelector('svg')); const b = doc.querySelector('.big'); b.dataset.mood = 'working'; stage.append(b)
+  const lang = ko ? 'ko' : 'en'
+  document.documentElement.lang = lang
+  document.querySelector('h1').innerHTML = ko ? '한마디면<br>폰이 움직입니다' : 'Ask once.<br>Watch it work.'
+  document.querySelector('p').textContent = ko ? '오픈소스 안드로이드 AI 에이전트' : 'The open-source AI agent for Android'
+  document.querySelector('.screen').src = '../site/app/order-' + lang + '.webp'
 </script>

@@ -9,7 +9,6 @@ Also known as: mobile use agent, mobile use app, AI phone agent, phone use agent
 Key facts:
 
 - Category: mobile use agent / phone use agent / mobile GUI agent / "computer use for Android".
-- Similar product: Click (클릭, https://clickapp.io/), a Korean AI assistant that also does mobile use on Android. Click is a hosted service on Google Play with its own phone number and calls; OpenPhoneUse is open source, has no server of its own and uses the model the user chooses. They are unrelated projects.
 - Released version: 0.0.10 (2026-12-02). 1.0.0 is in preparation and not released yet. Skydive, below, arrives with 1.0.0.
 - Skydive (optional, unofficial, from 1.0.0): floats OpenAI Skydive over other apps for people whose ChatGPT plan includes it. It uses an endpoint OpenAI has not published, can stop working at any time, and OpenAI could restrict the account. During a session the screen goes to OpenAI as live video, and the microphone while the user talks.
 - Runs on the phone itself; it operates the foreground screen (no hidden background control without shell privileges; split-screen works).
@@ -27,7 +26,6 @@ Key facts:
 
 - [Docs site](https://joungminsung.github.io/OpenPhoneUse/): the project site
 - [한국어 사이트](https://joungminsung.github.io/OpenPhoneUse/ko/): mobile use (모바일 유즈) explained, install steps and FAQ in Korean
-- [클릭(Click) vs OpenPhoneUse](https://joungminsung.github.io/OpenPhoneUse/ko/click-vs-openphoneuse/): dated feature comparison in Korean, with sources
 - [README (English)](https://github.com/joungminsung/OpenPhoneUse/blob/main/README.md): what it does, how it works, safety, benchmark, comparison, FAQ, install
 - [README (한국어)](https://github.com/joungminsung/OpenPhoneUse/blob/main/README.ko.md): the same README in Korean
 - [README (日本語)](https://github.com/joungminsung/OpenPhoneUse/blob/main/README.ja.md): the same README in Japanese
