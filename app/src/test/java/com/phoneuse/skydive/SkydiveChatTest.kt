@@ -119,7 +119,7 @@ class SkydiveChatTest {
         val reply = s.stored().last()
         assertEquals(listOf("날씨 열어줘", "맑아요"), s.stored().map { it.text })
         assertEquals(listOf("tap (1, 2)"), reply.steps.map { it.text })
-        assertEquals("끝", reply.extras.notice)
+        assertNull("a finished session leaves no note", reply.extras.notice)
         // The reply repeats what was on screen: later runs must not take it for the user's words.
         assertTrue(s.repo.thirdPartySeen(id))
     }
@@ -166,7 +166,7 @@ class SkydiveChatTest {
         s.session.finish("답 없음")
         advanceUntilIdle()
         assertEquals(id, s.vm.current.value)
-        assertEquals(listOf("하나", "답", "둘", "답 없음"), s.stored().map { it.text })
+        assertEquals(listOf("하나", "답", "둘", "다 했어요."), s.stored().map { it.text })
     }
 
     @Test

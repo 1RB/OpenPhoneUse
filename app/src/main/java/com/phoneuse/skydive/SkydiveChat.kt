@@ -149,8 +149,10 @@ internal class SkydiveChat(
     /** The last reply: what Skydive said with how the session ended under it, or only how it ended. */
     private suspend fun storeEnd(id: Long, end: SessionResult) {
         val replies = end.replies.drop(storedReplies)
-        val text = replies.joinToString("\n\n").ifBlank { end.summary }
-        storeReply(id, text, logs(end.steps.drop(storedSteps)), end.summary.takeIf { replies.isNotEmpty() })
+        // A finished session needs no note: the reply and its steps say it. Only a failure keeps its reason.
+        val done = end.outcome == SessionOutcome.COMPLETED
+        val text = replies.joinToString("\n\n").ifBlank { if (done) tr("Done.", "다 했어요.") else end.summary }
+        storeReply(id, text, logs(end.steps.drop(storedSteps)), end.summary.takeIf { replies.isNotEmpty() && !done })
     }
 
     /** Skydive repeats what it read on screen, so later runs of this conversation must treat it as third-party text. */

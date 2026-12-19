@@ -355,7 +355,7 @@ private fun AssistantMessage(
     // Web search: the cited pages and reported queries open from under the answer; a bare count is a plain line.
     val search = remember(m.extras, m.cards) { searchSummary(m.extras, m.cards) }
     if (search.hasDetails) SourcesButton(search, onCardAction) else if (search.count > 0) SearchLine(search)
-    m.extras.notice?.takeIf { it.isNotBlank() }?.let { NoticeLine(it) }
+    m.extras.notice?.takeIf { it.isNotBlank() && !endedNote(it) }?.let { NoticeLine(it) }
 }
 
 /** What the answer drew on from memory, in one quiet line that opens the memory screen. */
@@ -436,6 +436,11 @@ private fun MemoryLine(title: String, text: String, struck: Boolean, action: Str
     }
 }
 
+/** "세션을 끝냈어요. 폰 조작 N번." stored by earlier versions after a finished Skydive session: no longer shown. */
+private fun endedNote(text: String) =
+    text.startsWith("세션을 끝냈어요") || text.startsWith("Skydive가 세션을 끝냈어요") || text.startsWith("마쳤어요 · ") ||
+        text.startsWith("Session ended after") || text.startsWith("Skydive ended the session") || text.startsWith("Done after")
+
 /** A one-line note stored with a reply by an earlier version (fast mode was turned off near the usage limit). */
 @Composable
 private fun NoticeLine(text: String) {
@@ -462,14 +467,15 @@ private fun StepsPanel(steps: List<StepLog>, live: Boolean, diagnostics: Boolean
         onClickLabel = if (open) tr("Collapse steps", "단계 접기") else tr("Expand steps", "단계 펼치기"),
     ) { open = !open }
     Column(
-        (if (live || open) Modifier.fillMaxWidth().padding(end = BubbleInset).clip(shape).background(c.agentBubble) else Modifier.clip(shape))
-            .animateContentSize(spring(dampingRatio = 0.9f, stiffness = 500f)),
+        // Only the live panel has a fill; opening finished steps just unrolls the list under the same line.
+        (if (live) Modifier.fillMaxWidth().padding(end = BubbleInset).clip(shape).background(c.agentBubble) else Modifier.fillMaxWidth().padding(end = BubbleInset))
+            .animateContentSize(spring(dampingRatio = 1f, stiffness = 400f)),
     ) {
         Row(
-            (if (live || open) Modifier.fillMaxWidth() else Modifier)
+            (if (live) Modifier.fillMaxWidth() else Modifier.clip(RoundedCornerShape(16.dp)))
                 .then(toggle)
-                .heightIn(min = if (live) 64.dp else 48.dp)
-                .padding(start = if (live || open) 18.dp else 4.dp, end = if (live || open) 16.dp else 12.dp, top = 8.dp, bottom = 8.dp),
+                .heightIn(min = if (live) 64.dp else 44.dp)
+                .padding(start = if (live) 18.dp else 4.dp, end = if (live) 16.dp else 10.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (live) {
@@ -482,13 +488,13 @@ private fun StepsPanel(steps: List<StepLog>, live: Boolean, diagnostics: Boolean
                 CheckDot()
                 Text(
                     tr("${steps.size} step${if (steps.size == 1) "" else "s"}", "작업 ${steps.size}단계"),
-                    Modifier.padding(horizontal = 8.dp).then(if (open) Modifier.weight(1f) else Modifier),
+                    Modifier.padding(horizontal = 8.dp),
                     fontSize = 14.5.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium, color = c.textSub,
                 )
             }
             Icon(if (open) PuIcons.ChevronUp else PuIcons.ChevronDown, null, tint = c.textSub, modifier = Modifier.size(15.dp))
         }
-        if (open) StepLines(steps, live, diagnostics, Modifier.padding(start = 18.dp, end = 18.dp, bottom = 10.dp))
+        if (open) StepLines(steps, live, diagnostics, Modifier.padding(start = if (live) 18.dp else 4.dp, end = 18.dp, bottom = 10.dp))
     }
 }
 
