@@ -1,5 +1,7 @@
 package com.phoneuse.ui.settings
 
+import com.phoneuse.ui.theme.BrandMarks
+import androidx.compose.ui.graphics.vector.ImageVector
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
@@ -282,20 +284,28 @@ internal fun ProviderHeader(menu: ProviderMenu, modifier: Modifier = Modifier) {
     }
 }
 
-/** The small square mark of a provider: its first letter, dark while it is the one in use. */
+/** A provider's own mark; a server of your own gets the neutral server one. */
+internal fun providerMark(mode: AuthMode): ImageVector = when (mode) {
+    AuthMode.CHATGPT, AuthMode.API_KEY -> BrandMarks.OpenAI
+    AuthMode.CLAUDE -> BrandMarks.Claude
+    AuthMode.GEMINI -> BrandMarks.Gemini
+    AuthMode.GROK -> BrandMarks.Grok
+    AuthMode.COMPATIBLE -> BrandMarks.Server
+}
+
+/** The small square mark of a provider: its own simple mark, dark while it is the one in use. */
 @Composable
-internal fun ProviderMark(mode: AuthMode, on: Boolean, small: Boolean = false) {
+internal fun ProviderMark(mode: AuthMode, on: Boolean, small: Boolean = false) = MarkTile(providerMark(mode), on, small)
+
+/** A mark in a small rounded square, dark while [on]. */
+@Composable
+internal fun MarkTile(mark: ImageVector, on: Boolean, small: Boolean = false) {
     val c = pu
     val size = if (small) 26.dp else 30.dp
     Box(
         Modifier.size(size).clip(RoundedCornerShape(size * 0.32f)).background(if (on) c.primary else c.segmentBg),
         contentAlignment = Alignment.Center,
     ) {
-        val letter = when (mode) {
-            AuthMode.COMPATIBLE -> "+"
-            AuthMode.API_KEY -> "AI"
-            else -> providerName(mode).take(1)
-        }
-        Text(letter, fontSize = if (letter.length > 1) 10.sp else if (small) 12.5.sp else 14.sp, fontWeight = FontWeight.Bold, color = if (on) c.onPrimary else c.text)
+        Icon(mark, null, tint = if (on) c.onPrimary else c.text, modifier = Modifier.size(size * 0.6f))
     }
 }
