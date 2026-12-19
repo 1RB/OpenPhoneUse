@@ -321,7 +321,9 @@ class ChatViewModel(
             else -> {
                 // The user sees one conversation. Underneath, work is kept in topics: the latest one continues
                 // while it is fresh, and after a pause a new one starts on its own.
-                val target = TopicChoice.target(_current.value, conversations.value, System.currentTimeMillis())
+                // A new topic asked for in code (Today, a routine's own sentence) stays new.
+                val target = if (freshTopic) null else TopicChoice.target(_current.value, conversations.value, System.currentTimeMillis())
+                freshTopic = false
                 if (target != _current.value) {
                     following.value = false
                     sentTo = null
@@ -377,7 +379,11 @@ class ChatViewModel(
 
     fun stop() = runner.stop()
 
+    /** Set by [newChat]: the next message starts a topic of its own instead of joining a fresh one. */
+    private var freshTopic = false
+
     fun newChat() {
+        freshTopic = true
         following.value = false
         sentTo = null
         showTimeline()
@@ -385,6 +391,7 @@ class ChatViewModel(
     }
 
     fun select(id: Long, detail: Boolean = true) {
+        freshTopic = false
         _view.value = if (detail) ChatView.TOPIC else ChatView.TIMELINE
         following.value = false
         sentTo = null
