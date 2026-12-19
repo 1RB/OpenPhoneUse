@@ -1,5 +1,8 @@
 package com.phoneuse.skydive.bubble
 
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.foundation.layout.height
+import androidx.compose.runtime.getValue
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.spring
@@ -124,10 +127,10 @@ private fun FromOrb(what: String, side: OrbSide, content: @Composable () -> Unit
 
 /** Plainly rounded, with the corner at the orb drawn in: it is the orb that speaks. */
 private fun speechShape(side: OrbSide): Shape = androidx.compose.foundation.shape.AbsoluteRoundedCornerShape(
-    topLeft = if (!side.right && !side.bottom) 4.dp else 16.dp,
-    topRight = if (side.right && !side.bottom) 4.dp else 16.dp,
-    bottomRight = if (side.right && side.bottom) 4.dp else 16.dp,
-    bottomLeft = if (!side.right && side.bottom) 4.dp else 16.dp,
+    topLeft = if (!side.right && !side.bottom) 6.dp else 22.dp,
+    topRight = if (side.right && !side.bottom) 6.dp else 22.dp,
+    bottomRight = if (side.right && side.bottom) 6.dp else 22.dp,
+    bottomLeft = if (!side.right && side.bottom) 6.dp else 22.dp,
 )
 
 /**
@@ -139,7 +142,8 @@ private fun Modifier.flat(shape: Shape): Modifier =
     if (pu.dark) {
         border(1.dp, pu.line, shape)
     } else {
-        dropShadow(shape, Shadow(radius = 6.dp, color = Color(0xFF0B0C0F).copy(alpha = 0.10f), offset = DpOffset(0.dp, 2.dp))).border(1.dp, pu.line, shape)
+        dropShadow(shape, Shadow(radius = 18.dp, color = Color(0xFF1D1834).copy(alpha = 0.10f), offset = DpOffset(0.dp, 4.dp)))
+            .dropShadow(shape, Shadow(radius = 3.dp, color = Color(0xFF19172A).copy(alpha = 0.06f), offset = DpOffset(0.dp, 1.dp)))
     }
 
 @Composable
@@ -178,7 +182,7 @@ private fun ConfirmCard(card: DockCard.Confirm, direction: LayoutDirection, widt
     val lines = card.summary.split('\n', limit = 2)
     CompositionLocalProvider(LocalLayoutDirection provides direction) {
         Column(
-            Modifier.padding(vertical = 4.dp).width(width).flat(shape).clip(shape).background(c.surface).padding(12.dp),
+            Modifier.padding(vertical = 4.dp).width(width).flat(shape).clip(shape).background(c.surface).padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Column(Modifier.heightIn(max = 280.dp).verticalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -186,7 +190,7 @@ private fun ConfirmCard(card: DockCard.Confirm, direction: LayoutDirection, widt
                 lines.getOrNull(1)?.let { Text(it, style = Reading.copy(fontSize = 14.sp, lineHeight = 20.sp), color = c.textSub) }
             }
             ButtonPair {
-                PuButton(tr("Cancel", "취소"), { onAnswer(OverlayUserGate.CONFIRM_NO) }, Modifier.weight(1f), ButtonKind.OUTLINE, height = 44.dp)
+                SoftButton(tr("Cancel", "취소"), Modifier.weight(1f)) { onAnswer(OverlayUserGate.CONFIRM_NO) }
                 PuButton(tr("Go ahead", "진행"), { onAnswer(OverlayUserGate.CONFIRM_YES) }, Modifier.weight(1f), height = 44.dp)
             }
         }
@@ -196,26 +200,32 @@ private fun ConfirmCard(card: DockCard.Confirm, direction: LayoutDirection, widt
 @Composable
 private fun Panel(state: BubbleState, direction: LayoutDirection, width: Dp, maxHeight: Dp, input: BubbleInput, orb: @Composable (Dp) -> Unit) {
     val c = pu
-    val shape = RoundedCornerShape(20.dp)
+    val shape = RoundedCornerShape(24.dp)
     Column(
-        Modifier.width(width).flat(shape).clip(shape).background(c.surface).padding(10.dp),
+        Modifier.width(width).flat(shape).clip(shape).background(c.surface).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            orb(52.dp)
+            orb(44.dp)
             CompositionLocalProvider(LocalLayoutDirection provides direction) {
                 Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                     Text("Skydive", Modifier.semantics { heading() }, fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold, color = c.text)
-                    if (state.running) {
-                        Text(state.status, fontSize = 13.sp, lineHeight = 18.sp, color = c.textSub, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    when {
+                        state.voice -> Text(tr("Listening", "듣고 있어요"), fontSize = 13.sp, lineHeight = 18.sp, color = c.textSub, maxLines = 1)
+                        state.running -> Text(state.status, fontSize = 13.sp, lineHeight = 18.sp, color = c.textSub, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
+            if (state.voice) Wave(Modifier.padding(end = 8.dp))
             if (state.running) {
                 Box(
-                    Modifier.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button, onClick = input.onStop).heightIn(min = 44.dp).padding(horizontal = 12.dp),
+                    Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .clickable(role = Role.Button, onClick = input.onStop)
+                        .semantics { contentDescription = tr("Stop", "중단") },
                     contentAlignment = Alignment.Center,
-                ) { Text(tr("Stop", "중단"), fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium, color = c.danger) }
+                ) { Box(Modifier.size(13.dp).clip(RoundedCornerShape(3.dp)).background(c.text)) }
             }
             IconBtn(PuIcons.Close, tr("Close Skydive", "Skydive 닫기"), input.onClose, tint = c.textSub, iconSize = 20.dp)
         }
@@ -240,7 +250,7 @@ private fun Talk(talk: List<TalkLine>, maxHeight: Dp) {
             val c = pu
             when (line.from) {
                 TalkLine.From.USER -> Box(Modifier.fillMaxWidth().padding(start = 44.dp), contentAlignment = Alignment.CenterEnd) {
-                    Text(line.text, Modifier.clip(UserShape).background(c.sunken).padding(horizontal = 14.dp, vertical = 9.dp), style = Reading, color = c.text)
+                    Text(line.text, Modifier.clip(UserShape).background(c.accentSoft).padding(horizontal = 14.dp, vertical = 9.dp), style = Reading, color = c.text)
                 }
                 // Skydive's own words need no box: a transcript, not a row of chat bubbles.
                 TalkLine.From.SKYDIVE ->
@@ -257,9 +267,9 @@ private fun Talk(talk: List<TalkLine>, maxHeight: Dp) {
 @Composable
 private fun Composer(voice: Boolean, input: BubbleInput) {
     val c = pu
-    val hint = if (voice) tr("Listening", "듣는 중") else tr("Message", "메시지")
+    val hint = if (voice) tr("Listening", "듣고 있어요") else tr("What should I do?", "무엇을 할까요?")
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.sunken).padding(4.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(c.bubble).padding(4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.weight(1f).padding(start = 14.dp, end = 8.dp, top = 9.dp, bottom = 9.dp)) {
@@ -279,15 +289,15 @@ private fun Composer(voice: Boolean, input: BubbleInput) {
                 Modifier
                     .size(44.dp)
                     .clip(CircleShape)
-                    .background(if (voice) c.accent else Color.Transparent)
+                    .background(c.primary)
                     .clickable(role = Role.Button, onClick = input.onVoice)
                     .semantics { contentDescription = if (voice) tr("Stop listening", "듣기 끝내기") else tr("Talk", "말하기") },
                 contentAlignment = Alignment.Center,
             ) {
                 if (voice) {
-                    Box(Modifier.size(14.dp).clip(RoundedCornerShape(4.dp)).background(c.onAccent))
+                    Box(Modifier.size(14.dp).clip(RoundedCornerShape(4.dp)).background(c.onPrimary))
                 } else {
-                    Icon(PuIcons.Mic, null, tint = c.textSub, modifier = Modifier.size(22.dp))
+                    Icon(PuIcons.Mic, null, tint = c.onPrimary, modifier = Modifier.size(20.dp))
                 }
             }
         } else {
@@ -306,7 +316,33 @@ private fun Link(label: String, onClick: () -> Unit) {
     }
 }
 
-private val UserShape = RoundedCornerShape(14.dp)
+private val UserShape = RoundedCornerShape(18.dp)
+
+/** A soft grey button: the quiet half of a pair. */
+@Composable
+private fun SoftButton(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Box(
+        modifier.height(44.dp).clip(CircleShape).background(pu.bubble).clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { Text(label, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, color = pu.text) }
+}
+
+/** Bars that rise and fall while Skydive is listening. */
+@Composable
+private fun Wave(modifier: Modifier = Modifier) {
+    val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "wave")
+    val phase by t.animateFloat(0f, 6.2832f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(900, easing = androidx.compose.animation.core.LinearEasing)), label = "phase")
+    val color = pu.accent
+    androidx.compose.foundation.Canvas(modifier.size(46.dp, 22.dp).semantics { contentDescription = tr("Listening", "듣고 있어요") }) {
+        val n = 9
+        val gap = size.width / n
+        for (i in 0 until n) {
+            val h = size.height * (0.28f + 0.72f * ((kotlin.math.sin(phase + i * 0.9f).toFloat() + 1f) / 2f))
+            val x = gap * (i + 0.5f)
+            drawLine(color, androidx.compose.ui.geometry.Offset(x, (size.height - h) / 2), androidx.compose.ui.geometry.Offset(x, (size.height + h) / 2), 2.4.dp.toPx(), androidx.compose.ui.graphics.StrokeCap.Round)
+        }
+    }
+}
 
 internal val ORB = 60.dp
 

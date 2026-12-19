@@ -1,5 +1,7 @@
 package com.phoneuse.ui.chat
 
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
@@ -258,22 +260,22 @@ fun ChatScreen(
                         onCardPrompt = { text ->
                             if (!vm.sendCardPrompt(text, current)) Toast.makeText(context, tr("You can do that when the current task finishes", "지금 작업이 끝나면 할 수 있어요"), Toast.LENGTH_SHORT).show()
                         },
-                        topPadding = if (progress) 12.dp else inset + BAR_HEIGHT + 52.dp,
+                        topPadding = if (progress) 12.dp else inset + BAR_HEIGHT + if (current != null) 44.dp else 8.dp,
                     )
                 }
                 if (!progress) {
                     // Messages fade out under the bar.
                     Box(
-                        Modifier.fillMaxWidth().height(inset + BAR_HEIGHT).graphicsLayer { alpha = if (home) 0f else 1f }
+                        Modifier.fillMaxWidth().height(inset + BAR_HEIGHT + if (current != null) 40.dp else 0.dp).graphicsLayer { alpha = if (home) 0f else 1f }
                             .background(Brush.verticalGradient(0f to c.bg, 0.9f to c.bg, 1f to c.bg.copy(alpha = 0f))),
                     )
                     AgentPresence(home, mood, large, largeTop, inset, level = hearing?.level ?: 0f)
-                    TopBar(home, model, fast, showMenuButton, onMenu, onModelChip, onSkydive, onNewChat, Modifier.padding(top = inset))
+                    TopBar(home, mood, model, fast, showMenuButton, onMenu, onModelChip, onNewChat, Modifier.padding(top = inset))
                     if (!home && current != null && timeline.messages.isNotEmpty()) {
                         TimelineHeader(
                             current, titles[current].orEmpty(), detail,
                             onTimeline = { vm.showTimeline() }, onTopic = { id -> vm.select(id) },
-                            Modifier.padding(top = inset + BAR_HEIGHT - 4.dp),
+                            Modifier.padding(top = inset + BAR_HEIGHT),
                         )
                     }
                 }
@@ -340,6 +342,7 @@ fun ChatScreen(
                     onAttach = { attachOpen = !attachOpen },
                     hasAttachments = pending.isNotEmpty(),
                     onHearing = { hearing = it },
+                    onSkydive = onSkydive?.takeIf { !runningHere && card == null },
                 )
             }
         }
@@ -376,9 +379,9 @@ private fun TimelineHeader(
 }
 
 /** Height of the floating top bar, under the status bar. */
-private val BAR_HEIGHT = 104.dp
+private val BAR_HEIGHT = 60.dp
 
-private val SMALL_AGENT = 56.dp
+private val SMALL_AGENT = 28.dp
 
 private val TopInsets: WindowInsets
     @Composable get() = WindowInsets.statusBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Top)
@@ -426,7 +429,9 @@ private fun AgentPresence(home: Boolean, mood: BuddyMood, large: Dp, largeTop: D
     val p by animateFloatAsState(if (home) 0f else 1f, spring(dampingRatio = 0.78f, stiffness = 170f), label = "agentPlace")
     val size = large + (SMALL_AGENT - large) * p
     val top = largeTop + (inset + 4.dp - largeTop) * p
-    Box(Modifier.fillMaxWidth().padding(top = top.coerceAtLeast(0.dp)), contentAlignment = Alignment.TopCenter) {
+    if (p >= 0.99f) return
+    // Hands over to the small face in the bar as it arrives there.
+    Box(Modifier.fillMaxWidth().padding(top = top.coerceAtLeast(0.dp)).graphicsLayer { alpha = 1f - p }, contentAlignment = Alignment.TopCenter) {
         Buddy(size.coerceAtLeast(24.dp), mood = mood, level = level)
     }
 }
@@ -434,75 +439,69 @@ private fun AgentPresence(home: Boolean, mood: BuddyMood, large: Dp, largeTop: D
 @Composable
 private fun TopBar(
     home: Boolean,
+    mood: BuddyMood,
     model: String,
     fast: Boolean,
     showMenuButton: Boolean,
     onMenu: () -> Unit,
     onModelChip: () -> Unit,
-    onSkydive: (() -> Unit)?,
     onNewChat: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val c = pu
-    Box(modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp)) {
-        Row(Modifier.align(Alignment.TopStart), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (showMenuButton) RoundBtn(PuIcons.Menu, tr("Conversations", "대화 목록"), onMenu)
-            val pill = RoundedCornerShape(24.dp)
-            Box(Modifier.heightIn(min = 48.dp).floating(pill).clip(pill).background(c.surface), contentAlignment = Alignment.Center) {
-                com.phoneuse.live.LiveButton()
-            }
+    var menu by remember { mutableStateOf(false) }
+    var live by remember { mutableStateOf(false) }
+    // A flat bar: past conversations, the agent and its model in the middle, the rest behind "⋯".
+    Box(modifier.fillMaxWidth().height(BAR_HEIGHT).padding(horizontal = 8.dp)) {
+        if (showMenuButton) IconBtn(PuIcons.History, tr("Conversations", "대화 목록"), onMenu, Modifier.align(Alignment.CenterStart))
+        // While the chat is empty the large agent stands below with the model under it.
+        val drop by animateDpAsState(if (home) 4.dp else 0.dp, spring(dampingRatio = 0.8f, stiffness = 260f), label = "modelDrop")
+        val face by animateFloatAsState(if (home) 0f else 1f, tween(220), label = "barFace")
+        Row(
+            Modifier
+                .align(Alignment.Center)
+                .padding(horizontal = 56.dp)
+                .offset(y = drop)
+                .heightIn(min = 44.dp)
+                .clip(RoundedCornerShape(22.dp))
+                .clickable(role = Role.Button, onClick = onModelChip)
+                .semantics { contentDescription = tr("Model: ${modelDisplayName(model)}${if (fast) ", fast mode" else ""}. Change", "모델: ${modelDisplayName(model)}${if (fast) ", 빠른 모드" else ""}. 바꾸기") }
+                .padding(horizontal = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
+        ) {
+            if (face > 0f) Box(Modifier.graphicsLayer { alpha = face }) { Buddy(28.dp, mood = mood) }
+            if (fast) Icon(PuIcons.Bolt, null, tint = c.accentText, modifier = Modifier.size(13.dp))
+            Text(
+                modelChipName(model),
+                fontSize = 17.sp,
+                lineHeight = 22.sp,
+                fontWeight = FontWeight.Bold,
+                color = c.text,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            Icon(PuIcons.ChevronDown, null, tint = c.textSub, modifier = Modifier.size(14.dp))
         }
-        // The model under the agent's face; alone at the top while the face is down on the page.
-        val drop by animateDpAsState(if (home) 4.dp else 47.dp, spring(dampingRatio = 0.8f, stiffness = 260f), label = "modelDrop")
-        Box(Modifier.align(Alignment.TopCenter).padding(horizontal = 104.dp).offset(y = drop)) {
-            Row(
-                Modifier
-                    .heightIn(min = 40.dp)
-                    .clip(RoundedCornerShape(20.dp))
-                    .clickable(role = Role.Button, onClick = onModelChip)
-                    .semantics { contentDescription = tr("Model: ${modelDisplayName(model)}${if (fast) ", fast mode" else ""}. Change", "모델: ${modelDisplayName(model)}${if (fast) ", 빠른 모드" else ""}. 바꾸기") }
-                    .padding(horizontal = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
-            ) {
-                if (fast) Icon(PuIcons.Bolt, null, tint = c.accentText, modifier = Modifier.size(13.dp))
-                Text(
-                    modelChipName(model),
-                    fontSize = 14.sp,
-                    lineHeight = 18.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = c.text,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
+        Box(Modifier.align(Alignment.CenterEnd)) {
+            IconBtn(PuIcons.More, tr("More", "더 보기"), { menu = true })
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = c.surface, shape = RoundedCornerShape(20.dp)) {
+                // An empty chat is already new.
+                if (!home) DropdownMenuItem(
+                    text = { Text(tr("New topic", "새 주제"), color = c.text) },
+                    leadingIcon = { Icon(PuIcons.Compose, null, tint = c.text, modifier = Modifier.size(20.dp)) },
+                    onClick = { menu = false; onNewChat() },
                 )
-                Icon(PuIcons.ChevronDown, null, tint = c.textSub, modifier = Modifier.size(13.dp))
+                DropdownMenuItem(
+                    text = { Text("Gemini Live", color = c.text) },
+                    leadingIcon = { Icon(PuIcons.Mic, null, tint = c.text, modifier = Modifier.size(20.dp)) },
+                    onClick = { menu = false; live = true },
+                )
             }
         }
-        val shape = RoundedCornerShape(24.dp)
-        Row(Modifier.align(Alignment.TopEnd).floating(shape).clip(shape).background(c.surface)) {
-            if (onSkydive != null) SkydiveButton(onSkydive)
-            // An empty chat is already new.
-            if (!home) IconBtn(PuIcons.Compose, tr("New topic", "새 주제"), onNewChat)
-        }
     }
-}
-
-@Composable
-private fun SkydiveButton(onClick: () -> Unit) {
-    // Named: the robot alone read as the assistant on this page, not as the one that floats over other apps.
-    Row(
-        Modifier
-            .heightIn(min = 48.dp)
-            .clip(RoundedCornerShape(24.dp))
-            .clickable(role = Role.Button, onClickLabel = tr("Open Skydive", "Skydive 열기"), onClick = onClick)
-            .padding(start = 10.dp, end = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Buddy(26.dp, tone = BuddyTone.SKY)
-        Text("Skydive", fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, color = pu.text)
-    }
+    if (live) com.phoneuse.live.LiveDialog { live = false }
 }
 
 /** In a small window beside the app being operated: who is working and the way to stop it, in place of the top bar. */

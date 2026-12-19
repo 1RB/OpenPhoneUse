@@ -20,6 +20,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
@@ -65,11 +66,12 @@ private fun InkStroke(stroke: InkItem.Stroke) {
     val measure = remember(path) { PathMeasure().apply { setPath(path, false) } }
     val drawn = remember(stroke) { Animatable(if (stroke.erase) 1f else 0f) }
     LaunchedEffect(stroke) {
+        // Traced like a pen: about half a second, a little longer for a long line.
         val screens = measure.length / with(density) { 400.dp.toPx() }
-        drawn.animateTo(1f, tween((180 + 260 * screens).toInt().coerceAtMost(520), easing = FastOutSlowInEasing))
+        drawn.animateTo(1f, tween((420 + 160 * screens).toInt().coerceAtMost(650), easing = FastOutSlowInEasing))
     }
     val color = Color(stroke.color)
-    val casing = if (color.luminance() < 0.12f) Color.White.copy(alpha = 0.45f) else Color(0xFF0B0C0F).copy(alpha = 0.16f)
+    val casing = if (color.luminance() < 0.12f) Color.White.copy(alpha = 0.7f) else Color(0xFF0B0C0F).copy(alpha = 0.16f)
     Canvas(Modifier.fillMaxSize()) {
         if (stroke.erase) {
             drawPath(path, Color.Black, style = line(stroke.width), blendMode = BlendMode.Clear)
@@ -115,9 +117,28 @@ private fun Callouts(callouts: List<InkItem.Callout>, drawn: List<InkItem.Stroke
             val from = callout.anchor
             val to = box.nearest(from)
             if (InkGeometry.distance(from, to) < 6.dp.toPx()) continue
+            // A hand-drawn leader: a slight curve from the words, ending in an arrowhead at the thing.
             val color = Color(callout.color)
-            drawLine(color, from.offset(), to.offset(), 1.5.dp.toPx(), StrokeCap.Round)
-            drawCircle(color, 3.dp.toPx(), from.offset())
+            val a = to.offset()
+            val b = from.offset()
+            val mid = (a + b) / 2f
+            val d = b - a
+            val bend = Offset(-d.y, d.x) * 0.18f
+            val ctrl = mid + bend
+            val leader = Path().apply { moveTo(a.x, a.y); quadraticTo(ctrl.x, ctrl.y, b.x, b.y) }
+            val edge = Color.White.copy(alpha = 0.7f)
+            drawPath(leader, edge, style = line(2.5.dp.toPx() + 2.dp.toPx()))
+            drawPath(leader, color, style = line(2.5.dp.toPx()))
+            val dir = (b - ctrl).let { it / maxOf(it.getDistance(), 1f) }
+            val side = Offset(-dir.y, dir.x)
+            val head = 9.dp.toPx()
+            val arrow = Path().apply {
+                val l = b - dir * head + side * (head * 0.6f)
+                val r = b - dir * head - side * (head * 0.6f)
+                moveTo(l.x, l.y); lineTo(b.x, b.y); lineTo(r.x, r.y)
+            }
+            drawPath(arrow, edge, style = line(2.5.dp.toPx() + 2.dp.toPx()))
+            drawPath(arrow, color, style = line(2.5.dp.toPx()))
         }
     }
     Layout(content = { for (callout in callouts) key(callout.id) { CalloutChip(callout) } }, Modifier.fillMaxSize()) { measurables, constraints ->
@@ -152,7 +173,9 @@ private fun Callouts(callouts: List<InkItem.Callout>, drawn: List<InkItem.Stroke
 private fun CalloutChip(callout: InkItem.Callout) {
     val grow = remember { Animatable(0f) }
     LaunchedEffect(Unit) { grow.animateTo(1f, spring(dampingRatio = 0.72f, stiffness = 420f)) }
-    val shape = RoundedCornerShape(6.dp)
+    val shape = RoundedCornerShape(13.dp)
+    // A dark speech bubble, the same in every app; red stays red where it means "not this".
+    val fill = if (callout.color == InkColors.RED) Color(InkColors.RED) else Color(0xFF191A1C)
     Box(
         Modifier
             .graphicsLayer {
@@ -161,9 +184,10 @@ private fun CalloutChip(callout: InkItem.Callout) {
                 scaleY = s
                 alpha = grow.value.coerceIn(0f, 1f)
             }
+            .shadow(6.dp, shape, ambientColor = Color(0x22000000), spotColor = Color(0x22000000))
             .clip(shape)
-            .background(Color(callout.color))
-            .padding(horizontal = 9.dp, vertical = 5.dp),
+            .background(fill)
+            .padding(horizontal = 13.dp, vertical = 10.dp),
     ) {
         Text(
             callout.text, color = Color.White, style = Reading.copy(fontSize = 14.sp, lineHeight = 19.sp, fontWeight = FontWeight.Medium),

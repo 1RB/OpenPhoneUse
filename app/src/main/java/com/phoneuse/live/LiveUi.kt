@@ -58,7 +58,7 @@ internal fun LiveButton() {
 }
 
 @Composable
-private fun LiveDialog(close: () -> Unit) {
+internal fun LiveDialog(close: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val settings = AppGraph.settings

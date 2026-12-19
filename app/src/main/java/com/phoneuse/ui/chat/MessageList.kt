@@ -178,6 +178,7 @@ fun MessageList(
                     UserMessage(m)
                 } else {
                     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        AgentLine(m?.createdAt)
                         val steps = m?.steps ?: liveSteps
                         // The runner may clear its live rows before the database publishes the saved reply.
                         val panelState = rememberSaveableStateHolder()
@@ -266,11 +267,24 @@ private fun AnswerText(text: String) {
 }
 
 /** Both sides of the conversation: round, with the corner nearest the speaker drawn in. */
-private val BubbleShape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomEnd = 7.dp, bottomStart = 24.dp)
-private val AgentShape = RoundedCornerShape(topStart = 7.dp, topEnd = 24.dp, bottomEnd = 24.dp, bottomStart = 24.dp)
+private val BubbleShape = RoundedCornerShape(22.dp)
+private val AgentShape = RoundedCornerShape(18.dp)
 
 /** What an answer leaves free on the far side, so the two sides stay apart. */
 private val BubbleInset = 20.dp
+
+/** Who answers and when, above each answer: the agent's small face, its name and the time. */
+@Composable
+private fun AgentLine(at: Long?) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        com.phoneuse.ui.theme.Buddy(24.dp)
+        Text("OpenPhoneUse", fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.Bold, color = pu.text)
+        if (at != null) Text(
+            android.text.format.DateFormat.getTimeFormat(LocalContext.current).format(java.util.Date(at)),
+            fontSize = 12.sp, lineHeight = 17.sp, color = pu.textSub,
+        )
+    }
+}
 
 /** A user message: its photos and files (if any) above the text bubble. */
 @Composable

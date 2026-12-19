@@ -5,7 +5,8 @@ package com.phoneuse.skydive.overlay
  * a person marking a screen uses one pen. Red is kept, because there it means "not this".
  */
 internal object InkColors {
-    const val PEN = 0xFF3D5CFF.toInt()
+    /** Near-black ink, as a pen on paper; a white edge keeps it readable on dark screens. */
+    const val PEN = 0xFF161719.toInt()
     const val RED = 0xFFF0383B.toInt()
 
     fun of(name: String): Int = if (name.trim().lowercase() in REDS) RED else PEN

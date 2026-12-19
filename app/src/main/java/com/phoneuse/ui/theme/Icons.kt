@@ -47,6 +47,10 @@ object PuIcons {
     private const val PERSON = "M4.500 20c.6-3.600 3.700-5.800 7.500-5.800s6.900 2.200 7.500 5.800z"
     val Chat by lazy { stroke("chat", 1.9f, CHAT) }
     val ChatFilled by lazy { filled("chatFilled", CHAT) }
+    /** Counter-clockwise arrow round a clock hand: past conversations. */
+    val History by lazy { stroke("history", 1.9f, "M4.200 12a7.800 7.800 0 1 0 2.300-5.500L4 9", "M4 4.500V9h4.500", "M12 8v4.200l2.800 1.800") }
+    /** Four corners round a dot: Skydive looking at the screen. */
+    val Scan by lazy { stroke("scan", 1.9f, "M4 8.500V6.500a2.500 2.500 0 0 1 2.500-2.500h2", "M15.500 4h2a2.500 2.500 0 0 1 2.500 2.500v2", "M20 15.500v2a2.500 2.500 0 0 1-2.500 2.500h-2", "M8.500 20h-2A2.500 2.500 0 0 1 4 17.500v-2", circle(12f, 12f, 2.6f)) }
     val Clock by lazy { stroke("clock", 1.9f, circle(12f, 12f, 8.5f), "M12 7.300V12l3.200 2") }
     val ClockFilled by lazy { filled("clockFilled", circle(12f, 12f, 9.4f) + "M11 6.600h2v4.800l3.200 1.950-1.050 1.700-4.150-2.550z", width = 0f) }
     val Spark by lazy { stroke("spark", 1.9f, SPARK) }

@@ -1,5 +1,6 @@
 package com.phoneuse.ui.theme
 
+import androidx.compose.ui.draw.shadow
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -391,28 +392,41 @@ fun ButtonPair(content: @Composable RowScope.() -> Unit) {
 /** A tab of the bottom bar: its outline icon, and the filled one while it is open. */
 data class PuTab<T>(val value: T, val label: String, val icon: ImageVector, val filled: ImageVector, val badge: Boolean = false)
 
-/** The bottom tabs. Labels stay under the icons: four places are too few to make anyone guess. */
+/** The bottom tabs: a floating pill of icons, the open one in a dark pill. The label is read aloud. */
 @Composable
 fun <T> TabBar(tabs: List<PuTab<T>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier) {
-    Row(modifier.fillMaxWidth().selectableGroup().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.SpaceAround) {
-        for (tab in tabs) {
-            val on = tab.value == selected
-            val tint by animateColorAsState(if (on) pu.text else pu.textSub, label = "tab")
-            Column(
-                Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(20.dp))
-                    .selectable(selected = on, role = Role.Tab) { onSelect(tab.value) }
-                    .heightIn(min = 52.dp)
-                    .padding(vertical = 6.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-            ) {
-                Box(contentAlignment = Alignment.TopEnd) {
-                    Icon(if (on) tab.filled else tab.icon, null, tint = tint, modifier = Modifier.size(24.dp))
-                    if (tab.badge) Box(Modifier.size(8.dp).clip(CircleShape).background(pu.accent))
+    Box(modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
+        Row(
+            Modifier
+                .widthIn(max = 420.dp)
+                .fillMaxWidth()
+                .shadow(14.dp, CircleShape, ambientColor = Color(0x221D1834), spotColor = Color(0x221D1834))
+                .clip(CircleShape)
+                .background(pu.surface)
+                .border(1.dp, pu.lineSoft, CircleShape)
+                .selectableGroup()
+                .padding(6.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            for (tab in tabs) {
+                val on = tab.value == selected
+                val fill by animateColorAsState(if (on) pu.primary else Color.Transparent, label = "tabFill")
+                val tint by animateColorAsState(if (on) pu.onPrimary else pu.text, label = "tab")
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .clip(CircleShape)
+                        .background(fill)
+                        .selectable(selected = on, role = Role.Tab) { onSelect(tab.value) }
+                        .semantics { contentDescription = tab.label },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(contentAlignment = Alignment.TopEnd) {
+                        Icon(if (on) tab.filled else tab.icon, null, tint = tint, modifier = Modifier.size(24.dp))
+                        if (tab.badge) Box(Modifier.size(8.dp).clip(CircleShape).background(pu.accent))
+                    }
                 }
-                Text(tab.label, fontSize = 11.sp, lineHeight = 15.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium, color = tint, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }

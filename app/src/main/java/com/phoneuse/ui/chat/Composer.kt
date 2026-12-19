@@ -1,5 +1,8 @@
 package com.phoneuse.ui.chat
 
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -81,6 +84,7 @@ fun Composer(
     onAttach: (() -> Unit)? = null,
     hasAttachments: Boolean = false,
     onHearing: (VoiceState?) -> Unit = {},
+    onSkydive: (() -> Unit)? = null,
 ) {
     val c = pu
     val voice = key(conversationId) {
@@ -98,9 +102,8 @@ fun Composer(
     Box(
         modifier
             .fillMaxWidth()
-            .floating(shape, strong = true)
             .clip(shape)
-            .background(c.surface)
+            .background(c.bubble)
             .padding(6.dp),
     ) {
         AnimatedContent(
@@ -144,12 +147,36 @@ fun Composer(
                     if (running && hasText) IconBtn(PuIcons.Send, tr("Send instruction", "지시 보내기"), onSend, tint = c.accentText)
                     when {
                         running -> StopCircle(onStop)
+                        // Empty: the mic, then Skydive, which looks at whatever app is open.
+                        showMic && !canSend && onSkydive != null -> {
+                            IconBtn(PuIcons.Mic, tr("Voice input", "음성 입력"), onClick = voice::toggle, tint = c.text)
+                            SkydivePill(onSkydive)
+                        }
                         showMic && !canSend -> MicCircle(voice::toggle)
                         else -> SendCircle(onSend, enabled = canSend)
                     }
                 }
             }
         }
+    }
+}
+
+/** The dark Skydive pill at the end of an empty composer. */
+@Composable
+private fun SkydivePill(onClick: () -> Unit) {
+    val c = pu
+    Row(
+        Modifier
+            .height(48.dp)
+            .clip(CircleShape)
+            .background(c.primary)
+            .clickable(role = Role.Button, onClickLabel = tr("Open Skydive", "Skydive 열기"), onClick = onClick)
+            .padding(start = 12.dp, end = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Icon(PuIcons.Scan, null, tint = c.onPrimary, modifier = Modifier.size(19.dp))
+        Text("Skydive", fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold, color = c.onPrimary)
     }
 }
 
