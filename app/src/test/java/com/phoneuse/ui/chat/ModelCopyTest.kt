@@ -16,7 +16,7 @@ class ModelCopyTest {
     @Test
     fun modelSettingsUseTheREADMETerms() {
         Lang.korean = true
-        assertEquals("빠른 모드", FAST_MODE_LABEL)
+        assertEquals("Fast 모드", FAST_MODE_LABEL)
         Lang.korean = false
         assertEquals("Fast mode", FAST_MODE_LABEL)
     }

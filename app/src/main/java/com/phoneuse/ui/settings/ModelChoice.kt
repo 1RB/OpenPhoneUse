@@ -1,10 +1,5 @@
 package com.phoneuse.ui.settings
 
-import com.phoneuse.ui.theme.BrandMarks
-import androidx.compose.ui.graphics.vector.ImageVector
-import android.content.Intent
-import android.net.Uri
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,8 +26,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -43,7 +39,6 @@ import com.phoneuse.app.ModelOption
 import com.phoneuse.app.ModelProviders
 import com.phoneuse.app.SettingsStore
 import com.phoneuse.auth.PlanAuth
-import com.phoneuse.auth.PlanConfig
 import com.phoneuse.auth.PlanTokenClient
 import com.phoneuse.auth.SettingsPlanStore
 import com.phoneuse.i18n.tr
@@ -181,7 +176,7 @@ internal fun ModelOption.subtitle(): String? = when {
     else -> null
 }
 
-/** One model row: its name, a quiet second line, and a check when it is the one in use. */
+/** One model row: its name, a quiet second line, and when it is the one in use a bolder name and a check. */
 @Composable
 internal fun ModelOptionRow(option: ModelOption, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val c = pu
@@ -189,7 +184,6 @@ internal fun ModelOptionRow(option: ModelOption, selected: Boolean, onClick: () 
         modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .background(if (selected) c.accentSoft else androidx.compose.ui.graphics.Color.Transparent)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             .heightIn(min = 46.dp)
             .padding(horizontal = 12.dp, vertical = 6.dp),
@@ -204,7 +198,7 @@ internal fun ModelOptionRow(option: ModelOption, selected: Boolean, onClick: () 
                 Text(it, fontSize = 12.sp, lineHeight = 16.sp, color = c.textSub, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
-        if (selected) Icon(PuIcons.Check, null, tint = c.accentText, modifier = Modifier.padding(start = 8.dp).size(18.dp))
+        if (selected) Icon(PuIcons.Check, null, tint = c.text, modifier = Modifier.padding(start = 8.dp).size(18.dp))
     }
 }
 
@@ -249,7 +243,7 @@ private fun QuietLink(text: String, onClick: () -> Unit) {
     Text(
         text,
         Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 12.dp, vertical = 11.dp),
-        fontSize = 13.5.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium, color = pu.accentText,
+        fontSize = 13.5.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium, color = pu.text2,
     )
 }
 
@@ -262,50 +256,22 @@ private fun CustomModelField(onUse: (String) -> Unit) {
     }
 }
 
-/** The head of a provider in the sheet: its mark, name and account or key, and the plan's usage link. */
+/**
+ * The head of a provider's rows in the sheet: its name as a small quiet heading, and on its right what belongs to
+ * it alone ([trailing]: the Fast toggle for OpenAI) or a spinner while its list loads. No marks, no account.
+ */
 @Composable
-internal fun ProviderHeader(menu: ProviderMenu, modifier: Modifier = Modifier) {
+internal fun ProviderHeader(menu: ProviderMenu, modifier: Modifier = Modifier, trailing: (@Composable () -> Unit)? = null) {
     val c = pu
-    val context = LocalContext.current
-    Row(modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 12.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        ProviderMark(menu.mode, menu.inUse, small = true)
-        Column(Modifier.weight(1f).padding(start = 10.dp)) {
-            Text(providerName(menu.mode), fontSize = 13.5.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (menu.provider.detail.isNotBlank()) Text(menu.provider.detail, fontSize = 11.5.sp, lineHeight = 15.sp, color = c.textSub, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        if (menu.loading && menu.options.size > 1) Spinner()
-        else if (menu.mode == AuthMode.CHATGPT) Text(
-            tr("Manage usage", "사용량 관리"),
-            Modifier.clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button) {
-                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(PlanConfig.MANAGE_USAGE_URL))) }
-            }.padding(horizontal = 8.dp, vertical = 6.dp),
-            fontSize = 12.5.sp, fontWeight = FontWeight.Medium, color = c.accentText,
-        )
-    }
-}
-
-/** A provider's own mark; a server of your own gets the neutral server one. */
-internal fun providerMark(mode: AuthMode): ImageVector = when (mode) {
-    AuthMode.CHATGPT, AuthMode.API_KEY -> BrandMarks.OpenAI
-    AuthMode.CLAUDE -> BrandMarks.Claude
-    AuthMode.GEMINI -> BrandMarks.Gemini
-    AuthMode.GROK -> BrandMarks.Grok
-    AuthMode.COMPATIBLE -> BrandMarks.Server
-}
-
-/** The small square mark of a provider: its own simple mark, dark while it is the one in use. */
-@Composable
-internal fun ProviderMark(mode: AuthMode, on: Boolean, small: Boolean = false) = MarkTile(providerMark(mode), on, small)
-
-/** A mark in a small rounded square, dark while [on]. */
-@Composable
-internal fun MarkTile(mark: ImageVector, on: Boolean, small: Boolean = false) {
-    val c = pu
-    val size = if (small) 26.dp else 30.dp
-    Box(
-        Modifier.size(size).clip(RoundedCornerShape(size * 0.32f)).background(if (on) c.primary else c.segmentBg),
-        contentAlignment = Alignment.Center,
+    Row(
+        modifier.fillMaxWidth().heightIn(min = 36.dp).padding(start = 12.dp, end = 4.dp, top = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(mark, null, tint = if (on) c.onPrimary else c.text, modifier = Modifier.size(size * 0.6f))
+        Text(
+            providerName(menu.mode), Modifier.weight(1f).semantics { heading() },
+            fontSize = 12.5.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold, color = c.textSub, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
+        if (menu.loading && menu.options.size > 1) Box(Modifier.padding(end = 8.dp)) { Spinner() }
+        trailing?.invoke()
     }
 }

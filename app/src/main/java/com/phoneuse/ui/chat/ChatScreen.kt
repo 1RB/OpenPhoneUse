@@ -458,7 +458,7 @@ private fun TopBar(
                 .clickable(role = Role.Button, onClick = onModelChip)
                 .semantics {
                     contentDescription = if (model.isBlank()) tr("No AI connected. Connect one", "연결된 AI 없음. 연결하기")
-                    else tr("Model: ${modelDisplayName(model)}${if (fast) ", fast mode" else ""}. Change", "모델: ${modelDisplayName(model)}${if (fast) ", 빠른 모드" else ""}. 바꾸기")
+                    else tr("Model: ${modelDisplayName(model)}${if (fast) ", $FAST_MODE_LABEL" else ""}. Change", "모델: ${modelDisplayName(model)}${if (fast) ", $FAST_MODE_LABEL" else ""}. 바꾸기")
                 }
                 .padding(horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically,

@@ -6,6 +6,7 @@ import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -58,10 +59,8 @@ import com.phoneuse.app.ModelMenu
 import com.phoneuse.app.ModelOption
 import com.phoneuse.app.ModelProviders
 import com.phoneuse.app.SettingsStore
-import com.phoneuse.auth.PlanConfig
 import com.phoneuse.i18n.tr
 import com.phoneuse.ui.theme.IconBtn
-import com.phoneuse.ui.theme.LinkText
 import com.phoneuse.ui.theme.PuIcons
 import com.phoneuse.ui.theme.PuMono
 import com.phoneuse.ui.theme.pu
@@ -75,14 +74,19 @@ import okhttp3.OkHttpClient
  */
 internal typealias ConnectChrome = @Composable (title: String, onBack: (() -> Unit)?, body: @Composable ColumnScope.() -> Unit) -> Unit
 
-/** The step of the connect flow, saved across a trip to the browser: the provider list, one provider, its model. */
+/**
+ * The step of the connect flow, saved across a trip to the browser: the company list, a company's ways to connect
+ * (OpenAI: plan sign-in or API key), one way, then its model.
+ */
 private sealed interface Step {
     data object Pick : Step
+    data class Company(val company: ProviderCompany) : Step
     data class Connect(val mode: AuthMode) : Step
     data class Model(val mode: AuthMode) : Step
 
     fun save(): String = when (this) {
         Pick -> "pick"
+        is Company -> "company:" + company.name
         is Connect -> "connect:" + mode.name
         is Model -> "model:" + mode.name
     }
@@ -90,7 +94,9 @@ private sealed interface Step {
     companion object {
         fun restore(s: String): Step {
             val mode = AuthMode.entries.firstOrNull { it.name == s.substringAfter(':') }
+            val company = ProviderCompany.entries.firstOrNull { it.name == s.substringAfter(':') }
             return when {
+                company != null && s.startsWith("company:") -> Company(company)
                 mode != null && s.startsWith("connect:") -> Connect(mode)
                 mode != null && s.startsWith("model:") -> Model(mode)
                 else -> Pick
@@ -120,9 +126,11 @@ internal fun ConnectFlow(
     var saved by rememberSaveable(start) { mutableStateOf((start?.let { Step.Connect(it) } ?: Step.Pick).save()) }
     val step = Step.restore(saved)
     val go: (Step) -> Unit = { saved = it.save() }
-    val back: (() -> Unit)? = when (step) {
-        Step.Pick -> onClose
-        else -> if (start != null) onClose else ({ go(Step.Pick) })
+    // Back from one way of a company with several goes to its list of ways.
+    val back: (() -> Unit)? = when {
+        step == Step.Pick || start != null -> onClose
+        step is Step.Connect && ProviderCompany.of(step.mode).modes.size > 1 -> ({ go(Step.Company(ProviderCompany.of(step.mode))) })
+        else -> ({ go(Step.Pick) })
     }
     BackHandler(enabled = back != null) { back?.invoke() }
     val providers by produceState(emptyList<ProviderState>(), account) { value = runCatching { loadProviders(settings) }.getOrDefault(value) }
@@ -139,35 +147,97 @@ internal fun ConnectFlow(
         Step.Pick -> chrome(tr("Connect an AI", "AI 연결하기"), back) {
             Note(tr("Connect as many as you like and switch between them from the model menu. Keys stay encrypted on this phone.", "여러 AI를 연결해 두고 모델 메뉴에서 바꿔 쓸 수 있어요. 키는 이 폰 안에 암호화해서 저장해요."))
             Group(Modifier.padding(top = 4.dp)) {
-                PROVIDER_ORDER.forEachIndexed { i, mode ->
-                    val p = providers.firstOrNull { it.mode == mode }
-                    val ready = p?.connected == true && !p.needsPlanConsent
-                    RowDivider(i == 0)
-                    SettingRow(
-                        null, providerName(mode), sub = providerBlurb(mode), subLines = 2,
-                        leading = { ProviderMark(mode, false) },
-                        onClick = { go(if (ready) Step.Model(mode) else Step.Connect(mode)) },
+                ProviderCompany.entries.forEachIndexed { i, company ->
+                    val ready = company.modes.filter { m -> providers.firstOrNull { it.mode == m }?.let { it.connected && !it.needsPlanConsent } == true }
+                    NameDivider(i == 0)
+                    NameRow(
+                        company.title, company.blurb,
+                        onClick = {
+                            val only = company.modes.singleOrNull()
+                            go(
+                                when {
+                                    only == null -> Step.Company(company)
+                                    only in ready -> Step.Model(only)
+                                    else -> Step.Connect(only)
+                                },
+                            )
+                        },
                     ) {
-                        if (ready) Tag(tr("Connected", "연결됨"), pu.success, pu.successSoft)
-                        else Tag(connectMethod(mode).label(), pu.textSub, pu.surface)
+                        if (ready.isNotEmpty()) Tag(tr("Connected", "연결됨"), pu.success, pu.successSoft)
                     }
                 }
             }
         }
-        is Step.Connect -> chrome(providerName(step.mode), back) {
+        is Step.Company -> chrome(step.company.title, back) {
+            Note(step.company.blurb)
+            Group(Modifier.padding(top = 4.dp)) {
+                step.company.modes.forEachIndexed { i, mode ->
+                    val p = providers.firstOrNull { it.mode == mode }
+                    val ready = p?.connected == true && !p.needsPlanConsent
+                    NameDivider(i == 0)
+                    NameRow(
+                        methodName(mode), methodBlurb(mode),
+                        onClick = { go(if (ready) Step.Model(mode) else Step.Connect(mode)) },
+                    ) {
+                        if (ready) Tag(tr("Connected", "연결됨"), pu.success, pu.successSoft)
+                    }
+                }
+            }
+        }
+        is Step.Connect -> chrome(if (ProviderCompany.of(step.mode).modes.size > 1) methodName(step.mode) else ProviderCompany.of(step.mode).title, back) {
             val mode = step.mode
             // The server form explains itself.
-            if (connectMethod(mode) != ConnectMethod.SERVER) Note(providerBlurb(mode))
+            if (connectMethod(mode) != ConnectMethod.SERVER) Note(methodBlurb(mode))
             when (connectMethod(mode)) {
                 ConnectMethod.SIGN_IN -> Card { ChatGptSignInSection(settings, http, account, onChanged = onAccountChanged, onSignedIn = { connected(mode) }) }
                 ConnectMethod.API_KEY -> ApiKeyStep(mode, settings, http, onSaved = { connected(mode) })
                 ConnectMethod.SERVER -> Card { CompatibleServerFields(settings, http, account, onSaved = { connected(mode) }) }
             }
+            ProviderCompany.of(mode).noPlanNote?.let { Note(it) }
         }
         is Step.Model -> chrome(tr("Choose a model", "모델 고르기"), back) {
             ModelStep(step.mode, settings, http, account, onAccountChanged, onDone)
         }
     }
+}
+
+/**
+ * A provider or a way to connect in a list: its name and a quiet line, no mark, and [end] (a tag) on the far side.
+ * Rows of names only line up with the group's edge, so its dividers do too ([NameDivider]).
+ */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+internal fun NameRow(title: String, sub: String?, onClick: (() -> Unit)?, anchor: String? = null, end: (@Composable () -> Unit)? = null) {
+    // A settings search result that lands here scrolls to the row and lights it briefly, as [SettingRow] does.
+    val lit = anchor != null && anchor == LocalSettingsTarget.current
+    val flash = remember(lit) { androidx.compose.animation.core.Animatable(if (lit) 1f else 0f) }
+    val requester = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    if (lit) LaunchedEffect(anchor) {
+        kotlinx.coroutines.delay(120)
+        requester.bringIntoView()
+        kotlinx.coroutines.delay(500)
+        flash.animateTo(0f, androidx.compose.animation.core.tween(1400))
+    }
+    Row(
+        Modifier.fillMaxWidth()
+            .bringIntoViewRequester(requester)
+            .background(pu.accentSoft.copy(alpha = flash.value))
+            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
+            .heightIn(min = 56.dp)
+            .padding(start = 16.dp, end = 14.dp, top = 10.dp, bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f).padding(end = 8.dp)) {
+            Text(title, fontSize = 15.sp, lineHeight = 20.sp, color = pu.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (!sub.isNullOrBlank()) Text(sub, Modifier.padding(top = 1.dp), fontSize = 12.5.sp, lineHeight = 17.sp, color = pu.textSub, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+        end?.invoke()
+    }
+}
+
+@Composable
+internal fun NameDivider(first: Boolean) {
+    if (!first) Box(Modifier.fillMaxWidth().padding(start = 16.dp, end = 14.dp).height(1.dp).background(pu.line))
 }
 
 /** The small frame of a flow inside a bottom sheet: a back arrow and title, then the scrolling body. */
@@ -244,7 +314,8 @@ internal fun ApiKeyStep(mode: AuthMode, settings: SettingsStore, http: OkHttpCli
                     Modifier.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button) {
                         runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
                     }.padding(horizontal = 2.dp, vertical = 4.dp),
-                    fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, color = c.accentText,
+                    fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, color = c.text,
+                    textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline,
                 )
             }
         }
@@ -260,7 +331,7 @@ internal fun ApiKeyStep(mode: AuthMode, settings: SettingsStore, http: OkHttpCli
                     visualTransformation = if (shown) VisualTransformation.None else PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
                     textStyle = TextStyle(fontFamily = PuMono, fontSize = 14.sp, lineHeight = 20.sp, color = c.text),
-                    cursorBrush = SolidColor(c.accent),
+                    cursorBrush = SolidColor(c.text),
                     modifier = Modifier.fillMaxWidth().semantics { contentDescription = tr("API key", "API 키") },
                 )
             }
@@ -271,7 +342,7 @@ internal fun ApiKeyStep(mode: AuthMode, settings: SettingsStore, http: OkHttpCli
                         val clip = context.getSystemService(ClipboardManager::class.java)?.primaryClip
                         clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString()?.trim()?.let { key = it; error = null }
                     }.padding(horizontal = 10.dp, vertical = 8.dp),
-                    fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = c.accentText,
+                    fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = c.text,
                 )
             } else {
                 Text(
@@ -303,7 +374,6 @@ private fun ModelStep(
     onDone: () -> Unit,
 ) {
     val c = pu
-    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var error by remember { mutableStateOf<String?>(null) }
     val options by produceState<List<ModelOption>?>(null, mode) {
@@ -340,12 +410,7 @@ private fun ModelStep(
         }
     }
     if (mode == AuthMode.CHATGPT) {
-        Note(tr("Requests in this app use your ChatGPT plan. ", "이 앱의 요청은 ChatGPT 요금제 사용량을 써요. ") + backgroundUseNote())
-        Box(Modifier.padding(start = 2.dp)) {
-            LinkText(tr("Manage usage", "사용량 관리")) {
-                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(PlanConfig.MANAGE_USAGE_URL))) }
-            }
-        }
+        Note(tr("Requests in this app use your ChatGPT plan. The model menu shows its 5-hour and weekly usage. ", "이 앱의 요청은 ChatGPT 요금제 사용량을 써요. 5시간·주간 사용량은 모델 메뉴에서 볼 수 있어요. ") + backgroundUseNote())
     }
     Section(tr("Model", "모델"))
     Group(Modifier.padding(4.dp)) {

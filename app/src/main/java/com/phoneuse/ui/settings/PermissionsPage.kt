@@ -33,7 +33,6 @@ import com.phoneuse.app.SettingsStore
 import com.phoneuse.i18n.tr
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.phoneuse.ui.theme.BodyText
-import com.phoneuse.ui.theme.BrandMarks
 import com.phoneuse.ui.theme.PuDialog
 import com.phoneuse.ui.theme.PuIcons
 import com.phoneuse.ui.theme.pu
@@ -235,11 +234,10 @@ internal fun StatusDot(on: Boolean) {
     Box(Modifier.size(7.dp).clip(CircleShape).background(if (on) pu.success else pu.accentText))
 }
 
-/** Whose sign-in or key this is, as its mark. */
+/** What kind of thing this is, as a plain icon: no brand marks. */
 private fun credentialMark(cred: StoredCredential): ImageVector = when (cred) {
-    is StoredCredential.Plan, is StoredCredential.Skydive -> BrandMarks.OpenAI
-    is StoredCredential.Key -> providerMark(cred.mode)
-    is StoredCredential.Server -> BrandMarks.Server
-    is StoredCredential.Google -> BrandMarks.Google
-    is StoredCredential.Mcp -> if (cred.name.contains("notion", ignoreCase = true)) BrandMarks.Notion else BrandMarks.Server
+    is StoredCredential.Plan, is StoredCredential.Skydive, is StoredCredential.Key -> PuIcons.Lock
+    is StoredCredential.Server -> PuIcons.Globe
+    is StoredCredential.Google -> PuIcons.Person
+    is StoredCredential.Mcp -> PuIcons.Plug
 }

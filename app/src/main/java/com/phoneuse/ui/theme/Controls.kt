@@ -238,7 +238,7 @@ fun StopCircle(onClick: () -> Unit, modifier: Modifier = Modifier) {
 /** Text and icons on the danger colour. */
 val PuColors.onDanger: Color get() = if (dark) onPrimary else Color.White
 
-/** A switch in the accent colour, with a 48dp target. */
+/** A switch in the accent colour (black on light, white on dark), with a 48dp target. */
 @Composable
 fun PuSwitch(
     checked: Boolean,
@@ -251,6 +251,8 @@ fun PuSwitch(
 ) {
     val knob = height - 6.dp
     val bg by animateColorAsState(if (checked) pu.accent else pu.switchOff, label = "switchBg")
+    // On a white track (dark theme) the knob is dark, so the switch still reads.
+    val knobColor by animateColorAsState(if (checked) pu.onAccent else Color.White, label = "switchKnobColor")
     val x by animateDpAsState(if (checked) width - knob - 3.dp else 3.dp, spring(dampingRatio = 0.7f, stiffness = 600f), label = "switchKnob")
     Box(
         modifier
@@ -266,7 +268,7 @@ fun PuSwitch(
                 .offset { IntOffset(x.roundToPx(), 3.dp.roundToPx()) }
                 .size(knob)
                 .clip(CircleShape)
-                .background(Color.White),
+                .background(knobColor),
         )
     }
 }
@@ -323,15 +325,6 @@ fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> 
                 )
             }
         }
-    }
-}
-
-/** The "빠름" tag next to the model name. */
-@Composable
-fun FastTag(modifier: Modifier = Modifier) {
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        Icon(PuIcons.Bolt, null, tint = pu.accentText, modifier = Modifier.size(13.dp))
-        Text(tr("Fast", "빠름"), fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold, color = pu.accentText)
     }
 }
 

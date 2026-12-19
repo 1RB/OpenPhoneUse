@@ -65,13 +65,13 @@ internal fun ModelsPage(
                 connected == null -> Box(Modifier.fillMaxWidth().padding(18.dp), contentAlignment = Alignment.Center) { Spinner() }
                 connected.isEmpty() -> SettingRow(PuIcons.Cube, tr("No AI connected yet", "아직 연결된 AI가 없어요"), sub = tr("Connect one to start a task.", "작업을 하려면 AI를 하나 연결해 주세요."), anchor = "model.default")
                 else -> connected.forEachIndexed { i, p ->
-                    RowDivider(i == 0)
+                    NameDivider(i == 0)
                     val isDefault = p.mode == account.mode
-                    SettingRow(
-                        null, providerName(p.mode), leading = { ProviderMark(p.mode, isDefault) },
-                        sub = listOf(modelLine(p), p.detail).filter { it.isNotBlank() }.joinToString(" · ") +
+                    NameRow(
+                        providerName(p.mode),
+                        listOf(modelLine(p), p.detail).filter { it.isNotBlank() }.joinToString(" · ") +
                             if (p.needsPlanConsent) tr(" · plan use not allowed", " · 요금제 사용 미허용") else "",
-                        subLines = 1, anchor = if (i == 0) "model.default" else null, onClick = { onOpenProvider(p.mode) },
+                        onClick = { onOpenProvider(p.mode) }, anchor = if (i == 0) "model.default" else null,
                     ) {
                         if (isDefault) Tag(tr("Default", "기본"), c.onPrimary, c.primary)
                         ValueText(null)
@@ -82,7 +82,7 @@ internal fun ModelsPage(
         Spacer(Modifier.size(10.dp))
         Group {
             NavRow(PuIcons.Plus, tr("Connect an AI", "AI 연결하기"), null, onClick = onConnect, first = true, anchor = "model.add",
-                sub = tr("ChatGPT, Claude, Gemini, Grok, OpenAI API or your own server", "ChatGPT, Claude, Gemini, Grok, OpenAI API, 직접 쓰는 서버"))
+                sub = tr("ChatGPT, Claude, Gemini, Grok or your own server", "ChatGPT, Claude, Gemini, Grok, 직접 쓰는 서버"))
         }
         Note(tr("Change the model of a chat from the model name at the top of the chat.", "채팅 모델은 채팅 위쪽의 모델 이름을 눌러 바꿀 수 있어요."))
 
@@ -154,7 +154,7 @@ private fun ManageProvider(
 
     SettingsPage(providerName(mode), onBack, modifier) {
         Group(Modifier.padding(top = 6.dp)) {
-            SettingRow(null, providerName(mode), leading = { ProviderMark(mode, active) }, sub = s.detail.ifBlank { null }, subLines = 1) {
+            NameRow(providerName(mode), s.detail.ifBlank { null }, onClick = null) {
                 if (active) Tag(tr("Default", "기본"), c.onPrimary, c.primary)
                 else ChipButton(tr("Make default", "기본으로"), {
                     scope.launch {
@@ -181,6 +181,11 @@ private fun ManageProvider(
                     error = menu.error,
                 )
             }
+        }
+
+        if (mode == AuthMode.CHATGPT) {
+            Section(tr("Plan usage", "요금제 사용량"))
+            Card { com.phoneuse.ui.usage.PlanUsageBars() }
         }
 
         when (connectMethod(mode)) {

@@ -1,7 +1,5 @@
 package com.phoneuse.ui.usage
 
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -34,7 +32,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -43,13 +40,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.phoneuse.app.AuthMode
 import com.phoneuse.app.SettingsStore
-import com.phoneuse.auth.PlanConfig
 import com.phoneuse.i18n.Lang
 import com.phoneuse.i18n.tr
-import com.phoneuse.ui.theme.ButtonKind
 import com.phoneuse.ui.theme.GroupShape
 import com.phoneuse.ui.theme.MonoStyle
-import com.phoneuse.ui.theme.PuButton
 import com.phoneuse.ui.theme.ScreenBar
 import com.phoneuse.ui.theme.pu
 import com.phoneuse.ui.theme.scrollFade
@@ -96,7 +90,7 @@ object UsageText {
     }
 }
 
-/** Board Usage: the way to the ChatGPT plan's usage and the last 7 days of requests. */
+/** Board Usage: the ChatGPT plan's 5-hour and weekly usage and the last 7 days of requests. */
 @Composable
 fun UsageScreen(
     settings: SettingsStore,
@@ -144,26 +138,13 @@ private fun CardColumn(label: String, content: @Composable () -> Unit) {
     ) { content() }
 }
 
-/** The plan route reports no usage, so this only points to ChatGPT settings and states no percent or reset time. */
+/** The ChatGPT plan's 5-hour and weekly windows, as its responses last reported them, and the way to the web page. */
 @Composable
 private fun PlanUsageCard() {
     val c = pu
-    val context = LocalContext.current
     CardColumn(tr("ChatGPT plan usage", "ChatGPT 요금제 사용량")) {
         Text(tr("ChatGPT plan usage", "ChatGPT 요금제 사용량"), fontSize = 17.sp, lineHeight = 23.sp, fontWeight = FontWeight.SemiBold, color = c.text)
-        Text(
-            tr("Your remaining usage is shown in ChatGPT settings.", "남은 사용량은 ChatGPT 설정에서 볼 수 있어요."),
-            fontSize = 15.sp,
-            lineHeight = 22.sp,
-            color = c.textSub,
-        )
-        PuButton(tr("Manage usage", "사용량 관리"), {
-            try {
-                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(PlanConfig.MANAGE_USAGE_URL)))
-            } catch (_: android.content.ActivityNotFoundException) {
-                android.widget.Toast.makeText(context, tr("No browser available", "사용할 수 있는 브라우저가 없어요"), android.widget.Toast.LENGTH_SHORT).show()
-            }
-        }, kind = ButtonKind.OUTLINE, fontSize = 15)
+        PlanUsageBars()
     }
 }
 
@@ -173,11 +154,12 @@ private fun RequestsCard(days: List<DayUsage>) {
     val total = days.sumOf { it.total }
     val counts = RequestKind.entries.associateWith { k -> days.sumOf { it.counts[k] ?: 0 } }
     val shares = UsageText.shares(counts)
+    // Black and white like the rest of the app: four steps of grey from the text colour.
     val colors = mapOf(
-        RequestKind.DEVICE to c.accent,
-        RequestKind.CHAT to c.memory,
-        RequestKind.SEARCH to c.success,
-        RequestKind.ROUTINE to c.secure,
+        RequestKind.DEVICE to c.text,
+        RequestKind.CHAT to c.textSub,
+        RequestKind.SEARCH to c.radioOff,
+        RequestKind.ROUTINE to c.switchOff,
     )
     CardColumn(tr("Last 7 days", "최근 7일")) {
         Column {
@@ -235,7 +217,7 @@ private fun DayBars(days: List<DayUsage>) {
     val description = tr("Requests per day, last 7 days: ", "최근 7일 요청 수 막대: ") +
         days.mapIndexed { i, d -> "${UsageText.dayLabel(d, i == days.lastIndex)} ${d.total}" }.joinToString(", ")
     val past = c.switchOff
-    val today = c.accent
+    val today = c.text
     Canvas(Modifier.fillMaxWidth().height(132.dp).semantics { contentDescription = description }) {
         val slot = size.width / days.size
         val barW = slot * 0.56f

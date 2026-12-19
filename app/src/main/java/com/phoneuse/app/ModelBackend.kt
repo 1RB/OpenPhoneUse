@@ -8,6 +8,7 @@ import com.phoneuse.model.ModelAuth
 import com.phoneuse.model.ModelClient
 import com.phoneuse.model.ModelOptions
 import com.phoneuse.model.OpenAiResponsesClient
+import com.phoneuse.usage.PlanLimitsFeed
 import kotlinx.coroutines.flow.first
 import okhttp3.OkHttpClient
 
@@ -27,8 +28,9 @@ sealed interface ModelBackend {
     val lightModel: String? get() = selection.light
 
     class OpenAi(override val selection: ModelSelection, val auth: ModelAuth) : ModelBackend {
+        // The plan route's responses may carry its 5-hour and weekly limits; they are read on the way through.
         override fun client(options: ModelOptions, http: OkHttpClient): ModelClient =
-            OpenAiResponsesClient(auth, options, http)
+            OpenAiResponsesClient(auth, options, if (auth.planUsage) PlanLimitsFeed.watching(http) else http)
     }
 
     class Claude(private val apiKey: String, override val selection: ModelSelection) : ModelBackend {
