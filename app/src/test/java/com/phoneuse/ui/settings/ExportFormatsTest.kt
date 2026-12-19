@@ -76,4 +76,22 @@ class ExportFormatsTest {
         assertEquals(listOf<Byte>(1, 2, 3), entries.getValue(photoPath).toList())
         assertEquals("file text", String(entries.getValue(notePath)))
     }
+
+    @Test fun theZipIsWrittenStraightIntoTheOutputAndTheJsonPointsToItsFiles() {
+        val image = dir.newFile("p1.jpg").apply { writeBytes(ByteArray(64 * 1024) { it.toByte() }) }
+        val file = ExportFormats.build(all, ExportOptions(ExportFormat.JSON, ExportRange.ALL, attachments = true), now, { if (it.file == "p1.jpg") image else null }, ZoneOffset.UTC)
+        val out = java.io.ByteArrayOutputStream()
+        file.writeTo(out)
+        val entries = mutableMapOf<String, ByteArray>()
+        ZipInputStream(ByteArrayInputStream(out.toByteArray())).use { zip ->
+            generateSequence { zip.nextEntry }.forEach { entries[it.name] = zip.readBytes() }
+        }
+        assertEquals(64 * 1024, entries.getValue(ExportFormats.attachmentPath(photo)).size)
+        val chat = String(entries.getValue("chats.json"))
+        assertTrue("attachment_files" in chat)
+        assertTrue(ExportFormats.attachmentPath(photo) in chat)
+        assertTrue(ExportFormats.attachmentPath(note) in chat)
+        // Without attachments the JSON lists no paths.
+        assertFalse("attachment_files" in String(ExportFormats.build(all, ExportOptions(ExportFormat.JSON), now, { null }, ZoneOffset.UTC).bytes))
+    }
 }

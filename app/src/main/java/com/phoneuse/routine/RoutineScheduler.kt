@@ -127,7 +127,7 @@ class RoutineGeofences(context: Context) {
                     .setExpirationDuration(Geofence.NEVER_EXPIRE)
                     // Both edges, so leaving can be told apart from "never arrived".
                     .setTransitionTypes(Geofence.GEOFENCE_TRANSITION_ENTER or Geofence.GEOFENCE_TRANSITION_EXIT)
-                    .setNotificationResponsiveness(RESPONSIVENESS_MS)
+                    .setNotificationResponsiveness(RoutinePlan.FENCE_RESPONSIVENESS_MS)
                     .build()
             }
             val request = GeofencingRequest.Builder()
@@ -159,7 +159,6 @@ class RoutineGeofences(context: Context) {
         const val ACTION_GEOFENCE = "com.phoneuse.ROUTINE_GEOFENCE"
         const val REQUEST_PREFIX = "routine-"
         private const val REQUEST_CODE = 7101
-        private const val RESPONSIVENESS_MS = 2 * 60_000
         private const val TAG = "Routines"
     }
 }

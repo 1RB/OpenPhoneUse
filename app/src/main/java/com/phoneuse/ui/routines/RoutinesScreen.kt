@@ -56,6 +56,7 @@ import com.phoneuse.i18n.tr
 import com.phoneuse.model.ModelException
 import com.phoneuse.model.ModelOptions
 import com.phoneuse.routine.Routine
+import com.phoneuse.routine.PlaceEdge
 import com.phoneuse.routine.RoutineDraft
 import com.phoneuse.routine.RoutinePermissions
 import com.phoneuse.routine.RoutineSuggester
@@ -431,7 +432,9 @@ private fun RoutineDraft.toRoutineOrNull(): Routine? =
 
 /** A draft's "when" without checks (a place named but not picked). */
 private fun RoutineDraft.sketchWhen(): String = when (trigger) {
-    TriggerKind.PLACE -> tr("When I arrive at ${placeName}", "${placeName}에 도착하면") + " → " + effectivePrompt.take(40)
+    TriggerKind.PLACE -> (
+        if (edge == PlaceEdge.EXIT) tr("When I leave ${placeName}", "${placeName}${RoutineText.objectParticle(placeName)} 떠나면") else tr("When I arrive at ${placeName}", "${placeName}에 도착하면")
+    ) + " → " + effectivePrompt.take(40)
     else -> effectivePrompt.take(40)
 }
 

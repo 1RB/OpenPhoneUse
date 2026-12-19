@@ -33,6 +33,8 @@ data class RoutineDraft(
     val trigger: TriggerKind = TriggerKind.TIME,
     val hour: Int = 8,
     val minute: Int = 0,
+    /** The time box as typed, when it differs from [hour]:[minute] (null = in step). See [parseTime]. */
+    val timeText: String? = null,
     val timeDays: Set<DayOfWeek> = emptySet(),
     val placeName: String = "",
     val lat: Double? = null,
@@ -50,7 +52,11 @@ data class RoutineDraft(
     val onlyUnlocked: Boolean = false,
     val action: ActionKind = ActionKind.ASK,
     val prompt: String = "",
-    val needsDevice: Boolean = false,
+    /**
+     * On by default: a new "ask" routine may operate apps, so it waits for an unlock instead of running on a
+     * locked phone. The user turns it off for routines that only answer (like the model's needs_device default).
+     */
+    val needsDevice: Boolean = true,
     val steps: List<RoutineStep> = emptyList(),
     val notifyText: String = "",
     val appPackage: String = "",
@@ -114,6 +120,9 @@ data class RoutineDraft(
      * [한 번 해보기] and [루틴 저장] say instead of the JSON validator's "action.prompt is empty".
      */
     fun missing(): String? {
+        if (trigger == TriggerKind.TIME && timeText != null && parseTime(timeText) == null) {
+            return tr("Enter the time like 07:30", "시간을 07:30처럼 적어 주세요")
+        }
         if (trigger == TriggerKind.PLACE && !hasPlace) return tr("Pick a place", "장소를 골라 주세요")
         if (trigger == TriggerKind.NOTIFICATION && notifPackage.isBlank() && notifKeyword.isBlank()) {
             return tr("Choose which app's notifications, or a word they contain", "어떤 앱의 알림인지, 또는 알림에 들어 있는 말을 정해 주세요")
@@ -163,7 +172,24 @@ data class RoutineDraft(
         return kotlinx.serialization.json.JsonObject(o + ("trigger" to kotlinx.serialization.json.JsonObject(t)))
     }
 
+    /** The time box changed: [hour]/[minute] follow it when it is a time, [missing] says so when it is not. */
+    fun withTimeText(text: String): RoutineDraft {
+        val t = parseTime(text) ?: return copy(timeText = text)
+        return copy(hour = t.first, minute = t.second, timeText = null)
+    }
+
     companion object {
+        private val CLOCK = Regex("""([01]?\d|2[0-3]):([0-5]\d)""")
+        private val KOREAN = Regex("""([01]?\d|2[0-3])\s*시(?:\s*([0-5]?\d)\s*분)?""")
+
+        /** "7:30", "07:30", "7시", "7시 30분" as hour and minute; null when it is not a time. */
+        fun parseTime(text: String): Pair<Int, Int>? {
+            val s = text.trim()
+            CLOCK.matchEntire(s)?.let { return it.groupValues[1].toInt() to it.groupValues[2].toInt() }
+            KOREAN.matchEntire(s)?.let { return it.groupValues[1].toInt() to (it.groupValues[2].toIntOrNull() ?: 0) }
+            return null
+        }
+
         val WEEKDAYS = setOf(DayOfWeek.MONDAY, DayOfWeek.TUESDAY, DayOfWeek.WEDNESDAY, DayOfWeek.THURSDAY, DayOfWeek.FRIDAY)
 
         fun from(r: Routine): RoutineDraft {

@@ -102,7 +102,6 @@ import kotlinx.coroutines.withTimeout
 /** How long one drafting call (with its repair attempt) may take before the user is told to try again. */
 private const val DRAFT_TIMEOUT_MS = 90_000L
 
-private val CLOCK = Regex("""([01]?\d|2[0-3]):([0-5]\d)""")
 private val RADII = listOf(150, 200, 300, 500, 1000)
 private val EVENT_MINUTES = listOf(15, 30, 60, 90, 120)
 private val COOLDOWNS = listOf(0, 5, 15, Conditions.DEFAULT_COOLDOWN_MIN, Conditions.ONCE_A_DAY)
@@ -138,6 +137,8 @@ fun RoutineBuilderScreen(
     var placeResults by remember { mutableStateOf<List<GeoPlace>>(emptyList()) }
     var picking by remember { mutableStateOf<((String, String) -> Unit)?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
+    // Set on the tap itself (main thread), so a double tap on 루틴 저장 cannot save the routine twice.
+    var saving by remember { mutableStateOf(false) }
     val editingSaved = d.base?.id?.takeIf { it != 0L }
     var placeNote by remember(initial) { mutableStateOf<String?>(null) }
     // AI drafting: what the user said so far, the box, the model's last line and a plain-language failure.
@@ -312,7 +313,8 @@ fun RoutineBuilderScreen(
                         clock,
                         { v ->
                             clock = v
-                            CLOCK.matchEntire(v.trim())?.let { m -> d = d.copy(hour = m.groupValues[1].toInt(), minute = m.groupValues[2].toInt()) }
+                            // A box that is not a time (yet) is flagged on save instead of keeping the old time.
+                            d = d.withTimeText(v)
                         },
                         "07:30",
                         Modifier.fillMaxWidth(),
@@ -462,7 +464,7 @@ fun RoutineBuilderScreen(
         }
         if (formOpen) Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             // Kept tappable on an empty draft: the tap says what is missing in plain words ("할 일을 먼저 적어 주세요").
-            val ready = !drafting
+            val ready = !drafting && !saving
             PuButton(tr("Try once", "한 번 해보기"), {
                 built()?.let {
                     system.tryOnce(it)
@@ -470,8 +472,23 @@ fun RoutineBuilderScreen(
                 }
             }, Modifier.weight(1f), kind = ButtonKind.OUTLINE, height = 48.dp, fontSize = 15, enabled = ready)
             PuButton(tr("Save routine", "루틴 저장"), {
-                built()?.let {
-                    scope.launch { if (system.edit { save(it) }) onSaved() else Toast.makeText(context, tr("Couldn't save", "저장하지 못했어요"), Toast.LENGTH_SHORT).show() }
+                if (!saving) built()?.let {
+                    saving = true
+                    scope.launch {
+                        val ok = try {
+                            system.edit { save(it) }
+                        } catch (e: CancellationException) {
+                            saving = false
+                            throw e
+                        }
+                        // Stays set after a save: the screen closes, and a late tap must not add a copy.
+                        if (ok) {
+                            onSaved()
+                        } else {
+                            saving = false
+                            Toast.makeText(context, tr("Couldn't save", "저장하지 못했어요"), Toast.LENGTH_SHORT).show()
+                        }
+                    }
                 }
             }, Modifier.weight(2f), kind = ButtonKind.PRIMARY, height = 48.dp, fontSize = 15, enabled = ready)
         }

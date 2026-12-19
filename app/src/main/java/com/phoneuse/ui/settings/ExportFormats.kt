@@ -8,6 +8,7 @@ import com.phoneuse.chat.Conversation
 import com.phoneuse.chat.MessageRole
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.OutputStream
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -26,8 +27,16 @@ enum class ExportRange(val days: Int?) { ALL(null), LAST_7(7), LAST_30(30) }
 
 data class ExportOptions(val format: ExportFormat = ExportFormat.JSON, val range: ExportRange = ExportRange.ALL, val attachments: Boolean = false)
 
-/** A finished export: its file name, type and bytes. */
-class ExportFile(val name: String, val mime: String, val bytes: ByteArray)
+/**
+ * A finished export: its file name and type, and [writeTo], which writes it. A ZIP with attachments is streamed
+ * into the output as it is written (photos are read from their files one by one), never held in memory whole.
+ */
+class ExportFile(val name: String, val mime: String, private val write: (OutputStream) -> Unit) {
+    fun writeTo(out: OutputStream) = write(out)
+
+    /** The whole file in memory (tests and small files only). */
+    val bytes: ByteArray get() = ByteArrayOutputStream().also { writeTo(it) }.toByteArray()
+}
 
 /**
  * Builds the export of the settings page. JSON is [ChatExport.json]'s shape; Markdown and text are for reading.
@@ -115,33 +124,43 @@ object ExportFormats {
             if (options.attachments) list else list.map { (c, ms) -> c to ms.map { it.copy(attachments = emptyList()) } }
         }
         val body = when (options.format) {
-            ExportFormat.JSON -> ChatExport.json(picked, now)
+            ExportFormat.JSON -> ChatExport.json(picked, now, attachmentPath = if (options.attachments) { a: Attachment -> attachmentPath(a) } else null)
             ExportFormat.MARKDOWN -> markdown(picked, options.attachments, now, zone)
             ExportFormat.TEXT -> text(picked, options.attachments, now, zone)
         }
         val base = ChatExport.fileName(now, zone).removeSuffix(".json")
         val withFiles = picked.flatMap { it.second }.flatMap { it.attachments }
         if (!options.attachments || withFiles.isEmpty()) {
-            return ExportFile("$base.${options.format.extension}", options.format.mime, body.toByteArray())
+            val bytes = body.toByteArray()
+            return ExportFile("$base.${options.format.extension}", options.format.mime) { it.write(bytes) }
         }
-        val out = ByteArrayOutputStream()
-        ZipOutputStream(out).use { zip ->
+        return ExportFile("$base.zip", "application/zip") { out ->
+            // Not closed here: the caller owns [out]; finish() writes the ZIP's directory.
+            val zip = ZipOutputStream(out)
             zip.putNextEntry(ZipEntry("chats.${options.format.extension}"))
             zip.write(body.toByteArray())
             zip.closeEntry()
             val written = HashSet<String>()
             for (a in withFiles) {
                 val path = attachmentPath(a)
-                if (!written.add(path)) continue
-                val bytes = when (a.kind) {
-                    AttachmentKind.TEXT -> a.text?.toByteArray()
-                    AttachmentKind.IMAGE -> attachmentFile(a)?.takeIf { it.isFile }?.readBytes()
-                } ?: continue
-                zip.putNextEntry(ZipEntry(path))
-                zip.write(bytes)
+                if (path in written) continue
+                when (a.kind) {
+                    AttachmentKind.TEXT -> {
+                        val text = a.text ?: continue
+                        zip.putNextEntry(ZipEntry(path))
+                        zip.write(text.toByteArray())
+                    }
+                    AttachmentKind.IMAGE -> {
+                        val f = attachmentFile(a)?.takeIf { it.isFile } ?: continue
+                        zip.putNextEntry(ZipEntry(path))
+                        f.inputStream().use { it.copyTo(zip) }
+                    }
+                }
                 zip.closeEntry()
+                written += path
             }
+            zip.finish()
+            zip.flush()
         }
-        return ExportFile("$base.zip", "application/zip", out.toByteArray())
     }
 }
