@@ -348,7 +348,8 @@ class SkydiveAgent(
                 val text = event.displayText() ?: event.obj("label")?.displayText()
                 if (text != null) serviceLabels++
                 if (session.overlayProblem == null) session.showLabel(text)
-                if (answers == 0 && text != null) {
+                // The same words again (a label repeated, or one already said by a mark) are not a new reply.
+                if (answers == 0 && text != null && (labelIsLast || replies.lastOrNull()?.trim() != text.trim())) {
                     if (labelIsLast) replies[replies.lastIndex] = text else replies += text
                     session.showReply(text, update = labelIsLast)
                     labelIsLast = true
@@ -533,7 +534,7 @@ class SkydiveAgent(
 
     private suspend fun deliver(ink: SkydiveInk) {
         val mark = ink as? SkydiveInk.Mark
-        mark?.label?.let {
+        mark?.label?.takeIf { replies.lastOrNull()?.trim() != it.trim() }?.let {
             answers++
             replies += it
             labelIsLast = false

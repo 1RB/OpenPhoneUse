@@ -168,7 +168,8 @@ internal class SkydiveChat(
     private fun unstored(p: SessionProgress?): Pair<List<String>, List<StepLog>> =
         p?.replies.orEmpty().drop(storedReplies) to logs(p?.steps.orEmpty().drop(storedSteps))
 
-    private fun logs(steps: List<PhoneActionStep>) = steps.map { step ->
+    // An input this phone could not perform (a mark without points, an unknown command) did nothing: it is not a step.
+    private fun logs(steps: List<PhoneActionStep>) = steps.filter { it.status != "unsupported" }.map { step ->
         StepLog(
             when (step.status) {
                 "not_dispatched" -> tr("${step.detail} (not done)", "${step.detail} (실행 안 됨)")
