@@ -211,6 +211,9 @@ fun MemoryScreen(
     onBack: (() -> Unit)?,
     modifier: Modifier = Modifier,
     wide: Boolean = false,
+    /** "대화에서 자동으로 기억", under "기억 사용" while memory is on. */
+    autoRemember: Boolean = true,
+    onAutoRemember: ((Boolean) -> Unit)? = null,
 ) {
     val c = pu
     val context = LocalContext.current
@@ -307,6 +310,7 @@ fun MemoryScreen(
                         }
                     }
                     UseMemoryRow(memoryOn, onMemoryOn, side)
+                    if (memoryOn && onAutoRemember != null) AutoRememberRow(autoRemember, onAutoRemember, side)
                     Spacer(Modifier.height(6.dp))
                     SearchField(query, { query = it }, tr("Search memories", "기억 검색"), side)
                     KindFilters(memories, tab, side) { tab = it }
@@ -406,6 +410,29 @@ private fun UseMemoryRow(on: Boolean, onChange: (Boolean) -> Unit, side: Dp) {
             )
         }
         PuSwitch(on, onChange, if (on) tr("Turn memory off", "기억 끄기") else tr("Turn memory on", "기억 켜기"))
+    }
+}
+
+/** "대화에서 자동으로 기억": new things shared in a chat are saved without asking. */
+@Composable
+private fun AutoRememberRow(on: Boolean, onChange: (Boolean) -> Unit, side: Dp) {
+    val c = pu
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .toggleable(value = on, role = Role.Switch, onValueChange = onChange)
+            .padding(start = side, end = side - 6.dp, top = 6.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconTile(PuIcons.Chat, if (on) c.text else c.textSub, c.sunken, size = 34.dp)
+        Column(Modifier.weight(1f).padding(start = 14.dp, end = 10.dp)) {
+            Text(tr("Remember from chats automatically", "대화에서 자동으로 기억"), fontSize = 15.5.sp, lineHeight = 21.sp, fontWeight = FontWeight.Medium, color = c.text)
+            Text(
+                tr("Saves new things you share, like family, places and tastes", "가족, 장소, 취향처럼 새로 알려준 것을 저장해요"),
+                fontSize = 13.sp, lineHeight = 18.sp, color = c.textSub, maxLines = 2, overflow = TextOverflow.Ellipsis,
+            )
+        }
+        PuSwitch(on, onChange, tr("Remember from chats automatically", "대화에서 자동으로 기억"))
     }
 }
 

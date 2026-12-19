@@ -25,6 +25,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.CompositionLocalProvider
@@ -56,8 +58,6 @@ import com.phoneuse.app.SettingsStore
 import com.phoneuse.app.ThemeMode
 import com.phoneuse.i18n.tr
 import com.phoneuse.ui.chat.modelDisplayName
-import com.phoneuse.ui.theme.Buddy
-import com.phoneuse.ui.theme.BuddyTone
 import com.phoneuse.ui.theme.PuIcons
 import com.phoneuse.ui.theme.PuSans
 import com.phoneuse.ui.theme.ScreenBar
@@ -158,8 +158,13 @@ fun SettingsScreen(
     @Suppress("UNUSED_PARAMETER") onExport: suspend () -> String = { error("export unavailable") },
     /** How many conversations a retention of this many days would delete right now (asked before shortening). */
     countExpired: suspend (Int) -> Int = { 0 },
+    /** True while a page other than the main list is open (the tab bar hides then); false again on leaving. */
+    onSubPage: (Boolean) -> Unit = {},
 ) {
     var page by rememberSaveable { mutableStateOf(SettingsDest.MAIN) }
+    val subPage = page != SettingsDest.MAIN
+    LaunchedEffect(subPage) { onSubPage(subPage) }
+    DisposableEffect(Unit) { onDispose { onSubPage(false) } }
     var provider by rememberSaveable { mutableStateOf<AuthMode?>(null) }
     var target by remember { mutableStateOf<String?>(null) }
     val go: (SettingsDest, String?) -> Unit = { dest, anchor ->
@@ -197,7 +202,7 @@ fun SettingsScreen(
             )
             SettingsDest.EXPORT -> ExportPage(back, modifier)
             SettingsDest.PHONE_CONTROL -> PhoneControlPage(settings, back, modifier)
-            SettingsDest.PERSONAL -> PersonalPage(settings, memory, onOpenMemory, back, modifier)
+            SettingsDest.PERSONAL -> PersonalPage(settings, memory, back, modifier)
             SettingsDest.NOTIFICATIONS -> NotificationsPage(settings, resumeTick, back, modifier)
             SettingsDest.VOICE -> VoicePage(settings, back, modifier)
             SettingsDest.DISPLAY -> DisplayPage(settings, theme, back, modifier)
@@ -225,7 +230,8 @@ private fun MainPage(
     val c = pu
     val context = LocalContext.current
     var query by rememberSaveable { mutableStateOf("") }
-    val missing = remember(resumeTick) { Permissions.check(context).count { !it.granted } }
+    // Only Accessibility is needed; the other permissions are optional and leave the row quiet.
+    val accessibilityOff = remember(resumeTick) { !Permissions.status(context, PermissionKey.ACCESSIBILITY).granted }
     val notificationsOn = remember(resumeTick) { Permissions.status(context, PermissionKey.NOTIFICATIONS).granted }
     val quiet by settings.quietHours.collectAsState(QuietHours())
     val voice by settings.voiceLanguage.collectAsState(SettingsStore.DEFAULT_VOICE_LANGUAGE)
@@ -253,15 +259,18 @@ private fun MainPage(
                 val modelLine = if (account.ready) providerShort(account.mode) + " · " + modelDisplayName(model) else tr("Not connected", "연결 필요")
                 NavRow(PuIcons.Cube, tr("AI models", "AI 모델"), modelLine, onClick = { go(SettingsDest.MODELS, null) }, first = true,
                     dot = if (account.ready) null else c.accentText, anchor = "models")
-                NavRow(com.phoneuse.ui.memory.MemoryIcons.Outline, tr("Memory", "기억 관리"), if (memory.enabled) tr("${memory.count}", "${memory.count}개") else tr("Off", "꺼짐"), onClick = { go(SettingsDest.MEMORY_BOARD, null) })
-                NavRow(PuIcons.Plug, tr("Connectors", "커넥터"), null, sub = connectorsSummary.ifEmpty { tr("Google, Notion, MCP servers", "Google, Notion, MCP 서버") }, onClick = { go(SettingsDest.CONNECTORS_BOARD, null) })
+            }
+
+            Section(tr("Connections", "연결"))
+            Group {
+                NavRow(PuIcons.Plug, tr("Connectors", "커넥터"), null, sub = connectorsSummary.ifEmpty { tr("Google, Notion, MCP servers", "Google, Notion, MCP 서버") }, onClick = { go(SettingsDest.CONNECTORS_BOARD, null) }, first = true)
                 NavRow(null, "Skydive", null, sub = tr("Floats over other apps, by voice or typing", "다른 앱 위에 띄워 말이나 글로 쓰기"), onClick = { go(SettingsDest.SKYDIVE_SHEET, null) })
             }
 
             Section(tr("Safety and data", "보안과 데이터"))
             Group {
-                NavRow(PuIcons.Hand, tr("Permissions", "권한"), if (missing == 0) tr("All allowed", "모두 허용") else tr("$missing needed", "${missing}개 필요"),
-                    onClick = { go(SettingsDest.PERMISSIONS, null) }, first = true, dot = if (missing == 0) c.success else c.accentText, sub = tr("Phone access, accounts and keys", "폰 접근, 계정과 키"))
+                NavRow(PuIcons.Hand, tr("Permissions", "권한"), if (accessibilityOff) tr("Accessibility needed", "접근성 필요") else null,
+                    onClick = { go(SettingsDest.PERMISSIONS, null) }, first = true, dot = if (accessibilityOff) c.accentText else null, sub = tr("Phone access, accounts and keys", "폰 접근, 계정과 키"))
                 NavRow(PuIcons.Shield, tr("Phone control", "폰 조작"), null, sub = tr("What it asks before doing", "실행 전에 묻는 것"), onClick = { go(SettingsDest.PHONE_CONTROL, null) })
                 NavRow(PuIcons.Lock, tr("Privacy and data", "개인정보와 데이터"), null, sub = tr("History, export, delete", "기록 보관, 내보내기, 삭제"), onClick = { go(SettingsDest.PRIVACY, null) })
             }
@@ -283,7 +292,7 @@ private fun MainPage(
     }
 }
 
-/** The person at the top: what they are called and the AI in use; it opens personalization. */
+/** "맞춤 설정" at the top: how it talks and what it knows about you, as set now; it opens that page. */
 @Composable
 private fun ProfileRow(p: Personalization, account: AccountInfo, onClick: () -> Unit) {
     val c = pu
@@ -295,10 +304,12 @@ private fun ProfileRow(p: Personalization, account: AccountInfo, onClick: () -> 
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(40.dp).clip(CircleShape).background(c.surface), contentAlignment = Alignment.Center) { Buddy(28.dp, tone = BuddyTone.BRAND) }
+        Box(Modifier.size(40.dp).clip(CircleShape).background(c.sunken), contentAlignment = Alignment.Center) {
+            Icon(PuIcons.Person, null, tint = c.text, modifier = Modifier.size(22.dp))
+        }
         Column(Modifier.weight(1f).padding(start = 12.dp, end = 8.dp)) {
-            Text(p.callName.trim().ifEmpty { tr("Me", "나") }, fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(tr("Tone, about me, memory", "말투, 나에 대해, 기억") + " · " + styleSummary(p), fontSize = 12.5.sp, lineHeight = 17.sp, color = c.textSub, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(tr("Personalization", "맞춤 설정"), fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(tr("Tone, name, about me", "말투, 호칭, 나에 대해") + " · " + styleSummary(p), fontSize = 12.5.sp, lineHeight = 17.sp, color = c.textSub, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         ValueText(null)
     }

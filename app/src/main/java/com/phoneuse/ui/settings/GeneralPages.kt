@@ -41,9 +41,9 @@ import com.phoneuse.ui.theme.Segmented
 import com.phoneuse.ui.theme.pu
 import kotlinx.coroutines.launch
 
-/** "맞춤 설정": how it talks to you, what it knows about you, and memory. */
+/** "맞춤 설정": how it talks to you and what it knows about you. Memory has its own tab. */
 @Composable
-internal fun PersonalPage(settings: SettingsStore, memory: MemorySettings, onOpenMemory: () -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier) {
+internal fun PersonalPage(settings: SettingsStore, memory: MemorySettings, onBack: () -> Unit, modifier: Modifier = Modifier) {
     val scope = rememberCoroutineScope()
     var styleDialog by remember { mutableStateOf(false) }
     var aboutDialog by remember { mutableStateOf(false) }
@@ -56,19 +56,6 @@ internal fun PersonalPage(settings: SettingsStore, memory: MemorySettings, onOpe
                 sub = memory.personalization.about.trim().ifEmpty { tr("Job, where you live, interests", "직업, 사는 곳, 관심사") },
                 onClick = { aboutDialog = true }, anchor = "personal.about",
             )
-        }
-        Section(tr("Memory", "기억"))
-        Group {
-            NavRow(
-                com.phoneuse.ui.memory.MemoryIcons.Outline, tr("Manage memory", "기억 관리"),
-                tr("${memory.count}", "${memory.count}개"), onClick = onOpenMemory, first = true, anchor = "memory.manage",
-            )
-            SwitchRow(PuIcons.Spark, tr("Use memory", "기억 사용"), tr("Uses what it remembered when answering", "답할 때 기억해 둔 것을 참고해요"), memory.enabled, anchor = "memory.use") { v -> scope.launch { settings.setMemoryEnabled(v) } }
-            SwitchRow(
-                PuIcons.Plus, tr("Remember from chats automatically", "대화에서 자동으로 기억"),
-                tr("Saves new things you share, like family, places and tastes", "가족, 장소, 취향처럼 새로 알려준 것을 저장해요"),
-                memory.autoRemember, enabled = memory.enabled, anchor = "memory.auto",
-            ) { v -> scope.launch { settings.setAutoRemember(v) } }
         }
     }
     if (styleDialog) StyleDialog(memory.personalization, onSave = { p -> scope.launch { settings.setPersonalization(p) } }, onDismiss = { styleDialog = false })
@@ -262,6 +249,7 @@ internal fun PrivacyPage(
             SettingRow(PuIcons.Screen, tr("The whole screen while it works", "작업 중에는 화면 전체"), sub = tr("Screenshots and the screen's text go to your AI provider only during a task you started", "직접 시작한 작업 중에만 스크린샷과 화면 글자를 AI 제공자에게 보내요"))
             NavRow(PuIcons.Shield, tr("Permissions and keys", "권한과 키"), null, onClick = onOpenPermissions, sub = tr("See and revoke what the app can do", "앱이 할 수 있는 것을 보고 해제해요"))
         }
+        Note(tr("The model always sees the whole screen, screenshots included, so it can act reliably.", "정확하게 조작하도록 모델은 항상 화면 전체(스크린샷 포함)를 봐요."))
         Section(tr("Chats", "대화"))
         Group {
             NavRow(PuIcons.Clock, tr("Keep chat history", "대화 기록 보관"), label(RETENTION_LABELS, retention), onClick = { retentionDialog = true }, first = true, anchor = "privacy.retention")

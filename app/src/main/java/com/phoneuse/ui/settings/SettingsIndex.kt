@@ -49,9 +49,10 @@ object SettingsIndex {
         // Personalization
         SettingEntry("personal.style", SettingsDest.PERSONAL, "Tone and name", "말투와 호칭", listOf("formal", "존댓말", "반말", "name", "이름", "answer length", "답 길이")),
         SettingEntry("personal.about", SettingsDest.PERSONAL, "Tell me about you", "나에 대해 알려주기", listOf("profile", "프로필", "job", "직업")),
-        SettingEntry("memory.manage", SettingsDest.MEMORY_BOARD, "Manage memory", "기억 관리", listOf("memory", "메모리", "remembered", "기억")),
-        SettingEntry("memory.use", SettingsDest.PERSONAL, "Use memory", "기억 사용", listOf("memory", "메모리")),
-        SettingEntry("memory.auto", SettingsDest.PERSONAL, "Remember from chats automatically", "대화에서 자동으로 기억", listOf("memory", "메모리", "auto")),
+        // Memory: its own tab, where "기억 사용" and "대화에서 자동으로 기억" are.
+        SettingEntry("memory.manage", SettingsDest.MEMORY_BOARD, "Memory", "기억", listOf("memory", "메모리", "remembered", "기억 관리", "manage memory")),
+        SettingEntry("memory.use", SettingsDest.MEMORY_BOARD, "Use memory", "기억 사용", listOf("memory", "메모리")),
+        SettingEntry("memory.auto", SettingsDest.MEMORY_BOARD, "Remember from chats automatically", "대화에서 자동으로 기억", listOf("memory", "메모리", "auto")),
         // Connections
         SettingEntry("connectors", SettingsDest.CONNECTORS_BOARD, "Connectors", "커넥터", listOf("google", "notion", "mcp", "calendar", "캘린더", "gmail")),
         SettingEntry("skydive", SettingsDest.SKYDIVE_SHEET, "Skydive", "Skydive", listOf("floating", "플로팅", "overlay", "스카이다이브")),

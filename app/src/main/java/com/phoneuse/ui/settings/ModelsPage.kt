@@ -92,7 +92,6 @@ internal fun ModelsPage(
                 SwitchRow(PuIcons.Globe, tr("Web search", "웹 검색"), tr("Looks things up on the web when needed and shows sources", "필요하면 웹에서 찾아보고 출처를 보여줘요"), webSearch, first = true, anchor = "model.web") { v -> scope.launch { settings.setWebSearch(v) } }
             }
         }
-        Note(tr("The model always sees the whole screen, screenshots included, so it can act reliably.", "정확하게 조작하도록 모델은 항상 화면 전체(스크린샷 포함)를 봐요."))
     }
 }
 

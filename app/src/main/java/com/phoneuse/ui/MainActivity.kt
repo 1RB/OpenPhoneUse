@@ -389,6 +389,8 @@ private fun AppRoot(
         }
     }
     var sheetOpen by rememberSaveable { mutableStateOf(false) }
+    // A settings page other than the main list is open: the tab bar gives way to its back arrow.
+    var settingsSubPage by remember { mutableStateOf(false) }
     var accountVersion by remember { mutableIntStateOf(0) }
     val signIn by PlanSignIn.state.collectAsState()
     LaunchedEffect(signIn) {
@@ -615,6 +617,7 @@ private fun AppRoot(
             connectorsSummary = connectorsSummary,
             onExport = { com.phoneuse.chat.ChatExport.saveToDownloads(context, AppGraph.chats) },
             countExpired = { days -> AppGraph.expiredConversations(days) },
+            onSubPage = { settingsSubPage = it },
         )
 
         @Composable
@@ -659,6 +662,8 @@ private fun AppRoot(
                             store = AppGraph.memories,
                             memoryOn = memoryOn,
                             onMemoryOn = { v -> scope.launch { settings.setMemoryEnabled(v) } },
+                            autoRemember = autoRemember,
+                            onAutoRemember = { v -> scope.launch { settings.setAutoRemember(v) } },
                             // Opened from its tab it has nowhere to go back to.
                             onBack = if (tabs && memoryFrom == Screen.MEMORY) null else ({ screen = memoryFrom }),
                             modifier = Modifier.widthIn(max = 640.dp),
@@ -698,7 +703,7 @@ private fun AppRoot(
             }
         }
 
-        val onTab = screen == Screen.CHAT || screen == Screen.ROUTINES || screen == Screen.SETTINGS || (screen == Screen.MEMORY && memoryFrom == Screen.MEMORY)
+        val onTab = screen == Screen.CHAT || screen == Screen.ROUTINES || (screen == Screen.SETTINGS && !settingsSubPage) || (screen == Screen.MEMORY && memoryFrom == Screen.MEMORY)
         var barHeight by remember { mutableStateOf(0.dp) }
         val density = LocalDensity.current
         val barShown = tabs && onTab
@@ -710,7 +715,7 @@ private fun AppRoot(
             if (barShown) {
                 TabBar(
                     listOf(
-                        PuTab(Screen.CHAT, tr("Chat", "대화"), PuIcons.Chat, PuIcons.ChatFilled, badge = screen != Screen.CHAT && asking != null),
+                        PuTab(Screen.CHAT, tr("Chat", "채팅"), PuIcons.Chat, PuIcons.ChatFilled, badge = screen != Screen.CHAT && asking != null),
                         PuTab(Screen.ROUTINES, tr("Routines", "루틴"), PuIcons.Clock, PuIcons.ClockFilled),
                         PuTab(Screen.MEMORY, tr("Memory", "기억"), com.phoneuse.ui.memory.MemoryIcons.Outline, com.phoneuse.ui.memory.MemoryIcons.Filled),
                         PuTab(Screen.SETTINGS, tr("Settings", "설정"), PuIcons.Gear, PuIcons.Gear),
