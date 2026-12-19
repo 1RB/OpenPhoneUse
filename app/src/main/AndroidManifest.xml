@@ -93,7 +93,7 @@
         <service
             android:name=".live.LiveService"
             android:exported="false"
-            android:foregroundServiceType="microphone" />
+            android:foregroundServiceType="microphone|shortService" />
 
         <service
             android:name=".auth.SignInService"
@@ -153,7 +153,7 @@
         <service
             android:name=".skydive.SkydiveService"
             android:exported="false"
-            android:foregroundServiceType="microphone" />
+            android:foregroundServiceType="microphone|shortService" />
         <!-- Floats the Skydive bubble from outside the app (the tile); it draws nothing and finishes at once. -->
         <activity
             android:name=".skydive.SkydiveLaunchActivity"

@@ -14,8 +14,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -57,6 +59,8 @@ fun RoutineCardView(card: RoutineCard, onAction: (CardAction) -> Unit, modifier:
     val scope = rememberCoroutineScope()
     val all by system.store.routines.collectAsState()
     val saved = all.any { it.cardKey == card.key }
+    // A second tap while the first save is still writing does nothing (the store also never adds a card twice).
+    var saving by remember(card) { mutableStateOf(false) }
     // Read on every composition (cheap), so the card disappears once the permission is granted.
     val missing = system.missingPermission(routine)
 
@@ -112,12 +116,17 @@ fun RoutineCardView(card: RoutineCard, onAction: (CardAction) -> Unit, modifier:
                 CardButton(
                     if (saved) tr("Saved", "저장됨") else tr("Save routine", "루틴 저장"),
                     {
-                        if (!saved) {
+                        if (!saved && !saving) {
+                            saving = true
                             scope.launch {
-                                if (system.edit { save(routine) }) {
-                                    Toast.makeText(context, tr("Routine saved. You can switch it on or off under Routines in the menu", "루틴을 저장했어요. 메뉴의 루틴에서 켜고 끌 수 있어요"), Toast.LENGTH_SHORT).show()
-                                } else {
-                                    Toast.makeText(context, tr("Couldn't save", "저장하지 못했어요"), Toast.LENGTH_SHORT).show()
+                                try {
+                                    if (system.edit { save(routine) }) {
+                                        Toast.makeText(context, tr("Routine saved. You can switch it on or off in the Routines tab", "루틴을 저장했어요. 루틴 탭에서 켜고 끌 수 있어요"), Toast.LENGTH_SHORT).show()
+                                    } else {
+                                        Toast.makeText(context, tr("Couldn't save", "저장하지 못했어요"), Toast.LENGTH_SHORT).show()
+                                    }
+                                } finally {
+                                    saving = false
                                 }
                             }
                         }

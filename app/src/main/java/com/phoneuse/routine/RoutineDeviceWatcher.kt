@@ -31,6 +31,7 @@ import android.util.Log
 class RoutineDeviceWatcher(private val context: Context) {
     private val main = Handler(Looper.getMainLooper())
     private var receiver: BroadcastReceiver? = null
+    private var bluetooth: BroadcastReceiver? = null
     private var started = false
     private var network: ConnectivityManager.NetworkCallback? = null
     private var calendar: ContentObserver? = null
@@ -42,6 +43,7 @@ class RoutineDeviceWatcher(private val context: Context) {
     fun start() {
         if (receiver != null || started) return
         started = true
+        active = this
         startedAt = SystemClock.elapsedRealtime()
         val r = object : BroadcastReceiver() {
             override fun onReceive(c: Context, intent: Intent) {
@@ -50,7 +52,6 @@ class RoutineDeviceWatcher(private val context: Context) {
                     Intent.ACTION_HEADSET_PLUG -> if (!isInitialStickyBroadcast && intent.getIntExtra("state", 0) == 1) {
                         RoutineEngine.onDevice(DeviceKind.HEADSET_PLUGGED, intent.getStringExtra("name"))
                     }
-                    BluetoothDevice.ACTION_ACL_CONNECTED -> RoutineEngine.onDevice(DeviceKind.BLUETOOTH_CONNECTED, bluetoothName(intent))
                     // Location back on: place routines paused by GEOFENCE_NOT_AVAILABLE register again. A manifest
                     // receiver would not get this broadcast (API 26+), so it is registered here in the long-lived process.
                     LocationManager.PROVIDERS_CHANGED_ACTION -> RoutineSystem.get(c).locationChanged()
@@ -60,7 +61,6 @@ class RoutineDeviceWatcher(private val context: Context) {
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_POWER_CONNECTED)
             addAction(Intent.ACTION_HEADSET_PLUG)
-            addAction(BluetoothDevice.ACTION_ACL_CONNECTED)
             addAction(LocationManager.PROVIDERS_CHANGED_ACTION)
         }
         try {
@@ -70,6 +70,7 @@ class RoutineDeviceWatcher(private val context: Context) {
         } catch (e: Exception) {
             Log.w(TAG, "device receiver not registered: ${e.javaClass.simpleName}")
         }
+        watchBluetooth()
         watchWifi()
         watchCalendar()
     }
@@ -77,11 +78,35 @@ class RoutineDeviceWatcher(private val context: Context) {
     fun stop() {
         receiver?.let { runCatching { context.unregisterReceiver(it) } }
         receiver = null
+        bluetooth?.let { runCatching { context.unregisterReceiver(it) } }
+        bluetooth = null
         started = false
+        if (active === this) active = null
         network?.let { cb -> runCatching { context.getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(cb) } }
         network = null
         calendar?.let { runCatching { context.contentResolver.unregisterContentObserver(it) } }
         calendar = null
+    }
+
+    /**
+     * ACL_CONNECTED is sent by the Bluetooth stack, which runs under its own uid: a NOT_EXPORTED receiver never
+     * gets it. It is a protected broadcast (only the system may send it), so an exported receiver for this one
+     * action lets nothing else in.
+     */
+    private fun watchBluetooth() {
+        val r = object : BroadcastReceiver() {
+            override fun onReceive(c: Context, intent: Intent) {
+                if (intent.action == BluetoothDevice.ACTION_ACL_CONNECTED) {
+                    RoutineEngine.onDevice(DeviceKind.BLUETOOTH_CONNECTED, bluetoothName(intent))
+                }
+            }
+        }
+        try {
+            context.registerReceiver(r, IntentFilter(BluetoothDevice.ACTION_ACL_CONNECTED), Context.RECEIVER_EXPORTED)
+            bluetooth = r
+        } catch (e: Exception) {
+            Log.w(TAG, "bluetooth receiver not registered: ${e.javaClass.simpleName}")
+        }
     }
 
     @SuppressLint("MissingPermission")
@@ -141,6 +166,7 @@ class RoutineDeviceWatcher(private val context: Context) {
     }
 
     private fun watchCalendar() {
+        if (!started || calendar != null) return
         if (context.checkSelfPermission(Manifest.permission.READ_CALENDAR) != PackageManager.PERMISSION_GRANTED) return
         // Reads off the main thread.
         val refresh = Runnable { RoutineSystem.get(context).calendarChanged() }
@@ -159,10 +185,21 @@ class RoutineDeviceWatcher(private val context: Context) {
         }
     }
 
-    private companion object {
-        const val TAG = "Routines"
-        const val SETTLE_MS = 5_000L
-        const val CALENDAR_DEBOUNCE_MS = 10_000L
-        const val UNKNOWN_SSID = "<unknown ssid>"
+    companion object {
+        @Volatile private var active: RoutineDeviceWatcher? = null
+
+        /**
+         * The calendar permission may have been allowed after watching began (from a routine's permission card or
+         * in Settings): start watching the calendar now. Called on every routine resync request.
+         */
+        fun recheck() {
+            val w = active ?: return
+            w.main.post { w.watchCalendar() }
+        }
+
+        private const val TAG = "Routines"
+        private const val SETTLE_MS = 5_000L
+        private const val CALENDAR_DEBOUNCE_MS = 10_000L
+        private const val UNKNOWN_SSID = "<unknown ssid>"
     }
 }

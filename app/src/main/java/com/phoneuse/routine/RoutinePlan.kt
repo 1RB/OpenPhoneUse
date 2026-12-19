@@ -70,6 +70,20 @@ object RoutinePlan {
      */
     fun retryPlaces(paused: Boolean, locationOn: Boolean): Boolean = paused && locationOn
 
+    /** How late Play services may deliver a geofence report (setNotificationResponsiveness). */
+    const val FENCE_RESPONSIVENESS_MS = 2 * 60_000
+
+    /**
+     * How long after geofences were (re)registered an ENTER is taken as Play services' initial "already inside"
+     * report rather than an arrival. Longer than [FENCE_RESPONSIVENESS_MS] (with room for a busy phone), or the
+     * initial report of a fence registered after a reboot, an update or an edit fires the routine by itself.
+     */
+    const val INITIAL_REPORT_MS = 5 * 60_000L
+
+    /** Whether a geofence [edge] at [now] is the initial report of fences registered at [fencesAt]. */
+    fun initialReport(edge: PlaceEdge, now: Long, fencesAt: Long?): Boolean =
+        edge == PlaceEdge.ENTER && fencesAt != null && now - fencesAt < INITIAL_REPORT_MS
+
     /** When to look again while place routines are paused; null when they are not. */
     fun placesRetryAt(paused: Boolean, now: Long): Long? = if (paused) now + PLACES_RETRY_MS else null
 

@@ -4,12 +4,14 @@ import android.Manifest
 import android.app.*
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.pm.ServiceInfo
 import android.os.PowerManager
 import android.widget.Toast
 import com.phoneuse.R
 import com.phoneuse.app.AppGraph
 import com.phoneuse.app.AuthMode
 import com.phoneuse.i18n.tr
+import com.phoneuse.service.ForegroundStart
 import com.phoneuse.service.PhoneUseAccessibilityService
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
@@ -28,12 +30,20 @@ class LiveService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
+        // Every start (this one came through startForegroundService) must reach startForeground first, also one
+        // that stops right away: stopping before it crashes the app.
+        val mic = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        val foreground = ForegroundStart.start(this, NOTIFICATION_ID, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE, allowed = mic)
         if (job != null) return START_NOT_STICKY
+        if (!foreground) {
+            toast(if (mic) tr("Live couldn't start", "Live를 시작하지 못했어요") else tr("Allow microphone access for Live", "Live에 마이크 권한이 필요해요"))
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
+            return START_NOT_STICKY
+        }
         val panel = LivePanel(intent?.getBooleanExtra(CONTROL, false) == true)
         val live = scope.launch(start = CoroutineStart.LAZY) {
             try {
-                check(checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
-                startForeground(0x5012, notification())
                 session(panel)
             } catch (e: CancellationException) {
                 throw e
@@ -48,6 +58,7 @@ class LiveService : Service() {
         if (!AppGraph.runner.claimLive(live)) {
             live.cancel()
             toast(tr("Already running", "이미 실행 중이에요"))
+            stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
         } else {
             job = live
@@ -139,5 +150,6 @@ class LiveService : Service() {
     companion object {
         const val CONTROL = "control"
         private const val STOP = "com.phoneuse.live.STOP"
+        private const val NOTIFICATION_ID = 0x5012
     }
 }

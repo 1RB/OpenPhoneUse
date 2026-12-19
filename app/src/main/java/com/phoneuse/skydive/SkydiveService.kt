@@ -10,6 +10,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.IBinder
 import com.phoneuse.i18n.tr
+import com.phoneuse.service.ForegroundStart
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -27,11 +28,18 @@ class SkydiveService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        _ready.value = runCatching {
-            startForeground(NOTIFICATION, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
-        }.isSuccess
+        // Reaches startForeground on every start, also one that stops right away (stopping first crashes the app);
+        // without the microphone it goes foreground briefly as a short service and stops.
+        _ready.value = ForegroundStart.start(
+            this, NOTIFICATION, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE,
+            allowed = SkydiveRuntime.hasMicrophone(this),
+        )
         // The bubble may have been closed while the service was starting.
-        if (!_ready.value || !SkydiveRuntime.open.value) stopSelf()
+        if (!_ready.value || !SkydiveRuntime.open.value) {
+            _ready.value = false
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
+        }
         return START_NOT_STICKY
     }
 

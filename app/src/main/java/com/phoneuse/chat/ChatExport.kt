@@ -23,7 +23,11 @@ import java.time.format.DateTimeFormatter
 object ChatExport {
     private val pretty = Json { prettyPrint = true }
 
-    fun json(conversations: List<Pair<Conversation, List<ChatMessage>>>, exportedAt: Long): String {
+    /**
+     * [attachmentPath], when attachments are exported next to the file (the settings ZIP), gives each attachment's
+     * path there; the messages then list those paths as "attachment_files".
+     */
+    fun json(conversations: List<Pair<Conversation, List<ChatMessage>>>, exportedAt: Long, attachmentPath: ((Attachment) -> String)? = null): String {
         val root = buildJsonObject {
             put("app", "OpenPhoneUse")
             put("exported_at", Instant.ofEpochMilli(exportedAt).toString())
@@ -34,7 +38,7 @@ object ChatExport {
                             put("id", c.id)
                             put("title", c.title)
                             put("updated_at", Instant.ofEpochMilli(c.updatedAt).toString())
-                            put("messages", messagesJson(messages))
+                            put("messages", messagesJson(messages, attachmentPath))
                         },
                     )
                 }
@@ -43,7 +47,7 @@ object ChatExport {
         return pretty.encodeToString(kotlinx.serialization.json.JsonObject.serializer(), root)
     }
 
-    private fun messagesJson(messages: List<ChatMessage>): JsonArray = buildJsonArray {
+    private fun messagesJson(messages: List<ChatMessage>, attachmentPath: ((Attachment) -> String)?): JsonArray = buildJsonArray {
         for (m in messages) {
             add(
                 buildJsonObject {
@@ -53,6 +57,9 @@ object ChatExport {
                     if (m.steps.isNotEmpty()) putJsonArray("steps") { m.steps.forEach { add(kotlinx.serialization.json.JsonPrimitive(it.text)) } }
                     val names = m.attachments.mapNotNull { it.name }
                     if (names.isNotEmpty()) putJsonArray("attachments") { names.forEach { add(kotlinx.serialization.json.JsonPrimitive(it)) } }
+                    if (attachmentPath != null && m.attachments.isNotEmpty()) {
+                        putJsonArray("attachment_files") { m.attachments.forEach { add(kotlinx.serialization.json.JsonPrimitive(attachmentPath(it))) } }
+                    }
                 },
             )
         }

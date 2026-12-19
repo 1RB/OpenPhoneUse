@@ -41,7 +41,7 @@ val EXPORT_RANGE_LABELS get() = listOf(ExportRange.ALL to tr("All", "전체"), E
 private suspend fun readAll(repo: ChatRepository): List<Pair<Conversation, List<ChatMessage>>> =
     repo.conversations().first().map { it to repo.messages(it.id).first() }
 
-/** Builds the export off the main thread: reading every conversation and the attachments can be large. */
+/** Builds the export off the main thread (reading every conversation); attachments are read only as it is written. */
 private suspend fun buildExport(context: Context, options: ExportOptions): ExportFile = withContext(Dispatchers.IO) {
     val dir = File(context.filesDir, AttachmentFiles.DIR)
     ExportFormats.build(readAll(AppGraph.chats), options, System.currentTimeMillis(), attachmentFile = { AttachmentFiles.resolve(it, dir) })
@@ -57,7 +57,7 @@ private suspend fun saveToDownloads(context: Context, file: ExportFile) = withCo
     }
     val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: error("Downloads unavailable")
     try {
-        resolver.openOutputStream(uri)?.use { it.write(file.bytes) } ?: error("cannot write")
+        resolver.openOutputStream(uri)?.buffered()?.use { file.writeTo(it) } ?: error("cannot write")
         resolver.update(uri, ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }, null, null)
     } catch (e: Exception) {
         resolver.delete(uri, null, null)
@@ -105,7 +105,7 @@ internal fun ExportPage(onBack: () -> Unit, modifier: Modifier = Modifier) {
         }
         scope.launch {
             val ok = withContext(Dispatchers.IO) {
-                runCatching { checkNotNull(context.contentResolver.openOutputStream(uri, "wt")).use { it.write(file.bytes) } }.isSuccess
+                runCatching { checkNotNull(context.contentResolver.openOutputStream(uri, "wt")).buffered().use { file.writeTo(it) } }.isSuccess
             }
             busy = false
             Toast.makeText(context, if (ok) tr("Saved · ${file.name}", "저장했어요 · ${file.name}") else tr("Couldn't save", "저장하지 못했어요"), Toast.LENGTH_LONG).show()
