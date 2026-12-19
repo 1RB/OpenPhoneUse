@@ -664,7 +664,8 @@ private fun AppRoot(
             onAccountChanged = { accountVersion++ },
             onOpenModelSheet = { sheetOpen = true },
             onOpenUsage = { screen = Screen.USAGE },
-            onOpenMemory = { openMemory(Screen.SETTINGS) },
+            // Memory has its own tab: settings takes you there.
+            onOpenMemory = { openMemory(Screen.MEMORY) },
             onDeleteAll = {
                 // The chat leaves the deleted conversation and any run stops; FullWipe deletes everything else
                 // (and the conversations again, in case the screen's own delete raced a new one).
@@ -716,21 +717,8 @@ private fun AppRoot(
                 Screen.SETTINGS -> Box(Modifier.fillMaxSize().windowInsetsPadding(topInsets), contentAlignment = Alignment.TopCenter) {
                     settingsPane(Modifier.widthIn(max = 640.dp))
                 }
-                // Board UnfoldedSettings: wide screens keep the settings list beside the memory pane.
-                Screen.MEMORY -> if (wide) {
-                    Row(Modifier.fillMaxSize().windowInsetsPadding(topInsets)) {
-                        Box(Modifier.width(360.dp).fillMaxHeight()) { settingsPane(Modifier.fillMaxWidth()) }
-                        Box(Modifier.width(1.dp).fillMaxHeight().background(c.line))
-                        MemoryScreen(
-                            store = AppGraph.memories,
-                            memoryOn = memoryOn,
-                            onMemoryOn = { v -> scope.launch { settings.setMemoryEnabled(v) } },
-                            onBack = null,
-                            modifier = Modifier.weight(1f).fillMaxHeight(),
-                            wide = true,
-                        )
-                    }
-                } else {
+                // Memory is a place of its own (its tab), never a pane beside settings.
+                Screen.MEMORY -> run {
                     Box(Modifier.fillMaxSize().windowInsetsPadding(topInsets), contentAlignment = Alignment.TopCenter) {
                         MemoryScreen(
                             store = AppGraph.memories,
