@@ -20,6 +20,12 @@ internal val arabicHome: Map<String, String> = mapOf(
     "Forgot" to "تم النسيان",
     "Memory undone" to "تم التراجع عن الحفظ",
     "Restored" to "تمت الاستعادة",
+    "Memory saved" to "تم حفظ الذاكرة",
+    "Memory forgotten" to "تم نسيان الذاكرة",
+    "Memory restored" to "تمت استعادة الذاكرة",
+    "See in Memory" to "اعرضها في الذاكرة",
+    "Skydive started" to "بدأ Skydive",
+    "Attach" to "إرفاق",
     "Talk" to "تحدّث",
     "Stop listening" to "أوقف الاستماع",
 )

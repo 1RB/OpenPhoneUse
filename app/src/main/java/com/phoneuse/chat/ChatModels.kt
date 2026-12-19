@@ -57,10 +57,15 @@ data class ReplyExtras(
     val forgotten: List<ForgottenMemory> = emptyList(),
     val planUsageLimit: Boolean = false,
     val searchDetails: List<SearchDetail> = emptyList(),
+    /**
+     * A Skydive reply: each thing it said, in order. The reply's text is these joined by blank lines (what later runs
+     * read); the chat shows the last one as the answer and the earlier ones folded above it.
+     */
+    val spoken: List<String> = emptyList(),
 ) {
     val isEmpty: Boolean
         get() = webSearches <= 0 && sources.isEmpty() && searchDetails.isEmpty() && notice.isNullOrBlank() && usedMemories.isEmpty() &&
-            remembered.isEmpty() && forgotten.isEmpty() && !planUsageLimit
+            remembered.isEmpty() && forgotten.isEmpty() && !planUsageLimit && spoken.isEmpty()
 
     val usedMemoryIds: List<Long> get() = usedMemories.map { it.id }
 

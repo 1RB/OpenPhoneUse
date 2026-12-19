@@ -49,6 +49,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -436,8 +437,9 @@ private fun AppRoot(
     val personalization by settings.personalization.collectAsState(Personalization())
     // Null until the first read, so "기억했어요" lines do not flash as undone.
     val memories by remember { AppGraph.memories.references() }.collectAsState(null)
-    val memoryIds = remember(memories) { memories?.mapTo(HashSet()) { it.id } }
-    val memoryTexts = remember(memories) { memories?.mapTo(HashSet()) { it.text } }
+    // Delegated, so the movable chat pane (which keeps its first lambda) reads the current sets, not the first ones.
+    val memoryIds by remember { derivedStateOf { memories?.mapTo(HashSet()) { it.id } } }
+    val memoryTexts by remember { derivedStateOf { memories?.mapTo(HashSet()) { it.text } } }
     var accountRead by remember { mutableStateOf(false) }
     val account by produceState(AccountInfo(), accountVersion, resumeTick, authMode, model.isNotBlank()) {
         // Off the main thread: reading the sign-in decrypts with the Keystore.

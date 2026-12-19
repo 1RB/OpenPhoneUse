@@ -151,7 +151,41 @@ class SkydiveChatTest {
         advanceUntilIdle()
         assertEquals(listOf(""), s.session.goals)
         assertTrue(s.stored().single().text.isNotBlank())
+        // Shown as the "Skydive 시작" event line, not as words the user wrote.
+        assertTrue(SkydiveStart.isStart(s.stored().single().text))
         assertFalse("one session at a time", s.start("또"))
+    }
+
+    @Test
+    fun severalRepliesAreKeptOneByOneForTheChat() = runTest(UnconfinedTestDispatcher()) {
+        val s = Setup(this)
+        s.start("알람 맞춰줘")
+        s.session.says("시계 앱을 열게요")
+        s.session.says("7시로 맞췄어요")
+        s.session.finish("끝")
+        advanceUntilIdle()
+        val reply = s.stored().last()
+        // Later runs read the joined text; the chat folds all but the last.
+        assertEquals("시계 앱을 열게요\n\n7시로 맞췄어요", reply.text)
+        assertEquals(listOf("시계 앱을 열게요", "7시로 맞췄어요"), reply.extras.spoken)
+    }
+
+    @Test
+    fun aSingleReplyNeedsNoSpokenList() = runTest(UnconfinedTestDispatcher()) {
+        val s = Setup(this)
+        s.start("하나")
+        s.session.says("답")
+        s.session.finish("끝")
+        advanceUntilIdle()
+        assertTrue(s.stored().last().extras.spoken.isEmpty())
+    }
+
+    @Test
+    fun startLinesOfEveryVersionAreRecognised() {
+        for (text in listOf("Skydive 시작", "Skydive started", "말로 지시할게요", "I'll say what to do", SkydiveStart.text())) {
+            assertTrue(text, SkydiveStart.isStart(text))
+        }
+        assertFalse(SkydiveStart.isStart("Skydive 시작해서 날씨 봐줘"))
     }
 
     @Test

@@ -35,7 +35,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -166,7 +175,9 @@ fun MessageList(
                         color = pu.textSub, fontSize = 12.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                     )
                 }
-                if (m?.role == MessageRole.USER) {
+                if (m?.role == MessageRole.USER && m.attachments.isEmpty() && com.phoneuse.skydive.SkydiveStart.isStart(m.text)) {
+                    SkydiveStartLine()
+                } else if (m?.role == MessageRole.USER) {
                     UserMessage(m)
                 } else {
                     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -263,7 +274,7 @@ private val BubbleShape = RoundedCornerShape(22.dp)
 private val AgentShape = RoundedCornerShape(18.dp)
 
 /** What an answer leaves free on the far side, so the two sides stay apart. */
-private val BubbleInset = 20.dp
+internal val BubbleInset = 20.dp
 
 /** Who answers and when, above each answer: the agent's small face, its name and the time. */
 @Composable
@@ -332,11 +343,17 @@ private fun AssistantMessage(
     }
     // Board ChatMemory: the memories this answer drew on, then what it saved, both above the answer.
     if (m.extras.usedMemories.isNotEmpty()) UsedMemoryChips(m.extras.usedMemories, onOpenMemory)
-    for (r in m.extras.remembered) RememberedLine(r, kept = memoryIds?.contains(r.id) ?: true, onUndo = { onForgetMemory(r.id) })
-    for (f in m.extras.forgotten) {
-        ForgottenLine(f, restored = memoryTexts?.contains(f.text) ?: false, onRestore = { onRestoreMemory(f) })
+    if (m.extras.remembered.isNotEmpty() || m.extras.forgotten.isNotEmpty()) {
+        MemoryFold(m.extras.remembered, m.extras.forgotten, memoryIds, memoryTexts, onForgetMemory, onRestoreMemory, onOpenMemory)
     }
-    if (m.text.isNotBlank()) AnswerText(m.text)
+    // A Skydive reply that said several things: the last is the answer, the earlier ones fold above it.
+    val spoken = m.extras.spoken
+    if (spoken.size > 1) {
+        SpokenFold(spoken.dropLast(1))
+        AnswerText(spoken.last())
+    } else if (m.text.isNotBlank()) {
+        AnswerText(m.text)
+    }
     // The ChatGPT plan's usage limit: the one thing to do next is in its usage settings.
     if (m.extras.planUsageLimit) {
         PuButton(
@@ -370,7 +387,7 @@ private fun UsedMemoryChips(used: List<MemoryRef>, onOpen: () -> Unit) {
             .padding(start = 4.dp, end = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(PuIcons.SparkFilled, null, tint = c.memory, modifier = Modifier.size(15.dp))
+        Icon(PuIcons.SparkFilled, null, tint = c.textSub, modifier = Modifier.size(14.dp))
         Text(
             buildAnnotatedString {
                 append(tr("From memory  ", "기억에서  "))
@@ -378,63 +395,12 @@ private fun UsedMemoryChips(used: List<MemoryRef>, onOpen: () -> Unit) {
                 if (used.size > MAX_MEMORY_CHIPS) append("  +${used.size - MAX_MEMORY_CHIPS}")
             },
             Modifier.padding(start = 8.dp),
-            fontSize = 14.sp, lineHeight = 20.sp, color = c.memory, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            fontSize = 14.sp, lineHeight = 20.sp, color = c.textSub, maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
     }
 }
 
 private const val MAX_MEMORY_CHIPS = 3
-
-/** "기억했어요 · <text> [취소]"; once undone (the memory is gone) it reads "기억 취소됨". */
-@Composable
-private fun RememberedLine(memory: MemoryRef, kept: Boolean, onUndo: () -> Unit) =
-    MemoryLine(
-        if (kept) tr("Remembered", "기억했어요") else tr("Memory undone", "기억 취소됨"), memory.text, struck = !kept,
-        action = tr("Undo", "취소"), actionLabel = tr("Undo this memory", "이 기억 취소"), onAction = onUndo.takeIf { kept },
-    )
-
-/** "잊었어요 · <text> [되돌리기]": what forget removed this turn; 되돌리기 puts it back as it was. */
-@Composable
-private fun ForgottenLine(memory: ForgottenMemory, restored: Boolean, onRestore: () -> Unit) =
-    MemoryLine(
-        if (restored) tr("Restored", "되돌렸어요") else tr("Forgot", "잊었어요"), memory.text, struck = !restored,
-        action = tr("Restore", "되돌리기"), actionLabel = tr("Restore this memory", "이 기억 되돌리기"), onAction = onRestore.takeIf { !restored },
-    )
-
-/** One change to memory: what happened, the memory, and the way to take it back while that is possible. */
-@Composable
-private fun MemoryLine(title: String, text: String, struck: Boolean, action: String, actionLabel: String, onAction: (() -> Unit)?) {
-    val c = pu
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(end = BubbleInset)
-            .clip(RoundedCornerShape(20.dp))
-            .background(c.memorySoft)
-            .semantics(mergeDescendants = true) {}
-            .heightIn(min = 56.dp)
-            .padding(start = 16.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(PuIcons.SparkFilled, null, tint = c.memory, modifier = Modifier.size(17.dp))
-        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-            Text(title, fontSize = 12.5.sp, lineHeight = 17.sp, fontWeight = FontWeight.SemiBold, color = c.memory)
-            Text(text, fontSize = 15.sp, lineHeight = 21.sp, color = c.memoryText, textDecoration = if (struck) TextDecoration.LineThrough else null)
-        }
-        if (onAction != null) {
-            Box(
-                Modifier
-                    .heightIn(min = 48.dp)
-                    .clip(RoundedCornerShape(24.dp))
-                    .clickable(role = Role.Button, onClickLabel = actionLabel, onClick = onAction)
-                    .padding(horizontal = 14.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(action, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold, color = c.memory)
-            }
-        }
-    }
-}
 
 /** "세션을 끝냈어요. 폰 조작 N번." stored by earlier versions after a finished Skydive session: no longer shown. */
 private fun endedNote(text: String) =
@@ -485,18 +451,52 @@ private fun StepsPanel(steps: List<StepLog>, live: Boolean, diagnostics: Boolean
                     Text(steps.last().text, fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.Medium, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             } else {
-                CheckDot()
+                // Only words: each step under it has its own check.
                 Text(
                     tr("${steps.size} step${if (steps.size == 1) "" else "s"}", "작업 ${steps.size}단계"),
-                    Modifier.padding(horizontal = 8.dp),
+                    Modifier.padding(end = 6.dp),
                     fontSize = 14.5.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium, color = c.textSub,
                 )
             }
             Icon(if (open) PuIcons.ChevronUp else PuIcons.ChevronDown, null, tint = c.textSub, modifier = Modifier.size(15.dp))
         }
-        if (open) StepLines(steps, live, diagnostics, Modifier.padding(start = if (live) 18.dp else 4.dp, end = 18.dp, bottom = 10.dp))
+        if (open) {
+            // Skydive can take a hundred steps: the list keeps to a few rows and scrolls inside.
+            val scroll = rememberScrollState()
+            if (live) LaunchedEffect(steps.size) {
+                withFrameNanos { }
+                scroll.animateScrollTo(scroll.maxValue)
+            }
+            StepLines(
+                steps, live, diagnostics,
+                Modifier
+                    .padding(start = if (live) 18.dp else 4.dp, end = 18.dp, bottom = 10.dp)
+                    .heightIn(max = StepsMaxHeight)
+                    .fadingEdges(scroll)
+                    .verticalScroll(scroll),
+            )
+        }
     }
 }
+
+/** About six and a half step rows: enough to read, and a cut row says there is more. */
+private val StepsMaxHeight = 260.dp
+
+/** Fades content out where [scroll] has more to show, above and below. */
+internal fun Modifier.fadingEdges(scroll: ScrollState, edge: Dp = 28.dp): Modifier =
+    graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+        drawContent()
+        val h = edge.toPx().coerceAtMost(size.height / 2)
+        if (scroll.canScrollBackward) {
+            drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black), startY = 0f, endY = h), size = Size(size.width, h), blendMode = BlendMode.DstIn)
+        }
+        if (scroll.canScrollForward) {
+            drawRect(
+                Brush.verticalGradient(listOf(Color.Black, Color.Transparent), startY = size.height - h, endY = size.height),
+                topLeft = Offset(0f, size.height - h), size = Size(size.width, h), blendMode = BlendMode.DstIn,
+            )
+        }
+    }
 
 /** A turning ring: the step in hand. */
 @Composable
