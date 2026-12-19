@@ -614,8 +614,9 @@ private fun AppRoot(
             if (!hasDrawer && drawerState.isOpen) drawerState.snapTo(DrawerValue.Closed)
         }
 
-        // Phones get the four places as tabs; wide screens have the list rail or the drawer.
-        val tabs = !wide && fold.mode == FoldMode.PHONE
+        // The four places are tabs on every screen but the flat-open and side-by-side progress layouts:
+        // there is one conversation, so no list rail.
+        val tabs = fold.mode != FoldMode.FLEX && fold.mode != FoldMode.SPLIT_PROGRESS
 
         @Composable
         fun drawer(modifier: Modifier) = DrawerContent(
@@ -753,10 +754,6 @@ private fun AppRoot(
                     val card = resultCard
                     when {
                         fold.mode == FoldMode.TWO_PANE -> Row(Modifier.fillMaxSize()) {
-                            Box(Modifier.width(LIST_RAIL).fillMaxHeight().background(c.surface)) {
-                                drawer(Modifier.fillMaxWidth())
-                            }
-                            Box(Modifier.width(1.dp).fillMaxHeight().background(c.line))
                             Box(Modifier.weight(1f).fillMaxHeight().windowInsetsPadding(sideInsets), contentAlignment = Alignment.TopCenter) {
                                 chatPane(false, Modifier.widthIn(max = 560.dp), ChatPaneLayout.NORMAL, current to draftState)
                             }
