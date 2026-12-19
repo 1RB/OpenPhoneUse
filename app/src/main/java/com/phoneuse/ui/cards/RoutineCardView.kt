@@ -63,7 +63,16 @@ fun RoutineCardView(card: RoutineCard, onAction: (CardAction) -> Unit, modifier:
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         CardBox(padding = PaddingValues(0.dp), label = tr("Routine preview ${routine.title}", "루틴 미리보기 ${routine.title}")) {
             Row(Modifier.padding(start = 18.dp, end = 18.dp, top = 18.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconTile(if (routine.trigger is Trigger.Place) PuIcons.Pin else PuIcons.Clock, c.accentText, c.accentSoft, size = 44.dp)
+                IconTile(
+                    when (routine.trigger) {
+                        is Trigger.Place -> PuIcons.Pin
+                        is Trigger.Notification -> PuIcons.Bell
+                        is Trigger.Device -> PuIcons.Plug
+                        is Trigger.BeforeEvent -> PuIcons.Calendar
+                        is Trigger.Time -> PuIcons.Clock
+                    },
+                    c.text, c.chip, size = 40.dp,
+                )
                 Column(Modifier.padding(start = 12.dp)) {
                     Text(routine.title, fontSize = 18.sp, lineHeight = 24.sp, letterSpacing = (-0.3).sp, fontWeight = FontWeight.Bold, color = c.text)
                     Text(tr("New routine", "새 루틴") + " · " + RoutineText.whenText(routine.trigger), fontSize = 14.5.sp, lineHeight = 20.sp, color = c.textSub)

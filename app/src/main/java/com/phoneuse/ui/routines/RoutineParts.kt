@@ -213,7 +213,7 @@ internal fun Field(
             onChange,
             singleLine = singleLine,
             textStyle = TextStyle(fontFamily = PuSans, fontSize = 16.sp, color = c.text),
-            cursorBrush = SolidColor(c.accent),
+            cursorBrush = SolidColor(c.text),
             keyboardOptions = if (number) KeyboardOptions(keyboardType = KeyboardType.Number) else KeyboardOptions.Default,
             modifier = Modifier.fillMaxWidth(),
         )

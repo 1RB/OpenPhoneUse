@@ -37,16 +37,9 @@ object RoutineAuthor {
 
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
 
-    val INSTRUCTIONS: String get() = """
-        You design phone automations ("routines") for OpenPhoneUse, an AI agent that operates the user's Android phone.
-        The user describes what they want in their own words. Turn it into the best routine you can: pick the trigger
-        that really matches their intent, a short clear name, and an "ask" action whose prompt tells the agent exactly
-        what to do each time (what to check, in which apps if it matters, and how to report back), split into short steps.
-        Prefer one agent request ("ask") over a bare notification unless the user only wants a fixed reminder text.
-        If the user refines an existing draft, change only what they asked for and keep the rest.
-
-        Answer with JSON only, no prose and no code fence:
-        {"routine": {
+    /** The routine object the model answers with (the [RoutineJson] shape); shared with [RoutineSuggester]. */
+    internal val ROUTINE_SHAPE: String = """
+        {
            "title": "<at most 40 characters>",
            "trigger": {"type":"time","hour":0-23,"minute":0-59,"days"?:["mon".."sun"]}   (no days = every day)
                     | {"type":"place","name":"<place as the user calls it, e.g. 회사>","on":"enter"|"exit","radius_m"?:150-5000}
@@ -60,7 +53,22 @@ object RoutineAuthor {
                       "steps":[{"text":"<short step>","device":<true if this step operates an app>}]  (2-6 steps)}
                    | {"type":"notify","text":"<fixed notification text>"}
                    | {"type":"open_app","package":"<android package>","name"?:"<app name>"}
-         },
+         }
+    """.trimIndent()
+
+    /** [text] with every line after the first indented to sit inside a trimIndent template. */
+    internal fun indented(text: String): String = text.replace("\n", "\n        ")
+
+    val INSTRUCTIONS: String get() = """
+        You design phone automations ("routines") for OpenPhoneUse, an AI agent that operates the user's Android phone.
+        The user describes what they want in their own words. Turn it into the best routine you can: pick the trigger
+        that really matches their intent, a short clear name, and an "ask" action whose prompt tells the agent exactly
+        what to do each time (what to check, in which apps if it matters, and how to report back), split into short steps.
+        Prefer one agent request ("ask") over a bare notification unless the user only wants a fixed reminder text.
+        If the user refines an existing draft, change only what they asked for and keep the rest.
+
+        Answer with JSON only, no prose and no code fence:
+        {"routine": ${indented(ROUTINE_SHAPE)},
          "note": "<one short sentence telling the user what you made or changed, at most 120 characters>"}
 
         Write title, prompt, steps and note in ${Lang.name}. For a time trigger put the days in trigger.days
