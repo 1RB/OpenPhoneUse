@@ -179,7 +179,7 @@
      "name": "다른 앱을 쓰는 동안 뒤에서 몰래 실행할 수 있나요?",
      "acceptedAnswer": {
       "@type": "Answer",
-      "text": "아니요. ADB나 루트 권한이 없으면 안드로이드는 앱에 숨은 화면을 주지 않습니다. 그래서 OpenPhoneUse는 눈앞의 화면을 조작하고, 진행 상황과 중단 버튼을 위에 띄웁니다. 화면을 나누거나 폴더블을 펼치면 나머지 절반은 계속 쓸 수 있습니다."
+      "text": "아니요. ADB나 루트 권한이 없으면 안드로이드는 앱에 숨은 화면을 주지 않습니다. 그래서 OpenPhoneUse는 눈앞의 화면을 조작하고, 진행 상황과 중단 버튼을 위에 띄웁니다. 화면을 나누면 나머지 절반에서 다른 앱을 계속 쓸 수 있고, 작은 창에 진행 상황이 보입니다."
      }
     },
     {
@@ -279,14 +279,14 @@
 </section>
 <section class="cards" id="cards">
   <div class="wrap">
-    <h2>장소, 길찾기, 일정을 한눈에</h2>
-    <p class="lead">답변 카드에서 바로 길을 찾거나 출발 알림을 맞추고, 겹친 일정을 조정하세요.</p>
+    <h2>장소와 일정을 한눈에</h2>
+    <p class="lead">답변 카드에서 바로 길을 찾거나 겹친 일정을 조정하세요.</p>
     <div class="shot-nav" hidden>
       <button type="button" aria-label="이전 화면"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></button>
       <span></span>
       <button type="button" aria-label="다음 화면"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></button>
     </div>
-    <ul class="shots" tabindex="0" aria-label="앱 화면"><li><picture><source srcset="../site/app/places-dark.webp" media="(prefers-color-scheme: dark)"><img src="../site/app/places-light.webp" width="720" height="1600" loading="lazy" alt="성수동 식당 세 곳을 지도와 목록으로 보여 주는 앱 화면"></picture><h3>어디로 갈지</h3><p>거리와 영업 중인지를 함께 보고, 바로 길을 찾습니다.</p></li><li><picture><source srcset="../site/app/route-dark.webp" media="(prefers-color-scheme: dark)"><img src="../site/app/route-light.webp" width="720" height="1600" loading="lazy" alt="18시 12분에 나가는 지하철 경로와 준비 알림 버튼이 있는 앱 화면"></picture><h3>언제 나갈지</h3><p>나갈 시각과 갈아탈 곳을 보고, 준비 알림을 맞춥니다.</p></li><li><picture><source srcset="../site/app/event-dark.webp" media="(prefers-color-scheme: dark)"><img src="../site/app/event-light.webp" width="720" height="1600" loading="lazy" alt="치과 검진이 주간 회의와 겹친다고 알려 주는 일정 카드 화면"></picture><h3>겹치지 않는지</h3><p>저장하기 전에 같은 시간의 다른 일정을 알려 줍니다.</p></li></ul>
+    <ul class="shots" tabindex="0" aria-label="앱 화면"><li><picture><source srcset="../site/app/places-dark.webp" media="(prefers-color-scheme: dark)"><img src="../site/app/places-light.webp" width="720" height="1600" loading="lazy" alt="성수동 식당 세 곳을 지도와 목록으로 보여 주는 앱 화면"></picture><h3>어디로 갈지</h3><p>거리와 영업 중인지를 함께 보고, 바로 길을 찾습니다.</p></li><li><picture><source srcset="../site/app/event-dark.webp" media="(prefers-color-scheme: dark)"><img src="../site/app/event-light.webp" width="720" height="1600" loading="lazy" alt="치과 검진이 주간 회의와 겹친다고 알려 주는 일정 카드 화면"></picture><h3>겹치지 않는지</h3><p>저장하기 전에 같은 시간의 다른 일정을 알려 줍니다.</p></li></ul>
     <p class="note">개발 중인 1.0.0 앱을 그대로 캡처한 화면이고, 장소와 일정은 예시입니다. 지금 받을 수 있는 0.0.10은 모습이 다릅니다.</p>
   </div>
 </section>
@@ -299,21 +299,21 @@
       <svg class="wire" aria-hidden="true"><path/><circle r="4"/><circle r="4"/><circle r="4"/></svg>
       <div class="to" role="group" aria-label="모델 고르기"><button type="button" data-model aria-pressed="true"><b>ChatGPT 요금제</b><span><span class="whois">받는 곳: OpenAI</span>ChatGPT로 로그인해 쓰던 요금제의 사용량을 씁니다. API 키가 필요 없습니다.</span></button><button type="button" data-model aria-pressed="false"><b>OpenAI API</b><span><span class="whois">받는 곳: OpenAI</span>API 키를 넣고 쓴 토큰만큼 냅니다.</span></button><button type="button" data-model aria-pressed="false"><b>Claude</b><span><span class="whois">받는 곳: Anthropic</span>Anthropic API 키로 연결합니다.</span></button><button type="button" data-model aria-pressed="false"><b>Gemini</b><span><span class="whois">받는 곳: Google</span>Gemini API 키로 연결합니다.</span></button><button type="button" data-model aria-pressed="false"><b>Grok</b><span><span class="whois">받는 곳: xAI</span>xAI API 키로 연결합니다.</span></button><button type="button" data-model aria-pressed="false"><b>직접 고른 서버</b><span><span class="whois">받는 곳: 내가 정한 주소</span>OpenRouter, Groq, Mistral 같은 OpenAI 호환 서비스나 폰 안의 Ollama, LM Studio에 연결합니다. 도구 호출을 지원하는 모델이어야 합니다.</span></button></div>
     </div>
-    <p class="note">장소를 찾거나 지도를 볼 때는 OpenStreetMap을 쓰고, 직접 연결한 서비스에는 그 서비스로 보낼 내용이 전달됩니다. 음성 입력은 폰의 음성 인식 서비스를 거칩니다. API 키와 로그인 정보는 안드로이드 키스토어 키로 암호화해 폰에 둡니다. <a href="https://github.com/joungminsung/OpenPhoneUse/blob/main/README.ko.md#안전과-개인정보">무엇이 폰 밖으로 나가는지 보기</a></p>
+    <p class="note">장소를 찾거나 지도를 볼 때는 OpenStreetMap을 쓰고, 직접 연결한 서비스에는 그 서비스로 보낼 내용이 전달됩니다. 음성 입력은 폰의 음성 인식 서비스를 거칩니다. API 키와 로그인 정보는 안드로이드 키스토어 키로 암호화해 폰에 둡니다. <a href="https://github.com/joungminsung/OpenPhoneUse/blob/main/README.ko.md#결정은-내가-해요">무엇이 폰 밖으로 나가는지 보기</a></p>
   </div>
 </section>
 <section class="routines" id="routines" data-routine="place">
   <div class="wrap">
     <h2>반복하는 일은 루틴으로</h2>
     <div class="tabs" role="group" aria-label="루틴이 시작되는 때"><button type="button" data-r="place" aria-pressed="true">장소</button><button type="button" data-r="time" aria-pressed="false">시간</button><button type="button" data-r="device" aria-pressed="false">기기</button><button type="button" data-r="notif" aria-pressed="false">알림</button><button type="button" data-r="event" aria-pressed="false">일정</button></div>
-    <div class="says" aria-live="polite"><div data-say="place"><p><span>회사에 도착하면</span> 방해 금지를 켜고 오늘 회의 시간을 알려 줘</p><ol class="ran"><li><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>방해 금지 켜기</li><li><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>오늘 회의 시간 알려 주기</li></ol></div><div data-say="time" hidden><p><span>매일 아침 7시 30분에</span> 날씨와 오늘 일정을 짧게 알려 줘</p><ol class="ran"><li><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>날씨</li><li><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>오늘 일정</li></ol></div><div data-say="device" hidden><p><span>충전을 시작하면</span> 내일 일정을 시간순으로 정리해 줘</p><ol class="ran"><li><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>내일 일정 정리</li></ol></div><div data-say="notif" hidden><p><span>‘택배’ 알림이 오면</span> 택배사와 도착 예정, 내가 할 일을 정리해 줘</p><ol class="ran"><li><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>택배 정보 정리</li></ol></div><div data-say="event" hidden><p><span>장소가 있는 일정 1시간 전에</span> 가는 길과 출발할 시간을 알려 줘</p><ol class="ran"><li><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>가는 길 찾기</li><li><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>출발 시간 알려 주기</li></ol></div></div>
+    <div class="says" aria-live="polite"><div data-say="place"><p><span>회사에 도착하면</span> 방해 금지를 켜고 오늘 회의 시간을 알려 줘</p><ol class="ran"><li><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>방해 금지 켜기</li><li><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>오늘 회의 시간 알려 주기</li></ol></div><div data-say="time" hidden><p><span>매일 아침 7시 30분에</span> 날씨와 오늘 일정을 짧게 알려 줘</p><ol class="ran"><li><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>날씨</li><li><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>오늘 일정</li></ol></div><div data-say="device" hidden><p><span>충전을 시작하면</span> 내일 일정을 시간순으로 정리해 줘</p><ol class="ran"><li><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>내일 일정 정리</li></ol></div><div data-say="notif" hidden><p><span>‘회의’ 알림이 오면</span> 회의 시간과 장소, 준비할 것을 정리해 줘</p><ol class="ran"><li><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>회의 정보 정리</li></ol></div><div data-say="event" hidden><p><span>장소가 있는 일정 1시간 전에</span> 그곳 날씨와 챙길 것을 알려 줘</p><ol class="ran"><li><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>그곳 날씨</li><li><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>챙길 것 알려 주기</li></ol></div></div>
     <p class="note">문장으로 말하면 루틴이 됩니다. 다시 실행될 간격도 정할 수 있고, 결제 같은 확인은 루틴에서도 그대로 묻습니다. 장소 루틴에는 Google Play 서비스가 필요합니다.</p>
   </div>
 </section>
 <section class="sky-dive" id="skydive">
   <div class="wrap divegrid">
     <div>
-      <p class="flag">1.0.0부터 들어갈 선택 기능</p>
+      <p class="flag">1.0.0부터 들어갈 선택 기능 · 베타 공개 중</p>
       <h2>Skydive</h2>
       <p class="lead">ChatGPT 요금제에 OpenAI Skydive가 있다면, 하늘색 버디를 다른 앱 위에 띄워 두고 화면을 함께 보며 말이나 글로 시킬 수 있습니다.</p>
       <p class="hint">버디를 끌어 보세요. 가까운 쪽 가장자리에 붙습니다.</p>
@@ -352,7 +352,7 @@
   <div class="wrap">
     <div class="installhead">
       <div><h2>지금 설치하기</h2>
-      <p class="lead">지금 받을 수 있는 버전은 0.0.10입니다. 1.0.0은 준비 중이며, Skydive는 1.0.0부터 들어갑니다.</p>
+      <p class="lead">지금 받을 수 있는 버전은 0.0.10입니다. 1.0.0은 준비 중이며, Skydive는 1.0.0부터 들어갑니다. 먼저 써 보고 싶다면 시험용 사전 배포판 1.0.0-beta.1을 <a href="https://github.com/joungminsung/OpenPhoneUse/releases">릴리스 페이지</a>에서 받을 수 있습니다.</p>
       <p class="cta"><a class="btn" href="https://github.com/joungminsung/OpenPhoneUse/releases/latest/download/OpenPhoneUse.apk"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-5-4.5 5 5 5-5M5 20h14"/></svg>0.0.10 APK 내려받기</a><a class="btn ghost" href="https://github.com/joungminsung/OpenPhoneUse/releases">모든 버전</a></p>
       <p class="req">안드로이드 11 이상 · 약 6MB · 플레이 스토어에는 없습니다</p></div>
       <div class="qr"><img src="../media/download-qr.png" width="196" height="196" loading="lazy" alt="APK를 내려받는 QR 코드"><small>폰 카메라로 찍으면 바로 받습니다</small></div>
@@ -371,7 +371,7 @@
     <details><summary>카카오톡, 배달, 쇼핑 앱에서도 되나요?</summary><p>화면을 읽어 조작하므로 앱별 연동 없이 거의 모든 앱을 다룰 수 있습니다. 다만 앱마다 성공률은 다르고, 이 앱들로 측정한 공개 벤치마크는 아직 없습니다. 일부 은행, 결제, 티켓 예매 앱처럼 화면 캡처를 막는 앱은 조작하지 않습니다.</p></details>
     <details><summary>결제나 메시지 전송을 마음대로 하지 않나요?</summary><p>결제와 보안 설정 변경은 항상 확인 카드를 띄우고 기다립니다. 메시지는 받는 사람과 내용을 직접 말한 경우가 아니면 먼저 묻고, 삭제는 직접 요청한 되돌릴 수 있는 항목 하나가 아니면 먼저 묻습니다. 비밀번호는 입력하지 않고 사용자에게 넘깁니다.</p></details>
     <details><summary>내 화면이 서버로 전송되나요?</summary><p>작업에 필요한 화면 내용은 직접 고른 AI 모델 제공자에게 전송됩니다. OpenPhoneUse가 운영하는 서버나 분석 도구는 없습니다.</p></details>
-    <details><summary>다른 앱을 쓰는 동안 뒤에서 몰래 실행할 수 있나요?</summary><p>아니요. ADB나 루트 권한이 없으면 안드로이드는 앱에 숨은 화면을 주지 않습니다. 그래서 OpenPhoneUse는 눈앞의 화면을 조작하고, 진행 상황과 중단 버튼을 위에 띄웁니다. 화면을 나누거나 폴더블을 펼치면 나머지 절반은 계속 쓸 수 있습니다.</p></details>
+    <details><summary>다른 앱을 쓰는 동안 뒤에서 몰래 실행할 수 있나요?</summary><p>아니요. ADB나 루트 권한이 없으면 안드로이드는 앱에 숨은 화면을 주지 않습니다. 그래서 OpenPhoneUse는 눈앞의 화면을 조작하고, 진행 상황과 중단 버튼을 위에 띄웁니다. 화면을 나누면 나머지 절반에서 다른 앱을 계속 쓸 수 있고, 작은 창에 진행 상황이 보입니다.</p></details>
     <details><summary>아이폰에서도 되나요?</summary><p>아니요. OpenPhoneUse는 안드로이드 11 이상 전용입니다. 삼성 갤럭시 Z 폴드와 안드로이드 에뮬레이터에서 개발하고 테스트했습니다.</p></details>
     <details><summary>플레이 스토어에 있나요?</summary><p>아니요. GitHub 릴리스에서 APK를 받아 설치하거나 소스를 직접 빌드해야 합니다.</p></details></div>
   </div>
@@ -380,7 +380,7 @@
 <footer>
   <div class="wrap">
     <a class="brand" href="#main"><svg class="buddy mark" data-mood="idle" viewBox="0 0 100 100" aria-hidden="true"><g class="tilt"><rect x="88" y="35" width="5.5" height="17.9" rx="2.75" fill="#2436BE"/><rect x="10" y="3" width="80" height="94" rx="32" fill="url(#bd-b)"/><g clip-path="url(#bd-c)"><circle cx="78.8" cy="98.9" r="49.6" fill="url(#bd-w)"/><circle cx="29.2" cy="9.6" r="35.2" fill="url(#bd-l)"/></g><rect x="20" y="19" width="60" height="52.6" rx="21.6" fill="url(#bd-f)"/><g class="look"><g class="eyes"><rect x="32.1" y="33.2" width="9.9" height="24.2" rx="4.95"/><rect x="57.9" y="33.2" width="9.9" height="24.2" rx="4.95"/></g><path class="smile" d="M28.7 50.1Q37.1 30.3 45.5 50.1M54.5 50.1Q62.9 30.3 71.3 50.1"/></g></g></svg><span>OpenPhoneUse</span></a>
-    <nav aria-label="아래 메뉴"><a href="https://github.com/joungminsung/OpenPhoneUse/blob/main/README.ko.md">문서</a><a href="https://github.com/joungminsung/OpenPhoneUse">GitHub</a><a href="../" lang="en" hreflang="en">English</a><a href="https://github.com/joungminsung/OpenPhoneUse/blob/main/README.ja.md" lang="ja" hreflang="ja">日本語</a><a href="https://github.com/joungminsung/OpenPhoneUse/blob/main/README.zh-CN.md" lang="zh-CN" hreflang="zh-CN">简体中文</a></nav>
+    <nav aria-label="아래 메뉴"><a href="https://github.com/joungminsung/OpenPhoneUse/blob/main/README.ko.md">문서</a><a href="https://github.com/joungminsung/OpenPhoneUse">GitHub</a><a href="https://github.com/joungminsung/OpenPhoneUse/blob/main/docs/ko/PRIVACY.md">개인정보 처리방침</a><a href="../" lang="en" hreflang="en">English</a><a href="https://github.com/joungminsung/OpenPhoneUse/blob/main/README.ja.md" lang="ja" hreflang="ja">日本語</a><a href="https://github.com/joungminsung/OpenPhoneUse/blob/main/README.zh-CN.md" lang="zh-CN" hreflang="zh-CN">简体中文</a></nav>
     <p>MIT 라이선스의 독립 프로젝트입니다. OpenAI, Anthropic, xAI, Google, Samsung과 제휴하거나 보증받지 않았습니다.</p>
   </div>
 </footer>

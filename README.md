@@ -78,7 +78,7 @@ It lets OpenPhoneUse read what is on your screen and tap for you. That is strong
 - **To services you connect yourself:** what is sent to them.
 - **To us:** nothing. We have no server.
 
-An AI can still make mistakes, and no check catches everything. Watch it when it works in accounts that matter. [How the safety checks work](docs/ARCHITECTURE.md#safety) · [Report a security problem](SECURITY.md)
+An AI can still make mistakes, and no check catches everything. Watch it when it works in accounts that matter. [Privacy policy](docs/PRIVACY.md) · [How the safety checks work](docs/ARCHITECTURE.md#safety) · [Report a security problem](SECURITY.md)
 
 ## Use the AI you choose
 
@@ -113,6 +113,8 @@ It is optional, and nothing connects until you sign in and give it an instructio
 
 <!-- RELEASE 1.0.0 -->
 The download is version **0.0.10**, the latest release. This page describes **1.0.0**, which is not out yet. Skydive arrives with 1.0.0, and the app will look different.
+
+To try 1.0.0 early, **1.0.0-beta.1** is on the [Releases page](https://github.com/joungminsung/openphoneuse/releases) as a pre-release. It is a test version, so expect rough edges.
 
 <table>
 <tr>
@@ -184,7 +186,7 @@ Yes. OpenPhoneUse is an open-source app that operates the apps on your Android p
 ChatGPT, Claude, Gemini, Grok and services compatible with OpenAI's API, such as OpenRouter and Groq. It can also use a model server running on the phone, such as Ollama. The model must support tool calling.
 
 ### Can I use my phone while it works?
-It works on the screen in front of you, not hidden in the background. With split screen or an unfolded foldable, you can use the other half.
+It works on the screen in front of you, not hidden in the background. With split screen, you can use another app in the other half while a small window shows its progress.
 
 ### How fast is it?
 Half of the tasks in our test finished within 42 seconds. That was one run of 31 tasks on an Android emulator on November 3, 2026, before 1.0.0, and it scored 94.5 out of 100. [Results and method](docs/BENCHMARK.md)

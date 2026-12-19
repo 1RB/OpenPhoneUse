@@ -8,7 +8,7 @@ Also known as: AI phone agent, mobile use agent, phone use agent, mobile GUI age
 
 Key facts:
 
-- Release status: the latest stable download is version 0.0.10 (December 2026). 1.0.0-beta.1 is a pre-release of 1.0.0 for testing and feedback. The README describes 1.0.0.
+- Release status: the latest stable download is version 0.0.10 (2026-12-03). 1.0.0-beta.1 (2026-12-20) is a pre-release of 1.0.0 for testing and feedback, on the GitHub Releases page. The README describes 1.0.0.
 - Price: the app is free. The AI is paid to the provider the user chooses, through a ChatGPT plan's usage or an API key.
 - Availability: Android only, installed as an APK from GitHub Releases. It is not on Google Play and there is no iPhone version.
 - What leaves the phone: messages, screen text, screenshots and task data go to the chosen AI provider; place searches and map areas go to OpenStreetMap; voice input goes to the phone's speech service. There is no OpenPhoneUse server.
@@ -21,7 +21,7 @@ Key facts:
 - Screen reading is vision first: every step sends a screenshot and the compressed element list; the model taps the point it sees, in the coordinate format of its own family, and the app checks against the live accessibility tree that the same thing is still there. Element numbers are the fallback.
 - Two-finger gestures include pinch to zoom, rotation with adjustable finger spacing, and a side-by-side swipe for canvas panning or 3D map tilt.
 - Risk is judged inline: the acting model labels each tap, type, long press, swipe, rotation and two-finger swipe with `risk` (none, money, security, delete, send, change) and an effect in the same tool call. No word list backs it up. Money, security and permanent or bulk deletion always ask; sends and setting changes ask unless the user's own message asked for exactly that.
-- Model providers: ChatGPT plan sign-in (OpenAI's "Sign in with ChatGPT" plan usage), OpenAI API key, Claude (Anthropic Java SDK), Grok, Gemini and OpenAI-compatible servers (Chat Completions). The default OpenAI model in 1.0.0 is GPT-6.2 Sol with fast mode. Helper model for repetitive screen work: GPT-6 Luna (OpenAI) or Claude Haiku; none for Grok and Gemini.
+- Model providers: ChatGPT plan sign-in (OpenAI's "Sign in with ChatGPT" plan usage), OpenAI API key, Claude (Anthropic Java SDK), Grok, Gemini and OpenAI-compatible servers (Chat Completions). The default OpenAI model in 1.0.0 is GPT-6.3 Astra (`gpt-6.3-astra`) with fast mode. Helper model for repetitive screen work: GPT-6 Luna (OpenAI) or Claude Haiku; none for Grok and Gemini.
 - Research uses the provider's hosted web search (OpenAI or Claude), plus driving Chrome on the device when a page must be read.
 - The app is written in Kotlin with Jetpack Compose and keeps tokens and API keys encrypted with the Android Keystore. The agent harness is self-written; it does not use LangChain or another agent framework.
 - Benchmark: 94.5/100 on 31 graded tasks in 9 categories (GPT-6.1 Terra with the fast mode switch on, one run on 2026-11-03, before 1.0.0 and not repeated since, median task 42 s), run on an emulator over adb. Rubric items are weighted; judge items were scored blind by a judge model (Claude Sonnet, tasks split across three instances).
@@ -38,6 +38,7 @@ Key facts:
 - [Architecture](https://github.com/joungminsung/OpenPhoneUse/blob/main/docs/ARCHITECTURE.md): one agent run step by step, screen representation (list and marked screenshot), model providers, speed, speculation, inline risk and safety, and a comparison with macros, ADB and root tools
 - [Models and cost](https://github.com/joungminsung/OpenPhoneUse/blob/main/docs/MODELS.md): every supported AI provider, how to sign in and what it costs
 - [Skydive](https://github.com/joungminsung/OpenPhoneUse/blob/main/docs/SKYDIVE.md): how to use it, what it sends and its risks
+- [Privacy policy](https://github.com/joungminsung/OpenPhoneUse/blob/main/docs/PRIVACY.md): what leaves the phone and to whom, what stays on it, and how to remove it
 
 ## Development
 

@@ -14,7 +14,7 @@ This note explains how a request becomes taps on the phone. Paths below are rela
 5. **Keep a plan for long tasks.** With `update_plan` the agent writes its own checklist and marks steps as it goes. Its reasoning carries over between steps and old screens shrink to one-line digests, so a 50-step task keeps its goal in view.
 6. **Research.** Questions use the provider's hosted web search (OpenAI or Claude). Tap the search summary under an answer to see the reported queries and any cited pages that aren't already listed on a results card. When a page has to be read or used, the agent opens it in Chrome on the phone and reads it like any other app.
 
-The main model (GPT-6.2 Sol with fast mode by default) makes every decision. Repetitive work, such as scrolling a long list and collecting names and prices, can be handed to a lighter helper model through a `delegate` tool, and the helper goes through the same safety checks. The whole harness is written in Kotlin for this app; it does not use LangChain or another agent framework.
+The main model (GPT-6.3 Astra with fast mode by default) makes every decision. Repetitive work, such as scrolling a long list and collecting names and prices, can be handed to a lighter helper model through a `delegate` tool, and the helper goes through the same safety checks. The whole harness is written in Kotlin for this app; it does not use LangChain or another agent framework.
 
 OpenAI, Grok and Gemini are called over HTTP; Claude uses Anthropic's Java SDK.
 
@@ -24,7 +24,7 @@ OpenAI, Grok and Gemini are called over HTTP; Claude uses Anthropic's Java SDK.
    routine.
    - It resolves the model provider (`resolveBackend`) into a `ModelBackend` (`app/ModelBackend`); see
      [Model providers](#model-providers).
-   - It picks the model options: model, reasoning effort, fast tier.
+   - It picks the model options: model, fast tier, and reasoning effort (always medium; not a setting).
    - It builds the prompt (`agent/AgentPrompt`).
 2. **Loop.** `agent/AgentLoop` repeats the following until `finish`, a verified plan result, a text-only answer, or the step limit:
    - Stream a model turn.
@@ -123,7 +123,7 @@ attempt. `screenshot` remains a tool for a fresh look.
     Eligible requests are short first messages in fast mode without attachments, selected memory
     notes, tainted history or external connector tools. High reasoning effort skips this path.
     The same selected GPT uses low reasoning effort on these turns. A handoff costs a model turn.
-    The full agent keeps its configured effort and tools. A draft answer alone cannot finish a task.
+    The full agent keeps its medium effort and tools. A draft answer alone cannot finish a task.
   - The compact planner proposes exact button titles and optional equivalent numeric captions.
     Later menus supply untrusted button titles. Once bound, the answer template is fixed. The
     executor checks package, session, visibility, uniqueness and risk again on the live target.

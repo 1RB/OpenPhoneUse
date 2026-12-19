@@ -13,7 +13,7 @@ OpenAI Skydive watches the screen as video, listens to the microphone, and answe
 ## Use
 
 1. Turn on the OpenPhoneUse accessibility service.
-2. Tap the blue orb at the top of the chat. The first time it opens Skydive's own settings (sign-in, microphone, quick settings tile); after that it floats the orb over your other apps. The tile does the same from any app, and **Settings → Skydive** opens those settings again.
+2. Tap the dark **Skydive** button at the end of the empty message box. The first time it opens Skydive's own settings (sign-in, microphone, quick settings tile); after that it floats the orb over your other apps: a white circle with the light-blue Skydive character, ringed in black while it listens or works. The tile does the same from any app, and **Settings → Skydive** opens those settings again.
 3. Use the orb:
    - **Tap** it to open the panel: type an instruction, or press **Talk**.
    - **Hold** it to start or stop talking at once.
@@ -24,7 +24,7 @@ Nothing connects while the orb only floats: the first instruction starts a sessi
 
 The orb hides over OpenPhoneUse itself, on the lock screen, and during a normal task.
 
-Each time the orb comes up, its sessions are kept as one new conversation: what you typed, what Skydive answered and what it did. Spoken instructions are not transcribed. **Show chat** in the panel opens it, and there a message you type during a session is passed on. Skydive gets only that session's messages. A later normal message in that conversation does see them, and treats Skydive's replies as text you did not write.
+Each time the orb comes up, its sessions are kept together in the app's one conversation: what you typed, what Skydive answered and what it did. Skydive's earlier remarks fold under its last reply. Spoken instructions are not transcribed; a session started by talking shows as **Skydive started**. The chat history button in the panel opens the conversation, and there a message you type during a session is passed on. Skydive gets only that session's messages, plus your confirmed memories. A later normal message does see the session, and treats Skydive's replies as text you did not write.
 
 **Offline check** runs a fixed script inside the app, with no account and no network, to test capture, drawing, the confirmation and gestures.
 

@@ -4,21 +4,46 @@ All notable changes to OpenPhoneUse are listed here, newest first. The format fo
 
 ## [Unreleased]
 
-- **Gemini Live is experimental** and hidden by default. Turn it on under **Settings → Advanced → Experimental features**; only then does it appear in the chat's ⋯ menu.
-- **Removed:** the voice approval for alarm cards (alarm cards are approved by tapping, like the other cards), the foldable result pane and tabletop (Flex) screen (unfolded and tabletop screens show the one chat in the middle, with the tab bar; the small progress window in split screen stays), the **On the unfolded screen** setting, and the route and parcel cards. Route and parcel cards in older chats now show as a plain list.
+## [1.0.0-beta.1] - 2026-12-20
 
-## [1.0.0-beta.1] - 2026-12-19
+A pre-release of 1.0.0 for testing and feedback. It brings together everything planned for 1.0.0 so far. Expect rough edges; please report them on GitHub. The main download stays 0.0.10 until 1.0.0 is published.
 
-A pre-release of 1.0.0 for testing and feedback. It brings together everything planned for 1.0.0 so far. Expect rough edges; please report them on GitHub.
+### New
 
-- **New design.** The app is built around the agent: a new theme, home, chat, cards, overlay and settings, with the agent's character at the centre of an empty chat.
-- **One conversation.** Chats share one timeline. The top of the chat says which topic you are continuing, and you can open a topic on its own or go back to all messages. Older messages load as you scroll.
-- **Gemini Live** (optional): talk to Gemini Live about the screen you are on. It can point at things, and, if you allow it, tap or type one step at a time after you approve each one. Each step says how risky it is, and a risky one is left to you.
+- **New design.** The app is built around the agent: a new theme, chat, cards, overlay and settings, with the agent's character at the centre of an empty chat. It is black and white throughout, with no violet accent.
+- **One conversation.** You see one conversation. The app keeps track of separate topics inside it on its own and never shows them. A task started from Skydive, a routine or the side button appears in the same conversation. Older messages load as you scroll.
+- **Four tabs:** Chat, Routines, Memory and Settings. The selected tab shows its label.
+- **Memory tab.** See, search, confirm, edit and delete what the app remembers. The **Use memory** and **Remember from chats automatically** switches are here. Skydive also uses confirmed memories.
+- **Routines without fixed templates.** Write a routine in a sentence and the AI drafts it, or start from a fill-in template: at a time, when you arrive somewhere, when a notification comes, or when something connects. **추천 받기** (Suggest) asks the connected model for three suggestions made for you; it sends only confirmed memories, your routine names and recent chat titles. Routine cards are simpler.
+- **Model sheet in the chat.** Switch the AI and the model in one tap. Fast mode is there for OpenAI. With a ChatGPT plan, the 5-hour and weekly usage show as bars when the service reports them.
+- **Connect an AI, grouped by company.** OpenAI with a ChatGPT plan sign-in or an API key; Anthropic Claude, Google Gemini and xAI Grok with an API key; or your own server. Claude and Gemini subscriptions cannot be used to sign in, because their terms do not allow other apps to use them.
+- **Settings** has search, and is grouped into Personalization, AI models (connected AIs, connecting an AI, web search), Connections (Connectors, Skydive), Permissions, Phone control, Privacy and data, and the app's own sections.
+- **Permissions page.** It lists the phone permissions the app has and the accounts and keys you connected, and lets you revoke each one.
+- **Export chats** as JSON, Markdown or plain text, for all time or the last 7 or 30 days, with or without attachments (in a ZIP). Privacy and data also sets how long chats are kept and deletes everything.
+- **Chat.** The steps of a task fold under **작업 N단계** (Step N) and scroll inside the fold when the list is long. A saved memory shows as a quiet **기억 저장됨** (Memory saved) fold with undo. A Skydive session started by talking shows as **Skydive 시작** (Skydive started) instead of "말로 지시할게요", and Skydive's earlier remarks fold under its last reply. **+** opens a bottom sheet to attach Photos, Camera, the current screen or Files.
+- **Skydive:** use OpenAI Skydive as a floating orb over your other apps, by voice or typing. The session survives the phone turning or folding, it can double-tap, and its taps keep working after the phone has slept for a long time. See [docs/SKYDIVE.md](docs/SKYDIVE.md) for what it sends and its risks.
+- **Gemini Live (experimental)**: talk to Gemini Live about the screen you are on. It is hidden by default; turn it on under **Settings → Advanced → Experimental features**, and only then does it appear in the chat's ⋯ menu.
+
+### Changed
+
 - **The agent taps what it sees.** With a model that takes images, the agent looks at the screenshot and touches that point, so it can use icons, maps, games and drawings the element list does not describe. Each model family gets coordinates in its own format (pixels for Claude and GPT, 0 to 1000 for Gemini; the same is assumed for Grok, Qwen and other servers). Before each touch the app checks that the same thing is still there.
 - **The model judges risk, not a word list.** Every action can say what it will do; one that says nothing counts as harmless. Opening your order history, a post office page or clearing a search no longer brings up a card. Money, security, and permanent or bulk deletion always ask. A setting change or a single deletion asks unless you asked for it. The "AI safety check" setting is gone, since the check is always on. Skydive also leaves the judgment to its model.
+- **The model always sees the whole screen.** The setting that limited what is sent to the model is gone.
+- **Fewer model settings.** Reasoning effort, the fast helper and "routines on a light model" are no longer settings: the main model thinks at medium effort, the helper is used where the provider has a light model, and routines use the model you chose.
+- The default for ChatGPT and OpenAI API accounts is GPT-6.3 Astra with fast mode on.
 - Saved routes from earlier versions are removed, because they do not say how risky each step is. The agent saves them again as it works.
-- **Removed:** everything around the chat that is not the agent. The home screen's Today tiles, shortcuts and suggestion cards, the notification summary screen, the daily summary, proactive help, background notification analysis and the home-screen widgets are gone. A new chat shows one line and the composer. What these features had saved on the phone, such as payments and parcels read from notifications, is deleted on update. You can still ask for a notification summary in chat; the model then reads the notifications for that request only.
-- **Skydive:** use OpenAI Skydive as a floating orb over your other apps, by voice or typing. The session survives the phone turning or folding, it can double-tap, and its taps keep working after the phone has slept for a long time. See [docs/SKYDIVE.md](docs/SKYDIVE.md) for what it sends and its risks.
+
+### Removed
+
+- Everything around the chat that is not the agent. The home screen's Today tiles, shortcuts and suggestion cards, the notification summary screen, the daily summary, proactive help, background notification analysis and the home-screen widgets are gone. A new chat shows one line and the composer. What these features had saved on the phone, such as payments and parcels read from notifications, is deleted on update. You can still ask for a notification summary in chat; the model then reads the notifications for that request only.
+- The voice approval for alarm cards. Alarm cards are approved by tapping, like the other cards.
+- The foldable result pane and the tabletop (Flex) screen, with the **On the unfolded screen** setting. Unfolded and tabletop screens show the one chat in the middle, with the tab bar. The small progress window in split screen stays.
+- The route and parcel cards. Route and parcel cards in older chats now show as a plain list.
+- The Outlook and Spotify connectors that were marked "coming soon".
+
+### Fixed
+
+- Signing in to an MCP connector such as Notion no longer runs twice.
 
 ## [0.0.11-beta.3]
 
@@ -130,6 +155,7 @@ First release.
 
 Anyone with an earlier test build must uninstall it first: those were signed with a different key and carry a higher version code.
 
+[1.0.0-beta.1]: https://github.com/joungminsung/openphoneuse/releases/tag/v1.0.0-beta.1
 [0.0.3]: https://github.com/joungminsung/openphoneuse/releases/tag/v0.0.3
 [0.0.2]: https://github.com/joungminsung/openphoneuse/releases/tag/v0.0.2
 [0.0.1]: https://github.com/joungminsung/openphoneuse/releases/tag/v0.0.1

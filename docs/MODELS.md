@@ -4,12 +4,12 @@ OpenPhoneUse has no model of its own. You choose who runs the AI, and what a tas
 
 ## What you can use
 
-- **ChatGPT plan:** sign in with ChatGPT and use your plan's usage (OpenAI's "Sign in with ChatGPT" for apps). The app lists the models your account offers, such as GPT-6.2 Sol, GPT-6.1 Terra and GPT-6 Astra.
+- **ChatGPT plan:** sign in with ChatGPT and use your plan's usage (OpenAI's "Sign in with ChatGPT" for apps). The app lists the models your account offers, such as GPT-6.3 Astra, GPT-6.2 Sol and GPT-6.1 Terra.
 - **OpenAI API key:** the same models, billed per token.
-- **Claude, Grok or Gemini:** paste that provider's API key.
-- **Other (OpenAI-compatible):** pick a hosted service (OpenRouter, Groq, Mistral, Together, DeepSeek, Cerebras, Fireworks, Kimi, Z.ai, Qwen, MiniMax, Hugging Face, NVIDIA, SambaNova, DeepInfra, Nebius, SiliconFlow, Cohere, Upstage, CLOVA Studio) or a server on the phone (Ollama, LM Studio, vLLM, llama.cpp, Jan), or enter any server's base URL, then choose a model from the list it offers. A local server may need no key. The model must support tool calling; if it cannot read images, set what is sent to the model to text only. Plain http works only for a server on the phone itself (localhost); use https for anything else.
+- **Claude, Grok or Gemini:** paste that provider's API key. Signing in with a Claude or Gemini subscription is not offered, because their terms do not allow other apps to use it.
+- **Other (OpenAI-compatible):** pick a hosted service (OpenRouter, Groq, Mistral, Together, DeepSeek, Cerebras, Fireworks, Kimi, Z.ai, Qwen, MiniMax, Hugging Face, NVIDIA, SambaNova, DeepInfra, Nebius, SiliconFlow, Cohere, Upstage, CLOVA Studio) or a server on the phone (Ollama, LM Studio, vLLM, llama.cpp, Jan), or enter any server's base URL, then choose a model from the list it offers. A local server may need no key. The model must support tool calling, and the app always sends screenshots, so choose a model that can read images. Plain http works only for a server on the phone itself (localhost); use https for anything else.
 
-By default GPT-6.2 Sol makes the decisions with fast mode on, and a lighter helper model does repetitive screen work. You can change the model, reasoning effort and fast mode in the app. Fast mode is available with an OpenAI API key and a ChatGPT plan. It may be refused for some models or accounts, and the app then leaves it out.
+By default GPT-6.3 Astra makes the decisions with fast mode on, and a lighter helper model does repetitive screen work. You can switch the AI, the model and fast mode from the model sheet in the chat; how long the model thinks is set automatically (medium). Fast mode is available with an OpenAI API key and a ChatGPT plan. It may be refused for some models or accounts, and the app then leaves it out.
 
 ## Cost
 

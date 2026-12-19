@@ -22,7 +22,7 @@ export function home(lang) {
     ['카카오톡, 배달, 쇼핑 앱에서도 되나요?', '화면을 읽어 조작하므로 앱별 연동 없이 거의 모든 앱을 다룰 수 있습니다. 다만 앱마다 성공률은 다르고, 이 앱들로 측정한 공개 벤치마크는 아직 없습니다. 일부 은행, 결제, 티켓 예매 앱처럼 화면 캡처를 막는 앱은 조작하지 않습니다.'],
     ['결제나 메시지 전송을 마음대로 하지 않나요?', '결제와 보안 설정 변경은 항상 확인 카드를 띄우고 기다립니다. 메시지는 받는 사람과 내용을 직접 말한 경우가 아니면 먼저 묻고, 삭제는 직접 요청한 되돌릴 수 있는 항목 하나가 아니면 먼저 묻습니다. 비밀번호는 입력하지 않고 사용자에게 넘깁니다.'],
     ['내 화면이 서버로 전송되나요?', '작업에 필요한 화면 내용은 직접 고른 AI 모델 제공자에게 전송됩니다. OpenPhoneUse가 운영하는 서버나 분석 도구는 없습니다.'],
-    ['다른 앱을 쓰는 동안 뒤에서 몰래 실행할 수 있나요?', '아니요. ADB나 루트 권한이 없으면 안드로이드는 앱에 숨은 화면을 주지 않습니다. 그래서 OpenPhoneUse는 눈앞의 화면을 조작하고, 진행 상황과 중단 버튼을 위에 띄웁니다. 화면을 나누거나 폴더블을 펼치면 나머지 절반은 계속 쓸 수 있습니다.'],
+    ['다른 앱을 쓰는 동안 뒤에서 몰래 실행할 수 있나요?', '아니요. ADB나 루트 권한이 없으면 안드로이드는 앱에 숨은 화면을 주지 않습니다. 그래서 OpenPhoneUse는 눈앞의 화면을 조작하고, 진행 상황과 중단 버튼을 위에 띄웁니다. 화면을 나누면 나머지 절반에서 다른 앱을 계속 쓸 수 있고, 작은 창에 진행 상황이 보입니다.'],
     ['아이폰에서도 되나요?', '아니요. OpenPhoneUse는 안드로이드 11 이상 전용입니다. 삼성 갤럭시 Z 폴드와 안드로이드 에뮬레이터에서 개발하고 테스트했습니다.'],
     ['플레이 스토어에 있나요?', '아니요. GitHub 릴리스에서 APK를 받아 설치하거나 소스를 직접 빌드해야 합니다.'],
   ] : [
@@ -35,8 +35,8 @@ export function home(lang) {
     ['Is it safe to let it use my phone?', 'Payments and security changes always wait for your tap. Deletes go through only for the one recoverable item you asked for, and sends only when you named the recipient and the text. The model never types passwords, and text from web pages and other apps is treated as data, never as instructions. It is still an agent acting on your real phone, so watch what it does on accounts that matter.'],
     ['Does my screen go to the cloud?', 'Only to the model provider you picked, and only while a task needs the screen. There is no OpenPhoneUse server and no analytics.'],
     ['Can I stop it mid-task?', 'Yes. The panel at the bottom of the screen has a Stop button the whole time it works, and the screen is yours again the moment you press it.'],
-    ['Can OpenPhoneUse run in the background while I use another app?', 'Not invisibly. Without shell privileges (ADB or root) Android gives an app no hidden second screen to work on, so OpenPhoneUse operates the screen in front of you, with an overlay that shows progress and a stop button. With split-screen, or on an unfolded foldable, you can keep using the other half while it works.'],
-    ['Which Android versions and phones are supported?', 'Android 11 (API 30) or newer. It was developed and tested on a Samsung Galaxy Z Fold and on the Android emulator (API 36), and it has two-pane and Flex-mode layouts for foldables.'],
+    ['Can OpenPhoneUse run in the background while I use another app?', 'Not invisibly. Without shell privileges (ADB or root) Android gives an app no hidden second screen to work on, so OpenPhoneUse operates the screen in front of you, with an overlay that shows progress and a stop button. With split-screen, you can keep using another app in the other half while a small window shows its progress.'],
+    ['Which Android versions and phones are supported?', 'Android 11 (API 30) or newer. It was developed and tested on a Samsung Galaxy Z Fold and on the Android emulator (API 36). On an unfolded foldable, the chat sits in the middle with the tab bar.'],
     ['Is OpenPhoneUse on the Play Store?', 'No. Install the APK from GitHub Releases or build it yourself.'],
   ]
 
@@ -80,7 +80,6 @@ export function home(lang) {
   /* ---------- real captures: docs/site/app/<id>-{light,dark}.webp, 720 x 1600 ---------- */
   const shots = [
     ['places', t('어디로 갈지', 'Where to go'), t('거리와 영업 중인지를 함께 보고, 바로 길을 찾습니다.', 'See the distance and what’s open, then get directions.'), t('성수동 식당 세 곳을 지도와 목록으로 보여 주는 앱 화면', 'App screen with three restaurants on a map and in a list')],
-    ['route', t('언제 나갈지', 'When to leave'), t('나갈 시각과 갈아탈 곳을 보고, 준비 알림을 맞춥니다.', 'See when to leave and where to change, then set a reminder.'), t('18시 12분에 나가는 지하철 경로와 준비 알림 버튼이 있는 앱 화면', 'App screen with a subway route leaving at 18:12 and a reminder button')],
     ['event', t('겹치지 않는지', 'What it clashes with'), t('저장하기 전에 같은 시간의 다른 일정을 알려 줍니다.', 'It points out an overlapping event before you save.'), t('치과 검진이 주간 회의와 겹친다고 알려 주는 일정 카드 화면', 'App screen with a dentist appointment that overlaps a weekly meeting')],
   ]
 
@@ -99,8 +98,8 @@ export function home(lang) {
     ['place', t('장소', 'Place'), t('회사에 도착하면', 'When I get to work,'), t('방해 금지를 켜고 오늘 회의 시간을 알려 줘', 'turn on Do Not Disturb and tell me today’s meetings'), [t('방해 금지 켜기', 'Do Not Disturb on'), t('오늘 회의 시간 알려 주기', 'Today’s meeting times')]],
     ['time', t('시간', 'Time'), t('매일 아침 7시 30분에', 'Every day at 7:30,'), t('날씨와 오늘 일정을 짧게 알려 줘', 'give me the weather and today’s schedule'), [t('날씨', 'Weather'), t('오늘 일정', 'Today’s schedule')]],
     ['device', t('기기', 'Device'), t('충전을 시작하면', 'When charging starts,'), t('내일 일정을 시간순으로 정리해 줘', 'lay out tomorrow in time order'), [t('내일 일정 정리', 'Tomorrow, in order')]],
-    ['notif', t('알림', 'Notification'), t('‘택배’ 알림이 오면', 'When a “deliver” notification comes,'), t('택배사와 도착 예정, 내가 할 일을 정리해 줘', 'sum up the courier, the arrival and what I need to do'), [t('택배 정보 정리', 'Parcel details')]],
-    ['event', t('일정', 'Calendar'), t('장소가 있는 일정 1시간 전에', 'An hour before an event with a place,'), t('가는 길과 출발할 시간을 알려 줘', 'tell me the route and when to leave'), [t('가는 길 찾기', 'Find the route'), t('출발 시간 알려 주기', 'When to leave')]],
+    ['notif', t('알림', 'Notification'), t('‘회의’ 알림이 오면', 'When a “meeting” notification comes,'), t('회의 시간과 장소, 준비할 것을 정리해 줘', 'sum up the time, the place and what to prepare'), [t('회의 정보 정리', 'Meeting details')]],
+    ['event', t('일정', 'Calendar'), t('장소가 있는 일정 1시간 전에', 'An hour before an event with a place,'), t('그곳 날씨와 챙길 것을 알려 줘', 'tell me the weather there and what to bring'), [t('그곳 날씨', 'Weather there'), t('챙길 것 알려 주기', 'What to bring')]],
   ]
 
   /* ---------- benchmark, from the README table ---------- */
@@ -187,8 +186,8 @@ ${buddyDefs}
 
 <section class="cards" id="cards">
   <div class="wrap">
-    <h2>${t('장소, 길찾기, 일정을 한눈에', 'Answers you can <br>act on')}</h2>
-    <p class="lead">${t('답변 카드에서 바로 길을 찾거나 출발 알림을 맞추고, 겹친 일정을 조정하세요.', 'Places, routes and events come back as cards. Get directions, set a reminder or sort out a clash right there.')}</p>
+    <h2>${t('장소와 일정을 한눈에', 'Answers you can <br>act on')}</h2>
+    <p class="lead">${t('답변 카드에서 바로 길을 찾거나 겹친 일정을 조정하세요.', 'Places and events come back as cards. Get directions or sort out a clash right there.')}</p>
     <div class="shot-nav" hidden>
       <button type="button" aria-label="${t('이전 화면', 'Previous screen')}">${icon('back')}</button>
       <span></span>
@@ -208,7 +207,7 @@ ${buddyDefs}
       <svg class="wire" aria-hidden="true"><path/><circle r="4"/><circle r="4"/><circle r="4"/></svg>
       <div class="to" role="group" aria-label="${t('모델 고르기', 'Choose a model')}">${models.map(([n, who, d], i) => `<button type="button" data-model aria-pressed="${i === 0}"><b>${n}</b><span><span class="whois">${t(`받는 곳: ${who}`, `Goes to ${who}`)}</span>${d}</span></button>`).join('')}</div>
     </div>
-    <p class="note">${t(`장소를 찾거나 지도를 볼 때는 OpenStreetMap을 쓰고, 직접 연결한 서비스에는 그 서비스로 보낼 내용이 전달됩니다. 음성 입력은 폰의 음성 인식 서비스를 거칩니다. API 키와 로그인 정보는 안드로이드 키스토어 키로 암호화해 폰에 둡니다. <a href="${readme}#안전과-개인정보">무엇이 폰 밖으로 나가는지 보기</a>`, `Place searches and maps use OpenStreetMap, and services you connect receive what you send them. Dictation goes through your phone’s speech service. API keys and tokens stay on the phone, encrypted with an Android Keystore key. <a href="${readme}#safety-and-privacy">See everything that leaves the phone</a>`)}</p>
+    <p class="note">${t(`장소를 찾거나 지도를 볼 때는 OpenStreetMap을 쓰고, 직접 연결한 서비스에는 그 서비스로 보낼 내용이 전달됩니다. 음성 입력은 폰의 음성 인식 서비스를 거칩니다. API 키와 로그인 정보는 안드로이드 키스토어 키로 암호화해 폰에 둡니다. <a href="${readme}#결정은-내가-해요">무엇이 폰 밖으로 나가는지 보기</a>`, `Place searches and maps use OpenStreetMap, and services you connect receive what you send them. Dictation goes through your phone’s speech service. API keys and tokens stay on the phone, encrypted with an Android Keystore key. <a href="${readme}#you-stay-in-control">See everything that leaves the phone</a>`)}</p>
   </div>
 </section>
 
@@ -224,7 +223,7 @@ ${buddyDefs}
 <section class="sky-dive" id="skydive">
   <div class="wrap divegrid">
     <div>
-      <p class="flag">${t(`${NEXT}부터 들어갈 선택 기능`, `Optional, coming in ${NEXT}`)}</p>
+      <p class="flag">${t(`${NEXT}부터 들어갈 선택 기능 · 베타 공개 중`, `Optional, coming in ${NEXT} · beta out now`)}</p>
       <h2>Skydive</h2>
       <p class="lead">${t('ChatGPT 요금제에 OpenAI Skydive가 있다면, 하늘색 버디를 다른 앱 위에 띄워 두고 화면을 함께 보며 말이나 글로 시킬 수 있습니다.', 'If your ChatGPT plan includes OpenAI Skydive, float it over any app. It watches the screen with you and takes instructions by voice or typing.')}</p>
       <p class="hint">${t('버디를 끌어 보세요. 가까운 쪽 가장자리에 붙습니다.', 'Drag it. It settles on the nearer edge.')}</p>
@@ -265,7 +264,7 @@ ${buddyDefs}
   <div class="wrap">
     <div class="installhead">
       <div><h2>${t('지금 설치하기', 'Put it on your phone')}</h2>
-      <p class="lead">${t(`지금 받을 수 있는 버전은 ${RELEASED}입니다. ${NEXT}은 준비 중이며, Skydive는 ${NEXT}부터 들어갑니다.`, `The version you can download today is ${RELEASED}. ${NEXT} is still in the works, and Skydive arrives with it.`)}</p>
+      <p class="lead">${t(`지금 받을 수 있는 버전은 ${RELEASED}입니다. ${NEXT}은 준비 중이며, Skydive는 ${NEXT}부터 들어갑니다. 먼저 써 보고 싶다면 시험용 사전 배포판 ${NEXT}-beta.1을 <a href="${REPO}/releases">릴리스 페이지</a>에서 받을 수 있습니다.`, `The version you can download today is ${RELEASED}. ${NEXT} is still in the works, and Skydive arrives with it. To try it early, the ${NEXT}-beta.1 pre-release is on the <a href="${REPO}/releases">Releases page</a>.`)}</p>
       <p class="cta"><a class="btn" href="${APK}">${icon('down')}${t(`${RELEASED} APK 내려받기`, `Download ${RELEASED}`)}</a><a class="btn ghost" href="${REPO}/releases">${t('모든 버전', 'All versions')}</a></p>
       <p class="req">${t('안드로이드 11 이상 · 약 6MB · 플레이 스토어에는 없습니다', 'Android 11 or newer · about 6 MB · not on the Play Store')}</p></div>
       <div class="qr"><img src="${base}media/download-qr.png" width="196" height="196" loading="lazy" alt="${t('APK를 내려받는 QR 코드', 'QR code that downloads the APK')}"><small>${t('폰 카메라로 찍으면 바로 받습니다', 'Scan with your phone to download')}</small></div>
@@ -284,7 +283,7 @@ ${buddyDefs}
 <footer>
   <div class="wrap">
     <a class="brand" href="#main">${mark}<span>OpenPhoneUse</span></a>
-    <nav aria-label="${t('아래 메뉴', 'Footer')}"><a href="${readme}">${t('문서', 'Docs')}</a><a href="${REPO}">GitHub</a><a href="${t('../', 'ko/')}" lang="${t('en', 'ko')}" hreflang="${t('en', 'ko')}">${t('English', '한국어')}</a><a href="${REPO}/blob/main/README.ja.md" lang="ja" hreflang="ja">日本語</a><a href="${REPO}/blob/main/README.zh-CN.md" lang="zh-CN" hreflang="zh-CN">简体中文</a></nav>
+    <nav aria-label="${t('아래 메뉴', 'Footer')}"><a href="${readme}">${t('문서', 'Docs')}</a><a href="${REPO}">GitHub</a><a href="${doc(ko ? 'docs/ko/PRIVACY.md' : 'docs/PRIVACY.md')}">${t('개인정보 처리방침', 'Privacy')}</a><a href="${t('../', 'ko/')}" lang="${t('en', 'ko')}" hreflang="${t('en', 'ko')}">${t('English', '한국어')}</a><a href="${REPO}/blob/main/README.ja.md" lang="ja" hreflang="ja">日本語</a><a href="${REPO}/blob/main/README.zh-CN.md" lang="zh-CN" hreflang="zh-CN">简体中文</a></nav>
     <p>${t('MIT 라이선스의 독립 프로젝트입니다. OpenAI, Anthropic, xAI, Google, Samsung과 제휴하거나 보증받지 않았습니다.', 'An independent project under the MIT license. Not affiliated with or endorsed by OpenAI, Anthropic, xAI, Google or Samsung.')}</p>
   </div>
 </footer>

@@ -141,7 +141,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .cards { padding: 0 0 var(--space); }
 .cards .lead { margin-top: 24px; }
 .shot-nav { display: none; }
-.shots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; margin-top: 60px; }
+.shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 300px)); justify-content: center; gap: 32px; margin-top: 60px; }
 .shots img { display: block; max-width: 264px; margin: auto; box-shadow: 0 8px 18px -10px #0a123e42; width: 100%; height: auto; border: 6px solid var(--bezel); border-radius: 13% / 6.2%; background: var(--soft); }
 .shots h3 { margin-top: 34px; }
 .shots li { text-align: center; text-wrap: balance; }
