@@ -68,6 +68,7 @@ object SkydivePrompts {
         replies: SkydiveSignaling.Replies,
         supportsPinch: Boolean,
         virtualDisplay: Boolean = false,
+        memory: String = "",
     ): String {
         val base =
             LIVE_BASE
@@ -91,6 +92,7 @@ object SkydivePrompts {
             if (virtualDisplay) add(LIVE_VIRTUAL_DISPLAY)
             add(replyInstruction)
             if (supportsPinch) add(LIVE_PINCH)
+            if (memory.isNotBlank()) add(memory)
         }.joinToString("\n")
     }
 }

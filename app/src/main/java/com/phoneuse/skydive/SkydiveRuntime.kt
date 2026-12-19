@@ -275,7 +275,7 @@ internal object SkydiveRuntime : LiveSession, SkydiveBubble.Actions {
         if (service == null || shown == null || blocked != null) return failed(blocked ?: tr("Skydive was closed.", "Skydive를 닫았어요."))
         val rtc = factory ?: ScreenWebRtcFactory(service.applicationContext).also { factory = it }
         val check = if (checking) OfflineCheck(service.applicationContext) else null
-        val signaler = check ?: SkydiveSignaling(SubscriptionAccess(account), EFFORT, replies = SkydiveSignaling.Replies.OVERLAY)
+        val signaler = check ?: SkydiveSignaling(SubscriptionAccess(account), EFFORT, replies = SkydiveSignaling.Replies.OVERLAY, recall = SkydiveMemory::block)
         val hasMicrophone = hasMicrophone(service) && SkydiveService.ready.value
         val session = AccessibilitySkydiveSession(service, rtc, signaler, shown, OverlayUserGate(shown), backgroundSince, hasMicrophone, talkFirst)
         talkFirst = false

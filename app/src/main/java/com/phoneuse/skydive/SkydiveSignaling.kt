@@ -32,6 +32,8 @@ class SkydiveSignaling(
     private val replies: Replies = Replies.OVERLAY,
     private val virtualDisplay: Boolean = false,
     private val endpointUrl: String = "https://chatgpt.com/realtime/sd",
+    /** The user's confirmed memories for this request, as a context section (empty for none). */
+    private val recall: suspend (goal: String) -> String = { "" },
 ) : SkydiveSignaler {
     enum class Replies(
         val instruction: String,
@@ -62,7 +64,7 @@ class SkydiveSignaling(
                     .authorize(Request.Builder().url(endpointUrl))
                     .header("User-Agent", "Skydive/1.0 (macOS) SkydiveEvents/1")
                     .header("OAI-Client-Version", "26.1213.1002518")
-                    .post(payload(offer, goal, display, supportsPinch).toString().toRequestBody("application/json".toMediaType()))
+                    .post(payload(offer, goal, display, supportsPinch, recall(goal)).toString().toRequestBody("application/json".toMediaType()))
                     .build()
             suspendCancellableCoroutine { continuation ->
                 val call = http.newCall(request)
@@ -98,6 +100,7 @@ class SkydiveSignaling(
         goal: String,
         display: SkydiveDisplay,
         supportsPinch: Boolean = false,
+        memory: String = "",
     ): JsonObject =
         buildJsonObject {
             putJsonObject("session") {
@@ -120,7 +123,7 @@ class SkydiveSignaling(
                         put("client_action_freshness", true)
                     }
                 }
-                put("context", SkydivePrompts.context(display, replies, supportsPinch, virtualDisplay))
+                put("context", SkydivePrompts.context(display, replies, supportsPinch, virtualDisplay, memory))
                 if (goal.isNotBlank()) {
                     putJsonArray("input") {
                         addJsonObject {
