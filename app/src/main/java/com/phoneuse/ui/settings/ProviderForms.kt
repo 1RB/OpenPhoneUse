@@ -93,8 +93,8 @@ internal fun ChatGptSignInSection(settings: SettingsStore, http: OkHttpClient, a
     }
     if (planWelcome) {
         PuDialog(tr("You're using your ChatGPT plan", "ChatGPT 요금제를 사용하고 있어요"), { planWelcome = false }, tr("Got it", "확인"), { planWelcome = false }, dismiss = null) {
-            BodyText(tr("Eligible AI requests in this app use your ChatGPT plan. You can manage usage in ChatGPT settings. ", "이 앱의 AI 요청은 ChatGPT 요금제를 사용해요. 사용량은 ChatGPT 설정에서 관리할 수 있어요. ") + backgroundUseNote())
-            LinkText(tr("Manage usage", "사용량 관리"), onClick = openUsage)
+            BodyText(tr("Eligible AI requests in this app use your ChatGPT plan. Its 5-hour and weekly usage shows in the model menu and in Settings › AI models. ", "이 앱의 AI 요청은 ChatGPT 요금제를 사용해요. 5시간·주간 사용량은 모델 메뉴와 설정 › AI 모델에서 볼 수 있어요. ") + backgroundUseNote())
+            LinkText(tr("View on the web", "웹에서 보기"), onClick = openUsage)
         }
     }
 
@@ -116,11 +116,12 @@ internal fun ChatGptSignInSection(settings: SettingsStore, http: OkHttpClient, a
             else SmallBody(tr("ChatGPT plan use isn't allowed for this sign-in. Allow it to use this account for tasks.", "이 로그인은 ChatGPT 요금제 사용이 허용되지 않았어요. 작업에 쓰려면 허용해 주세요."))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (!account.planEnabled) ChipButton(tr("Allow plan use", "요금제 사용 허용"), { startSignIn(null, true) }, kind = ChipKind.PRIMARY, enabled = !signingOut)
-                if (account.planEnabled) ChipButton(tr("Manage usage", "사용량 관리"), openUsage)
                 ChipButton(tr("Use another account", "다른 계정 사용"), {
                     // Like Sign out, a run holding this sign-in stops. The sign-in itself stays
                     // until the new one is done, and if that fails or is cancelled (PlanLogin).
                     AppGraph.runner.stop()
+                    // Another account has its own limits; the last ones shown were this one's.
+                    scope.launch { runCatching { AppGraph.usage.clearPlanLimits() } }
                     startSignIn(null, false)
                 }, enabled = !signingOut)
                 ChipButton(if (signingOut) tr("Signing out…", "로그아웃 중…") else tr("Sign out", "로그아웃"), {
@@ -129,6 +130,7 @@ internal fun ChatGptSignInSection(settings: SettingsStore, http: OkHttpClient, a
                     scope.launch(NonCancellable) {
                         AppGraph.runner.stop()
                         // The account's registration stays, so signing in again does not register it again.
+                        runCatching { AppGraph.usage.clearPlanLimits() }
                         val confirmed = PlanAuth(planStore, PlanTokenClient(http)).signOut()
                         signingOut = false
                         onChanged()

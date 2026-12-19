@@ -326,15 +326,6 @@ fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> 
     }
 }
 
-/** The "빠름" tag next to the model name. */
-@Composable
-fun FastTag(modifier: Modifier = Modifier) {
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        Icon(PuIcons.Bolt, null, tint = pu.accentText, modifier = Modifier.size(13.dp))
-        Text(tr("Fast", "빠름"), fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold, color = pu.accentText)
-    }
-}
-
 /** PRIMARY does the thing, OUTLINE is the quiet other choice, DANGER removes something. */
 enum class ButtonKind { PRIMARY, OUTLINE, DANGER }
 

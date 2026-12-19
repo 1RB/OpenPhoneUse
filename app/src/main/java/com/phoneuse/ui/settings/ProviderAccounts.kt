@@ -38,7 +38,7 @@ fun providerName(mode: AuthMode): String = when (mode) {
     AuthMode.CLAUDE -> "Claude"
     AuthMode.GROK -> "Grok"
     AuthMode.GEMINI -> "Gemini"
-    AuthMode.COMPATIBLE -> tr("Other server (OpenAI-compatible)", "다른 서버 (OpenAI 호환)")
+    AuthMode.COMPATIBLE -> tr("Your own server", "직접 쓰는 서버")
 }
 
 /** What it is, one short line (how it connects is [ConnectMethod]). */
@@ -49,6 +49,63 @@ fun providerBlurb(mode: AuthMode): String = when (mode) {
     AuthMode.GROK -> tr("xAI's Grok models.", "xAI의 Grok 모델.")
     AuthMode.GEMINI -> tr("Google's Gemini models.", "Google의 Gemini 모델.")
     AuthMode.COMPATIBLE -> tr("OpenRouter, a local server or any OpenAI-style API.", "OpenRouter, 폰 안의 로컬 서버 등 OpenAI 방식 API.")
+}
+
+/**
+ * The companies the connect list shows, one entry each, with the ways each can be connected ([modes]). This only
+ * groups what is shown: every [AuthMode] keeps its own id, sign-in or key and model, so nothing saved moves.
+ */
+enum class ProviderCompany(val modes: List<AuthMode>) {
+    OPENAI(listOf(AuthMode.CHATGPT, AuthMode.API_KEY)),
+    ANTHROPIC(listOf(AuthMode.CLAUDE)),
+    GOOGLE(listOf(AuthMode.GEMINI)),
+    XAI(listOf(AuthMode.GROK)),
+    SERVER(listOf(AuthMode.COMPATIBLE));
+
+    /** "OpenAI (ChatGPT)": the company, with the product people know it by. */
+    val title: String get() = when (this) {
+        OPENAI -> "OpenAI (ChatGPT)"
+        ANTHROPIC -> "Anthropic (Claude)"
+        GOOGLE -> "Google (Gemini)"
+        XAI -> "xAI (Grok)"
+        SERVER -> providerName(AuthMode.COMPATIBLE)
+    }
+
+    val blurb: String get() = when (this) {
+        OPENAI -> tr("GPT models, with your ChatGPT plan or an API key.", "GPT 모델. ChatGPT 요금제나 API 키로 써요.")
+        ANTHROPIC -> tr("Claude models, with an API key.", "Claude 모델. API 키로 써요.")
+        GOOGLE -> tr("Gemini models, with an API key.", "Gemini 모델. API 키로 써요.")
+        XAI -> tr("Grok models, with an API key.", "Grok 모델. API 키로 써요.")
+        SERVER -> providerBlurb(AuthMode.COMPATIBLE)
+    }
+
+    /**
+     * Why there is no plan sign-in: Anthropic and Google don't allow other apps to use Claude or Gemini subscription
+     * sign-ins (accounts have been suspended for it), so only their API keys are offered.
+     */
+    val noPlanNote: String? get() = when (this) {
+        ANTHROPIC -> tr("Signing in with a Claude plan isn't allowed in other apps under Anthropic's policy.", "Claude 요금제 로그인은 Anthropic 정책상 다른 앱에서 쓸 수 없어요.")
+        GOOGLE -> tr("Signing in with a Gemini plan isn't allowed in other apps under Google's policy.", "Gemini 요금제 로그인은 Google 정책상 다른 앱에서 쓸 수 없어요.")
+        else -> null
+    }
+
+    companion object {
+        fun of(mode: AuthMode): ProviderCompany = entries.first { mode in it.modes }
+    }
+}
+
+/** One way to connect, as a company's method list names it: "ChatGPT 요금제로 로그인", "API 키", "서버 주소". */
+fun methodName(mode: AuthMode): String = when (mode) {
+    AuthMode.CHATGPT -> tr("Sign in with your ChatGPT plan", "ChatGPT 요금제로 로그인")
+    AuthMode.COMPATIBLE -> tr("Server address", "서버 주소")
+    else -> tr("API key", "API 키")
+}
+
+/** What that way means for the user, one short line. */
+fun methodBlurb(mode: AuthMode): String = when (mode) {
+    AuthMode.CHATGPT -> tr("Uses the usage included in your plan. No key.", "요금제에 포함된 사용량을 써요. 키가 필요 없어요.")
+    AuthMode.API_KEY -> tr("Billed per use on your OpenAI account.", "OpenAI 계정에 쓴 만큼 요금이 나가요.")
+    else -> providerBlurb(mode)
 }
 
 /** How a provider is connected: a sign-in, a pasted API key, or a server address (with an optional key). */
@@ -184,6 +241,7 @@ suspend fun removeCredential(settings: SettingsStore, http: OkHttpClient, creden
         when (credential) {
             is StoredCredential.Plan -> {
                 AppGraph.runner.stop()
+                runCatching { AppGraph.usage.clearPlanLimits() }
                 PlanAuth(SettingsPlanStore(settings), PlanTokenClient(http)).signOut()
             }
             is StoredCredential.Key -> {

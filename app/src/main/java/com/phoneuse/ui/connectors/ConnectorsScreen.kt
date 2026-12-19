@@ -72,7 +72,6 @@ import com.phoneuse.mcp.McpException
 import com.phoneuse.mcp.McpPreset
 import com.phoneuse.mcp.McpServer
 import com.phoneuse.phone.Declared
-import com.phoneuse.ui.theme.BrandMarks
 import com.phoneuse.ui.theme.ButtonKind
 import com.phoneuse.ui.theme.Panel
 import com.phoneuse.ui.theme.PanelDivider
@@ -261,7 +260,6 @@ fun ConnectorsScreen(connectors: Connectors, resumeTick: Int, onBack: () -> Unit
             SectionLabel(tr("Accounts", "계정"))
             Panel {
                 AccountRow(
-                    mark = BrandMarks.Google,
                     title = "Google",
                     sub = google?.takeIf { it.connected }?.let { tr("Connected", "연결됨") + (it.email?.let { e -> " · $e" } ?: "") } ?: tr("Read mail and drafts · search Drive", "메일 읽기·초안 · 드라이브 검색"),
                     button = if (google?.connected == true) tr("Manage", "관리") else tr("Connect", "연결"),
@@ -273,7 +271,6 @@ fun ConnectorsScreen(connectors: Connectors, resumeTick: Int, onBack: () -> Unit
                     val presetUrl = preset.url ?: continue
                     val server = servers.firstOrNull { it.preset == preset.key }
                     AccountRow(
-                        mark = if (preset == McpPreset.NOTION) BrandMarks.Notion else BrandMarks.Server,
                         title = preset.title,
                         sub = when {
                             server != null -> status[server.id]?.let { "${preset.subtitle} · $it" } ?: preset.subtitle
@@ -294,7 +291,6 @@ fun ConnectorsScreen(connectors: Connectors, resumeTick: Int, onBack: () -> Unit
                 Panel {
                     custom.forEachIndexed { i, s ->
                         AccountRow(
-                            mark = BrandMarks.Server,
                             title = s.name,
                             sub = listOfNotNull(if (s.enabled) status[s.id] else tr("Off", "꺼짐"), s.url.removePrefix("https://")).joinToString(" · "),
                             button = tr("Manage", "관리"),
@@ -427,7 +423,6 @@ private fun PhoneTile(s: PhoneSource, modifier: Modifier, onClick: () -> Unit) {
 
 @Composable
 private fun AccountRow(
-    mark: ImageVector,
     title: String,
     sub: String,
     button: String,
@@ -438,15 +433,12 @@ private fun AccountRow(
     onClick: () -> Unit,
 ) {
     val c = pu
-    if (!first) PanelDivider(start = 74.dp)
+    if (!first) PanelDivider(start = 18.dp)
     Row(
         Modifier.fillMaxWidth().padding(start = 18.dp, end = 14.dp, top = 14.dp, bottom = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Box(Modifier.size(42.dp).clip(RoundedCornerShape(14.dp)).background(c.chip), contentAlignment = Alignment.Center) {
-            Icon(mark, null, tint = c.text, modifier = Modifier.size(22.dp))
-        }
         Column(Modifier.weight(1f)) {
             Text(title, fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold, color = c.text)
             Text(sub, fontSize = 13.5.sp, lineHeight = 19.sp, color = c.textSub, maxLines = 2, overflow = TextOverflow.Ellipsis)

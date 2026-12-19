@@ -68,7 +68,7 @@ internal fun ModelsPage(
                     RowDivider(i == 0)
                     val isDefault = p.mode == account.mode
                     SettingRow(
-                        null, providerName(p.mode), leading = { ProviderMark(p.mode, isDefault) },
+                        null, providerName(p.mode), leading = {},
                         sub = listOf(modelLine(p), p.detail).filter { it.isNotBlank() }.joinToString(" · ") +
                             if (p.needsPlanConsent) tr(" · plan use not allowed", " · 요금제 사용 미허용") else "",
                         subLines = 1, anchor = if (i == 0) "model.default" else null, onClick = { onOpenProvider(p.mode) },
@@ -82,7 +82,7 @@ internal fun ModelsPage(
         Spacer(Modifier.size(10.dp))
         Group {
             NavRow(PuIcons.Plus, tr("Connect an AI", "AI 연결하기"), null, onClick = onConnect, first = true, anchor = "model.add",
-                sub = tr("ChatGPT, Claude, Gemini, Grok, OpenAI API or your own server", "ChatGPT, Claude, Gemini, Grok, OpenAI API, 직접 쓰는 서버"))
+                sub = tr("OpenAI (ChatGPT), Anthropic, Google, xAI or your own server", "OpenAI (ChatGPT), Anthropic, Google, xAI, 직접 쓰는 서버"))
         }
         Note(tr("Change the model of a chat from the model name at the top of the chat.", "채팅 모델은 채팅 위쪽의 모델 이름을 눌러 바꿀 수 있어요."))
 
@@ -154,7 +154,7 @@ private fun ManageProvider(
 
     SettingsPage(providerName(mode), onBack, modifier) {
         Group(Modifier.padding(top = 6.dp)) {
-            SettingRow(null, providerName(mode), leading = { ProviderMark(mode, active) }, sub = s.detail.ifBlank { null }, subLines = 1) {
+            SettingRow(null, providerName(mode), leading = {}, sub = s.detail.ifBlank { null }, subLines = 1) {
                 if (active) Tag(tr("Default", "기본"), c.onPrimary, c.primary)
                 else ChipButton(tr("Make default", "기본으로"), {
                     scope.launch {
@@ -181,6 +181,11 @@ private fun ManageProvider(
                     error = menu.error,
                 )
             }
+        }
+
+        if (mode == AuthMode.CHATGPT) {
+            Section(tr("Plan usage", "요금제 사용량"))
+            Card { com.phoneuse.ui.usage.PlanUsageBars() }
         }
 
         when (connectMethod(mode)) {
