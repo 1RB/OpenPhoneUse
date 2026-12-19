@@ -226,3 +226,36 @@ internal fun SkydiveStartLine() {
         Text(com.phoneuse.skydive.SkydiveStart.text(), Modifier.padding(start = 6.dp), fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium, color = c.textSub)
     }
 }
+
+/** A quiet event line in the timeline, like [SkydiveStartLine]: something that happened, not words the user wrote. */
+@Composable
+internal fun EventLine(text: String) {
+    val c = pu
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 4.dp).semantics(mergeDescendants = true) {},
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(PuIcons.Clock, null, tint = c.textSub, modifier = Modifier.size(14.dp))
+        Text(text, Modifier.padding(start = 6.dp), fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium, color = c.textSub, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+    }
+}
+
+/**
+ * A routine's run is stored as a user message that starts "[루틴 '<title>' · <when>]" ("[Routine '<title>' · <when>]"),
+ * followed by the agent's instructions (RoutinePrompt). The user did not write it: the timeline shows one quiet line.
+ */
+internal object RoutineRunLine {
+    private val PREFIXES = listOf("[루틴 '", "[Routine '")
+
+    /** The routine's title when [text] is a routine run's message, else null. */
+    fun title(text: String): String? {
+        val prefix = PREFIXES.firstOrNull { text.startsWith(it) } ?: return null
+        val head = text.substringBefore('\n')
+        val end = head.indexOf("' · ", prefix.length)
+        if (!head.endsWith("]") || end < prefix.length) return null
+        return head.substring(prefix.length, end)
+    }
+
+    fun text(title: String): String = com.phoneuse.i18n.tr("Ran routine '$title'", "루틴 '$title' 실행")
+}

@@ -18,4 +18,21 @@ class TopicChoiceTest {
     @Test fun aFreshShownTopicIsKept() = assertEquals(1L, TopicChoice.target(1, listOf(c(1, 10 * 60_000), c(2, 60_000)), now))
 
     @Test fun aStaleShownTopicGivesWayToTheNewest() = assertEquals(2L, TopicChoice.target(1, listOf(c(1, 40 * 60_000), c(2, 60_000)), now))
+
+    @Test fun theUsersOwnTopicComesBeforeARunStartedElsewhere() =
+        assertEquals(1L, TopicChoice.target(2, listOf(c(1, 10 * 60_000), c(2, 60_000)), now, user = 1))
+
+    @Test fun aStaleUserTopicGivesWayToTheNewest() =
+        assertEquals(2L, TopicChoice.target(null, listOf(c(1, 40 * 60_000), c(2, 60_000)), now, user = 1))
+
+    @Test fun excludedTopicsAreNeverJoined() {
+        assertEquals(1L, TopicChoice.target(2, listOf(c(1, 10 * 60_000), c(2, 60_000)), now, excluded = setOf(2)))
+        assertNull(TopicChoice.target(2, listOf(c(2, 60_000)), now, user = 2, excluded = setOf(2)))
+    }
+
+    @Test fun aRoutineTitledTopicIsNeverJoined() {
+        val list = listOf(c(1, 10 * 60_000), Conversation(2, "루틴 · 아침 날씨", now - 60_000), Conversation(3, "Routine · Commute", now - 30_000))
+        assertEquals(1L, TopicChoice.target(null, list, now))
+        assertNull(TopicChoice.target(null, list.drop(1), now))
+    }
 }

@@ -96,12 +96,14 @@ internal class SkydiveChat(
             writing.withLock {
                 val id = _activeConversation.value ?: return@withLock
                 try {
-                    val (replies, steps) = unstored(session.progress.value)
-                    if (replies.isNotEmpty() || steps.isNotEmpty()) {
-                        storeReply(id, replies, steps)
-                        storedReplies += replies.size
-                        storedSteps += steps.size
-                    }
+                    // Counted in raw steps: the stored list leaves out unsupported inputs, the session's does not.
+                    val progress = session.progress.value
+                    val replies = progress?.replies.orEmpty().drop(storedReplies)
+                    val raw = progress?.steps.orEmpty().drop(storedSteps)
+                    val steps = logs(raw)
+                    if (replies.isNotEmpty() || steps.isNotEmpty()) storeReply(id, replies, steps)
+                    storedReplies += replies.size
+                    storedSteps += raw.size
                     chats.addMessage(id, MessageRole.USER, text)
                     show(session.progress.value)
                 } catch (e: CancellationException) {

@@ -94,6 +94,10 @@ class ChatViewModel(
     /** Conversations the user deleted. */
     private val onDeleted: (Set<Long>) -> Unit = {},
     private val onDraftMoved: (from: Long?, to: Long) -> Unit = { _, _ -> },
+    /** Where the user's own messages went; the app passes the process-wide one the side-button sheet shares. */
+    private val topics: UserTopics = UserTopics(),
+    /** The conversations routines run in (RoutineSystem keeps one per routine): never where a typed message goes. */
+    private val routineTopics: () -> Set<Long> = { emptySet() },
 ) {
     private val _current = MutableStateFlow<Long?>(null)
 
@@ -156,19 +160,18 @@ class ChatViewModel(
             running && current != null && active == current && msgs.lastOrNull()?.conversationId == current && msgs.lastOrNull()?.role == MessageRole.USER
         }.stateIn(scope, SharingStarted.Eagerly, false)
 
-    private val attachmentDrafts = mutableMapOf<Long?, AttachmentDraft>()
+    // The user sees one conversation, so there is one composer draft: the hidden topic underneath can change
+    // (a run elsewhere, a pause) without taking the photos and files already attached.
+    private val attachmentDraft = AttachmentDraft()
 
-    private fun draftFor(id: Long?) = attachmentDrafts.getOrPut(id, ::AttachmentDraft)
-
-    /** Attachments of the visible draft. Reads during Send use its exact owner even before the UI redraws. */
-    val pending = current.flatMapLatest { draftFor(it).files }
-        .stateIn(scope, SharingStarted.Eagerly, emptyList())
+    /** Attachments of the composer's draft. */
+    val pending: StateFlow<List<Attachment>> = attachmentDraft.files.asStateFlow()
 
     /** An import holds this draft through navigation and through assignment of a new conversation ID. */
-    internal fun attachmentDraft(): AttachmentDraft = draftFor(_current.value)
+    internal fun attachmentDraft(): AttachmentDraft = attachmentDraft
 
     internal fun attachTo(draft: AttachmentDraft, list: List<Attachment>): List<Attachment> {
-        if (draft !in attachmentDrafts.values) return list // The conversation was deleted while importing.
+        if (draft !== attachmentDraft) return list
         val room = draft.room
         draft.files.value += list.take(room)
         return list.drop(room)
@@ -243,7 +246,7 @@ class ChatViewModel(
             combine(runner.running, runner.activeConversation) { running, active -> active.takeIf { running } }
                 .collect { active ->
                     // A run sent from here that moved is handled by [moved], which carries the draft along.
-                    if (active != null && sentTo == null && !isHere(true, active, _current.value, following.value)) select(active, detail = false)
+                    if (active != null && sentTo == null && !isHere(true, active, _current.value, following.value)) followRun(active)
                 }
         }
         // The shown conversation was deleted (retention, another screen, a restored id that is gone): back to the
@@ -275,6 +278,10 @@ class ChatViewModel(
                     // A run that ended without creating a conversation must not leave a stale follow behind.
                     following.value = false
                     sentTo = null
+                    // A run that took the composer along (Skydive, a routine, the side button) gives it back.
+                    val ran = followedRun
+                    followedRun = null
+                    if (ran != null && _current.value == ran) _current.value = userTopicIfFresh()
                 }
             }
         }
@@ -284,6 +291,7 @@ class ChatViewModel(
         val from = sentTo ?: return
         if (active == null || active == from) return
         sentTo = null
+        if (topics.last == from) topics.markUser(active)
         if (_current.value == from) {
             moveDraft(from, active)
             _current.value = active
@@ -291,13 +299,55 @@ class ChatViewModel(
     }
 
     private fun moveDraft(from: Long?, to: Long) {
-        attachmentDrafts.remove(from)?.let { attachmentDrafts[to] = it }
         onDraftMoved(from, to)
+    }
+
+    /**
+     * A run not sent from here takes the composer along, so its stop button, steering and question card are simply
+     * here. Unless it runs in the user's own topic it is someone else's: typed messages never join it afterwards, and
+     * its end gives the composer back ([followedRun]). [freshTopic] stays as it was.
+     */
+    private fun followRun(active: Long) {
+        if (active == topics.last) {
+            followedRun = null
+        } else {
+            topics.markOther(active)
+            followedRun = active
+        }
+        _view.value = ChatView.TIMELINE
+        following.value = false
+        sentTo = null
+        _current.value = active
+    }
+
+    /** The run [followRun] is showing; its end returns the composer to the user's topic. */
+    @Volatile private var followedRun: Long? = null
+
+    /** The topic the user last sent to, while it still exists and is fresh; otherwise null (a new one). */
+    private fun userTopicIfFresh(now: Long = System.currentTimeMillis()): Long? {
+        val id = topics.last ?: return null
+        return conversations.value.firstOrNull { it.id == id }?.takeIf { now - it.updatedAt < TopicChoice.GAP_MS }?.id
+    }
+
+    /** Topics a typed message never joins: the routines' own, and those of runs the user did not send. */
+    private fun excludedTopics(): Set<Long> = routineTopics() + topics.others()
+
+    /**
+     * Whether [id]'s last answer is the context-overflow failure ([com.phoneuse.agent.ModelRetry.overflowNotice]):
+     * the topic is too long for the model, so the next message starts a new one.
+     */
+    private fun overflowed(id: Long): Boolean {
+        val last = (timeline.value.messages.lastOrNull { it.conversationId == id }
+            ?: messages.value.lastOrNull { it.conversationId == id }) ?: return false
+        return last.role == MessageRole.ASSISTANT && com.phoneuse.agent.ModelRetry.overflowNotice(last.text)
     }
 
     private fun follow(active: Long?) {
         if (!following.value || active == null || active == staleActive) return
         following.value = false
+        // The new topic the user's message created is theirs, and the next message joins it.
+        freshTopic = false
+        topics.markUser(active)
         if (_current.value == null) {
             if (moveDraftOnFollow) {
                 moveDraft(null, active)
@@ -330,8 +380,12 @@ class ChatViewModel(
             else -> {
                 // The user sees one conversation. Underneath, work is kept in topics: the latest one continues
                 // while it is fresh, and after a pause a new one starts on its own.
-                // A new topic asked for in code (Today, a routine's own sentence) stays new.
-                val target = if (freshTopic) null else TopicChoice.target(_current.value, conversations.value, System.currentTimeMillis())
+                // A new topic asked for in code (Today, a routine's own sentence) stays new. The user's own topic
+                // comes before a run started elsewhere, and a routine's or another run's topic is never joined.
+                val target = if (freshTopic) null else {
+                    TopicChoice.target(_current.value, conversations.value, System.currentTimeMillis(), topics.last, excludedTopics())
+                        ?.takeUnless(::overflowed)
+                }
                 freshTopic = false
                 if (target != _current.value) {
                     following.value = false
@@ -346,6 +400,7 @@ class ChatViewModel(
                 if (target != null) sentTo = target
                 runner.send(target, t, attachments = files).also { started ->
                     if (started) {
+                        if (target != null) topics.markUser(target)
                         showTimeline()
                         draft.value -= files.toSet()
                     } else {
@@ -358,14 +413,20 @@ class ChatViewModel(
     }
 
     /**
-     * A result-card button's text, sent as the next message of the shown conversation and marked as card-originated.
-     * Refused (false) while any run is going: it must not become a steering instruction.
+     * A result-card button's text, sent as the next message of the card's own topic [owner] (the card's context is
+     * there) and marked as card-originated. A card of an earlier topic takes the composer to that topic, out of sight
+     * in the one timeline. Refused (false) while any run is going: it must not become a steering instruction.
      */
     fun sendCardPrompt(text: String, owner: Long? = _current.value): Boolean {
-        if (owner != _current.value) return false
-        val target = _current.value ?: return false
+        val target = owner ?: return false
         if (runner.running.value || runner.card.value != null) return false
-        return runner.send(target, text, fromCard = true)
+        if (conversations.value.none { it.id == target }) return false
+        if (target != _current.value) select(target)
+        return runner.send(target, text, fromCard = true).also { started ->
+            if (started && target !in routineTopics() && !TopicChoice.routineTitle(conversations.value.first { it.id == target }.title)) {
+                topics.markUser(target)
+            }
+        }
     }
 
     /**
@@ -377,6 +438,7 @@ class ChatViewModel(
         val t = text.trim()
         if (t.isEmpty() || runner.running.value || runner.card.value != null) return false
         showTimeline()
+        freshTopic = false
         _current.value = null
         staleActive = runner.activeConversation.value
         moveDraftOnFollow = false
@@ -399,11 +461,14 @@ class ChatViewModel(
         _current.value = null
     }
 
-    fun select(id: Long, detail: Boolean = true) {
+    /** Shows [id] as the composer's topic, inside the one timeline unless [detail] asks for that topic alone. */
+    fun select(id: Long, detail: Boolean = false) {
         freshTopic = false
         _view.value = if (detail) ChatView.TOPIC else ChatView.TIMELINE
         following.value = false
         sentTo = null
+        // Opened on purpose: a run's end no longer takes the composer away from it.
+        followedRun = null
         _current.value = id
     }
 
@@ -411,7 +476,7 @@ class ChatViewModel(
     fun delete(id: Long) {
         if (runner.running.value && runner.activeConversation.value == id) runner.stop()
         if (_current.value == id) newChat()
-        attachmentDrafts.remove(id)
+        topics.forget(setOf(id))
         scope.launch {
             repo.delete(id)
             onDeleted(setOf(id))
@@ -420,28 +485,73 @@ class ChatViewModel(
 
     fun deleteAll() {
         newChat()
-        attachmentDrafts.values.forEach { it.files.value = emptyList() }
-        attachmentDrafts.keys.removeAll { it != null }
+        attachmentDraft.files.value = emptyList()
         scope.launch {
             // The run ends (and makes its last writes) before anything is deleted.
             if (runner.running.value) runner.stopAndWait()
             val ids = repo.conversations().first().map { it.id }
             for (id in ids) repo.delete(id)
+            topics.forget(ids.toSet())
             if (ids.isNotEmpty()) onDeleted(ids.toSet())
         }
     }
 }
 
-/** Which hidden topic a new message joins: the newest one while it is fresh, otherwise a new one (null). */
+/**
+ * Where the user's own messages went, shared by the app's composer and the side-button sheet so both continue the
+ * same hidden topic. [others] are the topics of runs the user did not send (Skydive, a routine, a notification
+ * reply): a typed message never joins one of them unless the user sends there themselves.
+ */
+class UserTopics {
+    /** The topic the user's own message last went to. */
+    @Volatile var last: Long? = null
+        private set
+    private val other = java.util.concurrent.ConcurrentHashMap.newKeySet<Long>()
+
+    fun markUser(id: Long) {
+        last = id
+        other.remove(id)
+    }
+
+    fun markOther(id: Long) {
+        if (id != last) other.add(id)
+    }
+
+    fun others(): Set<Long> = other.toSet()
+
+    fun forget(ids: Set<Long>) {
+        other.removeAll(ids)
+        if (last in ids) last = null
+    }
+
+    companion object {
+        /** The app's: the chat screen and the side-button sheet. */
+        val shared = UserTopics()
+    }
+}
+
+/**
+ * Which hidden topic a new message joins: the user's own last topic while it is fresh, else the shown one, else the
+ * newest, otherwise a new one (null). [excluded] topics (routines', other runs') and routine-titled ones never count.
+ */
 internal object TopicChoice {
     /** A pause this long starts a new topic. */
     const val GAP_MS = 30 * 60_000L
 
-    fun target(current: Long?, conversations: List<com.phoneuse.chat.Conversation>, now: Long): Long? {
-        val newest = conversations.maxByOrNull { it.updatedAt } ?: return null
-        if (now - newest.updatedAt >= GAP_MS) return null
+    fun target(
+        current: Long?,
+        conversations: List<com.phoneuse.chat.Conversation>,
+        now: Long,
+        user: Long? = null,
+        excluded: Set<Long> = emptySet(),
+    ): Long? {
+        val open = conversations.filter { it.id !in excluded && !routineTitle(it.title) && now - it.updatedAt < GAP_MS }
+        open.firstOrNull { it.id == user }?.let { return it.id }
         // A topic opened on purpose (a notification or card link) keeps it while it is fresh.
-        val shown = conversations.firstOrNull { it.id == current }
-        return if (shown != null && now - shown.updatedAt < GAP_MS) shown.id else newest.id
+        open.firstOrNull { it.id == current }?.let { return it.id }
+        return open.maxByOrNull { it.updatedAt }?.id
     }
+
+    /** The title RoutineSystem gives a routine's own conversation ("루틴 · <title>"), also after the routine is gone. */
+    fun routineTitle(title: String): Boolean = title.startsWith("루틴 · ") || title.startsWith("Routine · ")
 }

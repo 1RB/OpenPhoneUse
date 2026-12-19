@@ -2,6 +2,7 @@ package com.phoneuse.assist
 
 import com.phoneuse.app.AssistAction
 import com.phoneuse.chat.Conversation
+import com.phoneuse.ui.chat.UserTopics
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -15,18 +16,18 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class AssistSendTest {
     @Test
-    fun recentConversationIsTheNewestUpdated() {
-        val list = listOf(Conversation(1, "a", 100), Conversation(2, "b", 300), Conversation(3, "c", 200))
-        assertEquals(2L, recentConversation(list)?.id)
-        assertNull(recentConversation(emptyList()))
-    }
-
-    @Test
-    fun targetIsChipConversationOnlyWhenSelected() {
-        val recent = Conversation(7, "t", 1)
-        assertEquals(7L, targetConversation(true, recent))
-        assertNull(targetConversation(false, recent))
-        assertNull(targetConversation(true, null))
+    fun theSheetContinuesTheUsersOwnTopicNeverARoutinesOrAnotherRuns() {
+        val now = 100 * 60_000L
+        val list = listOf(Conversation(1, "mine", now - 10 * 60_000), Conversation(2, "routine", now - 60_000), Conversation(3, "skydive", now - 30_000))
+        val topics = UserTopics()
+        topics.markOther(3)
+        // Cold start: the newest topic that is neither a routine's nor another run's.
+        assertEquals(1L, assistTarget(list, now, topics, routineTopics = setOf(2)))
+        topics.markUser(1)
+        assertEquals(1L, assistTarget(list, now, topics, routineTopics = setOf(2)))
+        // After a pause: a new topic.
+        assertNull(assistTarget(list, now + 40 * 60_000, topics, routineTopics = setOf(2)))
+        assertNull(assistTarget(emptyList(), now, topics, emptySet()))
     }
 
     @Test

@@ -183,12 +183,21 @@ fun ChatScreen(
     val reveal = paneState.reveal
     LaunchedEffect(followKey, reveal) {
         if (paneState.follow.shouldFollow(followKey) && !home) listState.animateScrollToItem(0)
-        // Opened from a result notification: once that conversation's answer is here, show it from its start.
-        val newest = messages.lastOrNull()
-        if (reveal != null && reveal == current && !live && newest?.conversationId == reveal && newest.role == MessageRole.ASSISTANT) {
-            paneState.reveal = null
-            withFrameNanos { }
-            revealNewestStart(listState)
+        // Opened from a result notification or a routine: once that topic's messages are here, its newest one is
+        // shown from its start, in place in the one timeline.
+        if (reveal != null && reveal == current && !live && messages.isNotEmpty()) {
+            val index = messageRows(messages, live = false).indexOfFirst { it.message?.conversationId == reveal }
+            val newest = messages.lastOrNull()
+            // The newest answer may not be stored yet: wait for it while that topic is the newest.
+            val waiting = index == 0 && newest?.role != MessageRole.ASSISTANT
+            if (!waiting) {
+                paneState.reveal = null
+                if (index >= 0) {
+                    if (index > 0) listState.scrollToItem(index)
+                    withFrameNanos { }
+                    revealStart(listState, index)
+                }
+            }
         }
     }
 
@@ -254,9 +263,9 @@ fun ChatScreen(
                         memoryTexts = memoryTexts,
                         onRestoreMemory = onRestoreMemory,
                         onOpenMemory = onOpenMemory,
-                        // A card button that needs the agent sends its text as the next message here.
-                        onCardPrompt = { text ->
-                            if (!vm.sendCardPrompt(text, current)) Toast.makeText(context, tr("You can do that when the current task finishes", "지금 작업이 끝나면 할 수 있어요"), Toast.LENGTH_SHORT).show()
+                        // A card button that needs the agent sends its text as the next message of the card's topic.
+                        onCardPrompt = { owner, text ->
+                            if (!vm.sendCardPrompt(text, owner)) Toast.makeText(context, tr("You can do that when the current task finishes", "지금 작업이 끝나면 할 수 있어요"), Toast.LENGTH_SHORT).show()
                         },
                         topPadding = if (progress) 12.dp else inset + BAR_HEIGHT + 8.dp,
                     )
@@ -269,13 +278,6 @@ fun ChatScreen(
                     )
                     AgentPresence(home, mood, large, largeTop, inset, level = hearing?.level ?: 0f)
                     TopBar(home, mood, model, fast, showMenuButton, onMenu, onModelChip, onNewChat, geminiLive, Modifier.padding(top = inset))
-                    if (false) {
-                        TimelineHeader(
-                            current, titles[current].orEmpty(), detail,
-                            onTimeline = { vm.showTimeline() }, onTopic = { id -> vm.select(id) },
-                            Modifier.padding(top = inset + BAR_HEIGHT),
-                        )
-                    }
                 }
             }
 
@@ -308,7 +310,6 @@ fun ChatScreen(
                 }
                 if (attachOpen) AttachSheet(attach, onDismiss = { attachOpen = false })
                 Composer(
-                    conversationId = current,
                     value = input,
                     onValueChange = onInput,
                     onAppendSpeech = onAppendSpeech,
@@ -336,35 +337,6 @@ fun ChatScreen(
                 )
             }
         }
-    }
-}
-
-/** Where the shared timeline is: one topic, or all of them, with the way to the other. */
-@Composable
-private fun TimelineHeader(
-    current: Long?, title: String, detail: Boolean,
-    onTimeline: () -> Unit, onTopic: (Long) -> Unit, modifier: Modifier = Modifier,
-) {
-    val c = pu
-    Row(modifier.fillMaxWidth().background(c.bg).padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            when {
-                current == null -> tr("New topic", "새 주제")
-                detail -> title
-                else -> tr("Continuing · $title", "이어가는 중 · $title")
-            },
-            modifier = Modifier.weight(1f), color = c.textSub, fontSize = 13.sp,
-            maxLines = 1, overflow = TextOverflow.Ellipsis,
-        )
-        val action = when {
-            detail -> tr("All messages", "전체 대화") to onTimeline
-            current != null -> tr("View topic", "주제 보기") to { onTopic(current) }
-            else -> null
-        }
-        if (action != null) Text(
-            action.first, color = c.text, fontSize = 13.sp, fontWeight = FontWeight.Medium,
-            modifier = Modifier.clickable(role = Role.Button, onClick = action.second).padding(vertical = 12.dp),
-        )
     }
 }
 
@@ -531,13 +503,13 @@ fun StopPill(onStop: () -> Unit, modifier: Modifier = Modifier) {
 }
 
 /**
- * Scrolls the reversed message list so the newest item (index 0) shows from its top: an answer taller than the
- * list would otherwise show only its end. A short answer is left where it is.
+ * Scrolls the reversed message list so item [index] (0 = the newest) shows from its top: an answer taller than the
+ * list would otherwise show only its end. A short one is left where it is.
  */
-private suspend fun revealNewestStart(state: LazyListState) {
+private suspend fun revealStart(state: LazyListState, index: Int) {
     val info = state.layoutInfo
-    val item = info.visibleItemsInfo.firstOrNull { it.index == 0 } ?: return
+    val item = info.visibleItemsInfo.firstOrNull { it.index == index } ?: return
     val viewport = info.viewportSize.height - info.beforeContentPadding - info.afterContentPadding
     if (viewport <= 0 || item.size <= viewport) return
-    state.scrollToItem(0, item.size - viewport)
+    state.scrollToItem(index, item.size - viewport)
 }

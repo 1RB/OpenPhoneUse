@@ -124,21 +124,24 @@ class OverlayManager(private val service: PhoneUseAccessibilityService) : Overla
         show()
     }
 
-    /** A failed attach leaves no windows behind so a later show can retry. */
-    fun show(conversationId: Long? = null) = onMain {
+    /**
+     * A failed attach leaves no windows behind so a later show can retry. The dock's unsent words go back to the one
+     * composer draft whatever [conversationId] the run is in (PanelDraft).
+     */
+    fun show(@Suppress("UNUSED_PARAMETER") conversationId: Long? = null) = onMain {
         if (shown || isClosed) return@onMain
         shown = true
         closing = false
         owner.resume()
         try {
-            addWindows(conversationId)
+            addWindows()
         } catch (e: RuntimeException) {
             hide()
             throw e
         }
     }
 
-    private fun addWindows(conversationId: Long?) {
+    private fun addWindows() {
         val live = livePanel
         val bp = fullScreenParams(touchable = true)
         val blockerView = View(service).apply { setOnTouchListener { _, event ->
@@ -173,7 +176,7 @@ class OverlayManager(private val service: PhoneUseAccessibilityService) : Overla
             softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
             title = "PhoneUse dock"
         }
-        val draft = PanelDraft(conversationId)
+        val draft = PanelDraft()
         panelDraft = draft
         val dockView = composeView {
             if (live != null) {

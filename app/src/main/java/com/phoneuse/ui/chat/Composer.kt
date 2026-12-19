@@ -28,7 +28,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -69,7 +68,6 @@ import com.phoneuse.ui.voice.rememberDraftVoiceInput
  */
 @Composable
 fun Composer(
-    conversationId: Long?,
     value: TextFieldValue,
     onValueChange: (TextFieldValue) -> Unit,
     onAppendSpeech: (String) -> Unit,
@@ -87,9 +85,8 @@ fun Composer(
     onSkydive: (() -> Unit)? = null,
 ) {
     val c = pu
-    val voice = key(conversationId) {
-        rememberDraftVoiceInput(onAppendSpeech, enabled = showMic)
-    }
+    // One draft for the one conversation: dictation keeps going when the hidden topic underneath changes.
+    val voice = rememberDraftVoiceInput(onAppendSpeech, enabled = showMic)
     val listening = voice.state.active
     // The agent on the screen listens along.
     val hearing by rememberUpdatedState(onHearing)

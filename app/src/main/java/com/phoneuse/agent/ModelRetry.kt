@@ -75,7 +75,8 @@ internal object ModelRetry {
             "모델 사용 한도에 도달했어요. 한도가 초기화된 뒤 다시 시도하거나 설정에서 모델이나 로그인 방식을 바꿔 주세요.",
         )
         e.status == 429 -> tr("The model is busy (rate limited). Please try again in a moment.", "모델 요청이 너무 많아요(속도 제한). 잠시 후 다시 시도해 주세요.")
-        contextOverflow(e) -> tr("This conversation got too long for the model. Please ask again in a little while.", "대화가 너무 길어져 모델이 처리할 수 없어요. 잠시 뒤 다시 요청해 주세요.")
+        // The chat sees this reply (overflowNotice) and starts the next message in a new topic.
+        contextOverflow(e) -> tr(OVERFLOW_EN, OVERFLOW_KO)
         e.failure == ModelFailure.NETWORK -> tr("Couldn't reach the model. Check your internet connection and try again.", "모델에 연결하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.")
         e.failure == ModelFailure.STREAM_ENDED -> tr("The model's answer was cut off. Please try again.", "모델 응답이 중간에 끊겼어요. 다시 시도해 주세요.")
         e.failure == ModelFailure.STOPPED_EARLY -> {
@@ -85,6 +86,12 @@ internal object ModelRetry {
         e.failure == ModelFailure.BAD_RESPONSE -> tr("The model's answer couldn't be read. Please try again.", "모델 응답을 읽지 못했어요. 다시 시도해 주세요.")
         else -> tr("Model call failed: ${e.message}", "모델 호출 실패: ${e.message}")
     }
+
+    private const val OVERFLOW_EN = "This conversation got long, so I'll pick up fresh from your next request. Please send it again."
+    private const val OVERFLOW_KO = "대화가 길어져서 다음 요청부터 새로 이어갈게요. 다시 보내 주세요."
+
+    /** Whether a stored reply is the context-overflow failure, in either language. */
+    fun overflowNotice(text: String): Boolean = text.trim().let { it == OVERFLOW_EN || it == OVERFLOW_KO }
 
     private val USAGE_CODES = setOf("usage_limit_reached", "usage_not_included", "insufficient_quota")
 }

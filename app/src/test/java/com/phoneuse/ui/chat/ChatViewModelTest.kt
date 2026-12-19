@@ -101,14 +101,19 @@ class ChatViewModelTest {
         assertFalse(vm.continueTopic(first))
         runner.finish("two")
         advanceUntilIdle()
-        assertFalse(vm.sendCardPrompt("old", first))
+        // A card of the earlier topic still works: its prompt goes to that topic, where the card's context is.
+        assertTrue(vm.sendCardPrompt("old card", first))
+        assertEquals(first to "old card", runner.sent.last())
+        assertEquals(first, vm.current.value)
+        assertEquals(ChatView.TIMELINE, vm.view.value)
+        runner.finish("ok")
+        advanceUntilIdle()
         assertTrue(vm.continueTopic(first))
-        assertFalse(vm.sendCardPrompt("wrong", second))
-        assertEquals(listOf("first","one"), vm.messages.value.map { it.text })
+        assertEquals(listOf("first","one","old card","ok"), vm.messages.value.map { it.text })
         vm.send("again")
         advanceUntilIdle()
         assertEquals(first, runner.sent.last().first)
-        assertEquals(listOf("first","one","second","two","again"), vm.timeline.value.messages.map { it.text })
+        assertEquals(listOf("first","one","second","two","old card","ok","again"), vm.timeline.value.messages.map { it.text })
         runner.finish("three")
         advanceUntilIdle()
         repo.delete(first)
@@ -124,6 +129,8 @@ class ChatViewModelTest {
         vm.showToday()
         assertEquals(ChatView.TODAY, vm.view.value)
         vm.select(id)
+        assertEquals("a topic opens in the one timeline", ChatView.TIMELINE, vm.view.value)
+        vm.select(id, detail = true)
         assertEquals(ChatView.TOPIC, vm.view.value)
         vm.showTimeline()
         assertEquals(id, vm.current.value)
@@ -194,7 +201,7 @@ class ChatViewModelTest {
         assertEquals(listOf<Pair<Long?, String>>(null to "루틴 만들어줘: 매일 8시에 날씨"), runner.sent)
         assertEquals(listOf(false), runner.fromCard)
         assertEquals(listOf(emptyList<Attachment>()), runner.attached)
-        assertTrue(vm.pending.value.isEmpty())
+        assertEquals("the composer keeps its photo", listOf(photo), vm.pending.value)
         vm.select(old)
         assertEquals(listOf(photo), vm.pending.value)
         // A run is going: refused, not steered.
@@ -249,8 +256,9 @@ class ChatViewModelTest {
         assertFalse(vm.send(""))
     }
 
+    /** One conversation, one composer: an import lands in the same draft whatever topic is underneath. */
     @Test
-    fun inFlightImportKeepsItsDraftWhenSwitchingConversations() = runTest(UnconfinedTestDispatcher()) {
+    fun inFlightImportLandsInTheOneDraftWhenTheTopicChanges() = runTest(UnconfinedTestDispatcher()) {
         val (repo, _, vm) = setup()
         val source = repo.createConversation("Source")
         val other = repo.createConversation("Other")
@@ -266,13 +274,13 @@ class ChatViewModelTest {
         imported.complete(listOf(file))
         import.join()
 
-        assertEquals(listOf(existing), vm.pending.value)
+        assertEquals(listOf(existing, file), vm.pending.value)
         vm.select(source)
-        assertEquals(listOf(file), vm.pending.value)
+        assertEquals(listOf(existing, file), vm.pending.value)
     }
 
     @Test
-    fun completedImportForDeletedConversationIsReturnedForCleanup() = runTest(UnconfinedTestDispatcher()) {
+    fun deletingTheShownTopicKeepsTheComposersAttachments() = runTest(UnconfinedTestDispatcher()) {
         val (repo, _, vm) = setup()
         val source = repo.createConversation("Source")
         vm.select(source)
@@ -281,12 +289,12 @@ class ChatViewModelTest {
         vm.delete(source)
         val files = listOf(Attachment.image("pdf-page.jpg"))
 
-        assertEquals(files, vm.attachTo(draft, files))
-        assertTrue(vm.pending.value.isEmpty())
+        assertTrue(vm.attachTo(draft, files).isEmpty())
+        assertEquals(files, vm.pending.value)
     }
 
     @Test
-    fun followUpsAndLateFileImportsMoveWithTheNewComposer() = runTest(UnconfinedTestDispatcher()) {
+    fun followUpsAndLateFileImportsStayInTheOneComposer() = runTest(UnconfinedTestDispatcher()) {
         val repo = InMemoryChatRepository()
         val runner = FakeRunner(repo, backgroundScope).apply { createsConversation = false }
         val moves = mutableListOf<Pair<Long?, Long>>()
@@ -303,13 +311,12 @@ class ChatViewModelTest {
         val other = repo.createConversation("Other")
         vm.select(other)
         assertTrue(vm.attachTo(draft, listOf(followUp)).isEmpty())
-        assertTrue(vm.pending.value.isEmpty())
-        vm.newChat()
-        assertTrue(vm.pending.value.isEmpty())
+        assertEquals(listOf(followUp), vm.pending.value)
         vm.select(id)
         assertEquals(listOf(followUp), vm.pending.value)
         runner.finish("Done")
         assertTrue(vm.send("Next"))
+        assertEquals(id, runner.sent.last().first)
         assertEquals(listOf(listOf(first), listOf(followUp)), runner.attached)
     }
 
@@ -322,7 +329,8 @@ class ChatViewModelTest {
         vm.attach(listOf(file))
         assertTrue(vm.startTyped("External prompt"))
         assertFalse(vm.moveDraftOnFollow)
-        assertTrue(vm.pending.value.isEmpty())
+        assertEquals(listOf(emptyList<Attachment>()), runner.attached)
+        assertEquals(listOf(file), vm.pending.value)
         vm.newChat()
         assertEquals(listOf(file), vm.pending.value)
     }
@@ -640,7 +648,7 @@ class ChatViewModelTest {
         repeat(201) { repo.addMessage(id,MessageRole.USER,"turn $it") }
         assertTrue(vm.continueTopic(id))
         assertEquals(40,vm.messages.value.size)
-        vm.select(id)
+        vm.select(id, detail = true)
         assertEquals(201,vm.messages.value.size)
         vm.showTimeline()
         assertEquals(40,vm.messages.value.size)
@@ -656,5 +664,122 @@ class ChatViewModelTest {
         assertEquals("result",vm.messages.value.single { it.cards.isNotEmpty() }.text)
         assertEquals("turn 90",vm.messages.value.last().text)
         assertTrue(vm.messages.value.size <= 41)
+    }
+
+    /** A routine ran (and took the composer along); the user's next message continues their own topic. */
+    @Test fun afterARoutineRunTheNextMessageGoesToTheUsersTopic() = runTest(UnconfinedTestDispatcher()) {
+        val repo = InMemoryChatRepository()
+        val runner = FakeRunner(repo, backgroundScope)
+        val routines = mutableSetOf<Long>()
+        val vm = ChatViewModel(repo, runner, backgroundScope, routineTopics = { routines })
+        assertTrue(vm.send("내 일"))
+        advanceUntilIdle()
+        val mine = vm.current.value!!
+        runner.finish("했어요")
+        advanceUntilIdle()
+
+        val routine = repo.createConversation("아침 날씨")
+        routines += routine
+        runner.running.value = true
+        runner.activeConversation.value = routine
+        repo.addMessage(routine, MessageRole.USER, "[루틴 '아침 날씨' · 8:00 · 매일]\n날씨 알려줘")
+        advanceUntilIdle()
+        assertEquals("the routine's run is followed", routine, vm.current.value)
+        assertTrue(vm.runningHere.value)
+        repo.addMessage(routine, MessageRole.ASSISTANT, "맑아요")
+        runner.running.value = false
+        advanceUntilIdle()
+        assertEquals("the composer goes back to the user's topic", mine, vm.current.value)
+
+        assertTrue(vm.send("이어서"))
+        advanceUntilIdle()
+        assertEquals(mine, runner.sent.last().first)
+    }
+
+    /** A run started elsewhere (Skydive, the side button, a notification reply) is never joined by typed text. */
+    @Test fun aRunStartedElsewhereIsNotJoinedByTheNextTypedMessage() = runTest(UnconfinedTestDispatcher()) {
+        val (repo, runner, vm) = setup()
+        val skydive = repo.createConversation("화면 보고 해줘")
+        runner.running.value = true
+        runner.activeConversation.value = skydive
+        repo.addMessage(skydive, MessageRole.USER, "화면 보고 해줘")
+        advanceUntilIdle()
+        assertEquals(skydive, vm.current.value)
+        // While it runs, typed text steers it: that run is the one on screen.
+        assertTrue(vm.send("왼쪽"))
+        assertEquals(listOf("왼쪽"), runner.steered)
+        repo.addMessage(skydive, MessageRole.ASSISTANT, "다 했어요")
+        runner.running.value = false
+        advanceUntilIdle()
+        assertNull("no topic of the user's own yet", vm.current.value)
+
+        assertTrue(vm.send("새 일"))
+        advanceUntilIdle()
+        assertEquals("a new topic, not the other run's", null, runner.sent.last().first)
+        val mine = vm.current.value!!
+        assertTrue(mine != skydive)
+        runner.finish("네")
+        advanceUntilIdle()
+        assertTrue(vm.send("또"))
+        assertEquals(mine, runner.sent.last().first)
+    }
+
+    /** Cold start: the newest topic that is not a routine's. */
+    @Test fun coldStartContinuesTheNewestNonRoutineTopic() = runTest(UnconfinedTestDispatcher()) {
+        val repo = InMemoryChatRepository()
+        val mine = repo.createConversation("mine")
+        repo.addMessage(mine, MessageRole.USER, "hi")
+        val routine = repo.createConversation("routine")
+        repo.addMessage(routine, MessageRole.ASSISTANT, "done")
+        val runner = FakeRunner(repo, backgroundScope)
+        val vm = ChatViewModel(repo, runner, backgroundScope, routineTopics = { setOf(routine) })
+        assertTrue(vm.send("next"))
+        assertEquals(mine, runner.sent.last().first)
+    }
+
+    /** The routines screen's sentence starts a new topic, and the next message follows up in it. */
+    @Test fun aFollowUpToTheRoutinesSentenceJoinsItsTopic() = runTest(UnconfinedTestDispatcher()) {
+        val (_, runner, vm) = setup()
+        vm.newChat()
+        assertTrue(vm.startTyped("루틴 만들어줘: 매일 8시에 날씨"))
+        advanceUntilIdle()
+        val made = vm.current.value!!
+        runner.finish("미리 보기예요")
+        advanceUntilIdle()
+        assertTrue(vm.send("7시로 바꿔줘"))
+        assertEquals(made, runner.sent.last().first)
+    }
+
+    /** Too long for the model: the next message starts a new topic instead of failing again. */
+    @Test fun afterAContextOverflowTheNextMessageStartsANewTopic() = runTest(UnconfinedTestDispatcher()) {
+        val (_, runner, vm) = setup()
+        assertTrue(vm.send("긴 대화"))
+        advanceUntilIdle()
+        val long = vm.current.value!!
+        val overflow = com.phoneuse.model.ModelException(400, "maximum context length exceeded", code = "context_length_exceeded")
+        runner.finish(com.phoneuse.agent.ModelRetry.message(overflow))
+        advanceUntilIdle()
+        assertTrue(vm.send("다시"))
+        advanceUntilIdle()
+        assertNull(runner.sent.last().first)
+        assertTrue(vm.current.value != long)
+    }
+
+    /** Photos waiting in the composer stay through a run elsewhere and go with the next message. */
+    @Test fun attachmentsSurviveARunThatTakesTheComposerAlong() = runTest(UnconfinedTestDispatcher()) {
+        val (repo, runner, vm) = setup()
+        val photo = Attachment.image("p.jpg")
+        vm.attach(listOf(photo))
+        val other = repo.createConversation("other")
+        runner.running.value = true
+        runner.activeConversation.value = other
+        advanceUntilIdle()
+        assertEquals(other, vm.current.value)
+        assertEquals(listOf(photo), vm.pending.value)
+        runner.running.value = false
+        advanceUntilIdle()
+        assertTrue(vm.send("이 사진"))
+        assertEquals(listOf(listOf(photo)), runner.attached)
+        assertTrue(vm.pending.value.isEmpty())
     }
 }

@@ -134,7 +134,8 @@ fun MessageList(
     titles: Map<Long, String> = emptyMap(),
     onContinue: ((Long) -> Unit)? = null,
     onOlder: (() -> Unit)? = null,
-    onCardPrompt: (String) -> Unit = {},
+    /** A card button that needs the agent: its text, sent to the card's own topic [owner]. */
+    onCardPrompt: (owner: Long, text: String) -> Unit = { _, _ -> },
     liveWebSearch: ReplyExtras = ReplyExtras.NONE,
     /** Ids of the memories that still exist (null until known); a "기억했어요" line whose memory is gone shows as undone. */
     memoryIds: Set<Long>? = null,
@@ -146,13 +147,17 @@ fun MessageList(
     topPadding: Dp = 12.dp,
 ) {
     val context = LocalContext.current
-    val onCardAction = key(current) { rememberCardActionRunner(onCardPrompt) }
-    val inactive: (CardAction) -> Unit = {
-        Toast.makeText(context, tr("This card has expired. Ask again to use it", "시간이 지난 카드예요. 다시 요청하면 쓸 수 있어요"), Toast.LENGTH_SHORT).show()
+    // Local actions (dial, directions, a link, copy, share, a permission) run from any card in the timeline. One that
+    // needs the agent goes to the topic of the card it came from, where that card's context is; a permission granted
+    // later (back from the system dialog) carries on in the topic of the card that asked for it.
+    var promptOwner by rememberSaveable { mutableStateOf<Long?>(null) }
+    val runCard = rememberCardActionRunner { text -> promptOwner?.let { onCardPrompt(it, text) } }
+    val actionsFor: (Long) -> (CardAction) -> Unit = remember(runCard) {
+        { owner -> { action -> promptOwner = owner; runCard(action) } }
     }
-    // Prompt buttons work only on the newest card of their kind (CardStaleness).
-    val superseded = remember(messages, current) {
-        com.phoneuse.cards.CardStaleness.superseded(messages.filter { it.conversationId == current })
+    // Prompt buttons work only on the newest card of their kind in their own topic (CardStaleness).
+    val superseded = remember(messages) {
+        messages.groupBy { it.conversationId }.values.flatMapTo(HashSet()) { com.phoneuse.cards.CardStaleness.superseded(it) }
     }
     val diagnosticControls = com.phoneuse.chat.diagnosticsEnabled(androidx.compose.ui.platform.LocalContext.current)
     val rows = remember(messages, live) { messageRows(messages, live) }
@@ -175,8 +180,11 @@ fun MessageList(
                         color = pu.textSub, fontSize = 12.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                     )
                 }
+                val routine = if (m?.role == MessageRole.USER && m.attachments.isEmpty()) RoutineRunLine.title(m.text) else null
                 if (m?.role == MessageRole.USER && m.attachments.isEmpty() && com.phoneuse.skydive.SkydiveStart.isStart(m.text)) {
                     SkydiveStartLine()
+                } else if (routine != null) {
+                    EventLine(RoutineRunLine.text(routine))
                 } else if (m?.role == MessageRole.USER) {
                     UserMessage(m)
                 } else {
@@ -188,7 +196,7 @@ fun MessageList(
                         if (steps.isNotEmpty()) panelState.SaveableStateProvider("steps") { StepsPanel(steps, live = m == null, diagnosticControls) }
                         if (diagnosticControls && m != null) RunExportButton(messages.filter { it.conversationId == m.conversationId }, m)
                         if (m == null) LiveAnswer(streaming, liveWebSearch)
-                        else AssistantMessage(m, if (m.conversationId == current) onCardAction else inactive, memoryIds, onForgetMemory, onOpenMemory, memoryTexts, onRestoreMemory, superseded)
+                        else AssistantMessage(m, actionsFor(m.conversationId), memoryIds, onForgetMemory, onOpenMemory, memoryTexts, onRestoreMemory, superseded)
                     }
                 }
             }
