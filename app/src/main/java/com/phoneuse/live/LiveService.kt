@@ -9,7 +9,6 @@ import android.widget.Toast
 import com.phoneuse.R
 import com.phoneuse.app.AppGraph
 import com.phoneuse.app.AuthMode
-import com.phoneuse.app.ScreenContent
 import com.phoneuse.i18n.tr
 import com.phoneuse.service.PhoneUseAccessibilityService
 import kotlinx.coroutines.*
@@ -69,13 +68,9 @@ class LiveService : Service() {
         try {
             val settings = AppGraph.settings
             val key = settings.providerKey(AuthMode.GEMINI).first()
-            check(key.isNotBlank() && settings.screenContent.first() == ScreenContent.ALL)
+            check(key.isNotBlank())
             launch {
                 while (available()) delay(200)
-                job?.cancel()
-            }
-            launch {
-                settings.screenContent.first { it != ScreenContent.ALL }
                 job?.cancel()
             }
             launch {

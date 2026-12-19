@@ -41,7 +41,6 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.SecureFlagPolicy
 import com.phoneuse.app.AppGraph
 import com.phoneuse.app.AuthMode
-import com.phoneuse.app.ScreenContent
 import com.phoneuse.i18n.tr
 import com.phoneuse.service.PhoneUseAccessibilityService
 import com.phoneuse.ui.theme.*
@@ -63,7 +62,6 @@ internal fun LiveDialog(close: () -> Unit) {
     val scope = rememberCoroutineScope()
     val settings = AppGraph.settings
     val hasKey by remember { settings.providerKey(AuthMode.GEMINI).map { it.isNotBlank() } }.collectAsState(null)
-    val content by settings.screenContent.collectAsState(null)
     val connected by PhoneUseAccessibilityService.connected.collectAsState()
     val busy by AppGraph.runner.running.collectAsState()
     var control by remember { mutableStateOf(false) }
@@ -108,13 +106,12 @@ internal fun LiveDialog(close: () -> Unit) {
                 when {
                     !connected -> PuButton(tr("Accessibility settings", "접근성 설정 열기"),
                         { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }, Modifier.fillMaxWidth())
-                    content == ScreenContent.TEXT_ONLY -> Text(tr("Allow screenshots in Settings to share the screen.", "설정에서 ‘모델에 보내는 화면 내용’에 스크린샷을 허용해 주세요."), color = pu.danger)
                     busy -> Text(tr("Finish the current task first.", "진행 중인 작업을 먼저 마쳐 주세요."), color = pu.textSub)
                     else -> PuButton(tr("Share & start", "공유하고 시작"), {
                         starting = true
                         if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) start()
                         else permission.launch(Manifest.permission.RECORD_AUDIO)
-                    }, Modifier.fillMaxWidth(), enabled = !starting && content == ScreenContent.ALL &&
+                    }, Modifier.fillMaxWidth(), enabled = !starting &&
                         (hasKey == true || (hasKey == false && key.isNotBlank())))
                 }
                 PuButton(tr("Cancel", "취소"), close, Modifier.fillMaxWidth(), kind = ButtonKind.OUTLINE)
