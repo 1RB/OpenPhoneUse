@@ -47,7 +47,7 @@ class MemoryLabelsTest {
     @Test fun subSaysWhereAndWhenAndWhenLastConfirmed() {
         assertEquals("직접 추가 · 오늘", MemoryLabels.sub(memory(1), today, zone))
         val fromChat = memory(2, created = LocalDate.of(2026, 10, 12), updated = today, conversationId = 7, origin = "엄마 생신", date = "11월 20일")
-        assertEquals("11월 20일 · ‘엄마 생신’ 대화 · 10.12 · 오늘 확인", MemoryLabels.sub(fromChat, today, zone))
+        assertEquals("11월 20일 · 대화에서 · 10.12 · 오늘 확인", MemoryLabels.sub(fromChat, today, zone))
         assertEquals("사람 · 대화에서 · 오늘", MemoryLabels.sub(memory(3, MemoryKind.PERSON, conversationId = 1), today, zone, withKind = true))
     }
 

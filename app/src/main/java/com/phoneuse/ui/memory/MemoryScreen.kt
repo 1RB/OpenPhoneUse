@@ -138,12 +138,9 @@ object MemoryLabels {
         }
     }
 
-    /** Where a memory came from: "직접 추가" or "‘엄마 생신 선물’ 대화" / "대화에서". */
-    fun source(m: Memory): String = when {
-        m.conversationId == null -> tr("Added by you", "직접 추가")
-        !m.origin.isNullOrBlank() -> tr("‘${m.origin}’ chat", "‘${m.origin}’ 대화")
-        else -> tr("From a chat", "대화에서")
-    }
+    /** Where a memory came from: "직접 추가" or "대화에서" (the hidden topics are never named). */
+    fun source(m: Memory): String =
+        if (m.conversationId == null) tr("Added by you", "직접 추가") else tr("From chat", "대화에서")
 
     /**
      * A row's one line under the text: its dates, where it came from and when, and when it was last confirmed if
