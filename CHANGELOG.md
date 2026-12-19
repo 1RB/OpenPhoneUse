@@ -4,11 +4,18 @@ All notable changes to OpenPhoneUse are listed here, newest first. The format fo
 
 ## [Unreleased]
 
+## [1.0.0-beta.1] - 2026-12-19
+
+A pre-release of 1.0.0 for testing and feedback. It brings together everything planned for 1.0.0 so far. Expect rough edges; please report them on GitHub.
+
+- **New design.** The app is built around the agent: a new theme, home, chat, cards, overlay and settings, with the agent's character at the centre of an empty chat.
+- **One conversation.** Chats share one timeline. The top of the chat says which topic you are continuing, and you can open a topic on its own or go back to all messages. Older messages load as you scroll.
+- **Gemini Live** (optional): talk to Gemini Live about the screen you are on. It can point at things, and, if you allow it, tap or type one step at a time after you approve each one. Each step says how risky it is, and a risky one is left to you.
 - **The agent taps what it sees.** With a model that takes images, the agent looks at the screenshot and touches that point, so it can use icons, maps, games and drawings the element list does not describe. Each model family gets coordinates in its own format (pixels for Claude and GPT, 0 to 1000 for Gemini; the same is assumed for Grok, Qwen and other servers). Before each touch the app checks that the same thing is still there.
-- **The model judges risk, not a word list.** Every action says what it will do, and one that does not is sent back instead of run. Opening your order history, a post office page or clearing a search no longer brings up a card. Money, security, and permanent or bulk deletion always ask. A setting change or a single deletion asks unless you asked for it. The "AI safety check" setting is gone, since the check is always on. Skydive still checks words on the screen.
+- **The model judges risk, not a word list.** Every action can say what it will do; one that says nothing counts as harmless. Opening your order history, a post office page or clearing a search no longer brings up a card. Money, security, and permanent or bulk deletion always ask. A setting change or a single deletion asks unless you asked for it. The "AI safety check" setting is gone, since the check is always on. Skydive also leaves the judgment to its model.
 - Saved routes from earlier versions are removed, because they do not say how risky each step is. The agent saves them again as it works.
 - **Removed:** everything around the chat that is not the agent. The home screen's Today tiles, shortcuts and suggestion cards, the notification summary screen, the daily summary, proactive help, background notification analysis and the home-screen widgets are gone. A new chat shows one line and the composer. What these features had saved on the phone, such as payments and parcels read from notifications, is deleted on update. You can still ask for a notification summary in chat; the model then reads the notifications for that request only.
-- **Skydive:** use OpenAI Skydive as a floating orb over your other apps, by voice or typing. See [docs/SKYDIVE.md](docs/SKYDIVE.md) for what it sends and its risks.
+- **Skydive:** use OpenAI Skydive as a floating orb over your other apps, by voice or typing. The session survives the phone turning or folding, it can double-tap, and its taps keep working after the phone has slept for a long time. See [docs/SKYDIVE.md](docs/SKYDIVE.md) for what it sends and its risks.
 
 ## [0.0.11-beta.3]
 
