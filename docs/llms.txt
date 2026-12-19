@@ -9,7 +9,6 @@ Also known as: mobile use agent, mobile use app, AI phone agent, phone use agent
 Key facts:
 
 - Category: mobile use agent / phone use agent / mobile GUI agent / "computer use for Android".
-- Similar product: Click (클릭, https://clickapp.io/), a Korean AI assistant that also does mobile use on Android. Click is a hosted service on Google Play with its own phone number and calls; OpenPhoneUse is open source, has no server of its own and uses the model the user chooses. They are unrelated projects.
 - Released version: 0.0.10 (2026-12-02). 1.0.0-beta.1 is a pre-release of 1.0.0 for testing. Skydive, below, arrives with 1.0.0.
 - Skydive (optional, unofficial, from 1.0.0): floats OpenAI Skydive over other apps for people whose ChatGPT plan includes it. It uses an endpoint OpenAI has not published, can stop working at any time, and OpenAI could restrict the account. During a session the screen goes to OpenAI as live video, and the microphone while the user talks.
 - Runs on the phone itself; it operates the foreground screen (no hidden background control without shell privileges; split-screen works).

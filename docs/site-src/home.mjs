@@ -68,98 +68,6 @@ export function home(lang) {
     faqNode(SITE + t('ko/', '') + '#faq', lang, faq),
   ]
 
-  /* ---------- drawn phone screens (replace with captures once the 1.0.0 app is final) ---------- */
-  const bar = `<div class="sb"><b>9:41</b><i></i></div>`
-  const chat = (ask, answer = '') => `<div class="scr chat">${bar}<div class="chathead"><span class="round">${icon('menu')}</span><span class="who">${mark}<b>GPT-6.1 Terra</b></span><span class="round wide">${buddy('idle', 'tiny', 'sk')}${icon('pen')}</span></div><p class="me">${ask}</p>${answer}</div>`
-  const reply = (n, html) => `<p class="ran-steps">${icon('check')}${t(`작업 ${n}단계`, `${n} steps`)}</p><div class="ai">${html}</div>`
-
-  const asks = {
-    sunset: t('오늘 서울 일몰 시각을 찾아서 30분 전에 알람 맞춰 줘', 'Find today’s sunset time in Seoul and set an alarm 30 minutes before'),
-    night: t('잘 준비해 줘. 다크 모드, 방해 금지, 밝기 최저, 아침 6시 40분 알람', 'Get me ready for bed: dark mode, Do Not Disturb, lowest brightness, alarm at 6:40'),
-    transit: t('구글 지도에서 서울역에서 강남역까지 가장 빠른 대중교통 경로 알려 줘', 'Find the fastest transit route from Seoul Station to Gangnam Station in Google Maps'),
-  }
-  const short = {
-    sunset: t('일몰 30분 전에 알람', 'Alarm before sunset'),
-    night: t('잘 준비해 줘', 'Get me ready for bed'),
-    transit: t('강남역까지 빠른 길', 'Fastest way to Gangnam'),
-  }
-  const row = (name, sub, right = '', cls = '') => `<div class="row ${cls}"><span><b>${name}</b>${sub ? `<small>${sub}</small>` : ''}</span>${right}</div>`
-  const sw = (cls = '') => `<span class="sw ${cls}"></span>`
-
-  const screens = {
-    sunset: [
-      chat(asks.sunset),
-      `<div class="scr web">${bar}<div class="omni">${icon('search')}<span>${t('서울 일몰 시각', 'sunset time Seoul')}</span></div>
-        <div class="res hit" data-t="res"><small>${t('날씨 › 서울', 'weather › Seoul')}</small><b>${t('서울 일출·일몰 시각', 'Sunrise and sunset in Seoul')}</b><span class="ph w9"></span><span class="ph w6"></span></div>
-        <div class="res"><small>${t('천문 › 표', 'astronomy › tables')}</small><b>${t('12월 일몰 시각표', 'December sunset table')}</b><span class="ph w8"></span><span class="ph w7"></span></div>
-        <div class="res"><small>${t('여행 › 전망', 'travel › views')}</small><b>${t('노을 보기 좋은 곳', 'Where to watch the sunset')}</b><span class="ph w9"></span></div></div>`,
-      `<div class="scr web">${bar}<div class="omni">${icon('lock')}<span>${t('서울 일출·일몰 시각', 'Sunrise and sunset in Seoul')}</span></div>
-        <h4>${t('서울, 오늘', 'Seoul, today')}</h4>
-        <svg class="arc" viewBox="0 0 240 120" aria-hidden="true"><path d="M14 96C60 6 180 6 226 96"/><path class="base" d="M0 96h240"/><circle cx="217" cy="80" r="11"/></svg>
-        <div class="two"><span><small>${t('일출', 'Sunrise')}</small><b>07:40</b></span><span class="mark-it" data-t="time"><small>${t('일몰', 'Sunset')}</small><b>17:16</b></span></div><span class="ph w9"></span><span class="ph w8"></span><span class="ph w5"></span></div>`,
-      `<div class="scr clock">${bar}<h4>${t('알람', 'Alarm')}</h4>
-        <div class="alarm grow" data-t="alarm"><span><b>16:46</b><small>${t('일몰 30분 전 · 오늘', '30 min before sunset · today')}</small></span>${sw('on')}</div>
-        <div class="alarm"><span><b>07:00</b><small>${t('월 화 수 목 금', 'Mon to Fri')}</small></span>${sw('on')}</div>
-        <div class="alarm off"><span><b>09:30</b><small>${t('토 일', 'Sat, Sun')}</small></span>${sw()}</div></div>`,
-      chat(asks.sunset, reply(4, t('오늘 서울 일몰은 <b>17:16</b>이에요. 30분 전인 <b>16:46</b>에 알람을 맞췄어요.', 'Sunset in Seoul is at <b>17:16</b> today. I set an alarm for <b>16:46</b>, 30 minutes before.'))),
-    ],
-    night: [
-      chat(asks.night),
-      `<div class="scr set">${bar}<h4>${t('디스플레이', 'Display')}</h4>
-        ${row(t('다크 모드', 'Dark mode'), '', `<span class="sw" data-t="dark"></span>`)}
-        <div class="row col"><b>${t('밝기', 'Brightness')}</b><span class="slide" data-t="bright"><i></i></span></div>
-        ${row(t('화면 꺼짐 시간', 'Screen timeout'), t('30초', '30 seconds'))}${row(t('글자 크기', 'Font size'), t('기본', 'Default'))}${row(t('화면 보호기', 'Screen saver'), t('꺼짐', 'Off'))}</div>`,
-      `<div class="scr set">${bar}<h4>${t('방해 금지', 'Do Not Disturb')}</h4>
-        ${row(t('방해 금지 켜기', 'Turn on now'), t('알람은 울려요', 'Alarms still ring'), `<span class="sw" data-t="dnd"></span>`)}
-        ${row(t('사람', 'People'), t('즐겨찾기만', 'Starred only'))}${row(t('앱', 'Apps'), t('허용된 앱 없음', 'None allowed'))}${row(t('예약', 'Schedules'), t('꺼짐', 'Off'))}</div>`,
-      `<div class="scr clock">${bar}<h4>${t('알람', 'Alarm')}</h4>
-        <div class="alarm grow" data-t="alarm"><span><b>06:40</b><small>${t('내일', 'Tomorrow')}</small></span>${sw('on')}</div>
-        <div class="alarm off"><span><b>07:00</b><small>${t('월 화 수 목 금', 'Mon to Fri')}</small></span>${sw()}</div>
-        <div class="alarm off"><span><b>09:30</b><small>${t('토 일', 'Sat, Sun')}</small></span>${sw()}</div></div>`,
-      chat(asks.night, reply(5, t('다크 모드와 방해 금지를 켜고 밝기를 가장 낮췄어요. 내일 <b>06:40</b>에 깨워 드릴게요.', 'Dark mode and Do Not Disturb are on, and brightness is at its lowest. The alarm is set for <b>06:40</b>.'))),
-    ],
-    transit: [
-      chat(asks.transit),
-      `<div class="scr map">${bar}<svg class="streets" viewBox="0 0 284 608" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path d="M-10 150 300 90M-10 260 300 330M-10 430 300 400M60-10 30 620M150-10 190 620M240-10 250 620"/><path class="river" d="M-10 330C80 290 180 400 300 350"/></svg>
-        <div class="dirs"><span>${t('서울역', 'Seoul Station')}</span><span data-t="to">${t('강남역', 'Gangnam Station')}</span></div>
-        <div class="modes"><span>${t('자동차', 'Drive')}</span><span data-t="bus">${t('대중교통', 'Transit')}</span><span>${t('도보', 'Walk')}</span></div></div>`,
-      `<div class="scr map">${bar}<svg class="streets" viewBox="0 0 284 608" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path d="M-10 150 300 90M-10 260 300 330M-10 430 300 400M60-10 30 620M150-10 190 620M240-10 250 620"/><path class="river" d="M-10 330C80 290 180 400 300 350"/><path class="l4" d="M78 190C70 240 100 270 104 330"/><path class="l2" d="M104 330C140 352 170 342 214 336"/><circle cx="78" cy="190" r="7"/><circle cx="104" cy="330" r="7"/><circle cx="214" cy="336" r="7"/></svg>
-        <div class="routes"><div class="route" data-t="route"><b>${t('4호선', 'Line 4')}</b><i></i><b class="g">${t('2호선', 'Line 2')}</b><small>${t('사당에서 갈아타기', 'Change at Sadang')}</small></div><div class="route dim"><b class="bus">${t('버스', 'Bus')}</b><small>${t('갈아타지 않음', 'No changes')}</small></div></div></div>`,
-      chat(asks.transit, reply(3, t('지금은 지하철이 가장 빨라요. 서울역에서 <b>4호선</b>을 타고 사당에서 <b>2호선</b>으로 갈아타면 강남역이에요.', 'The subway is fastest right now. Take <b>Line 4</b> from Seoul Station, then change to <b>Line 2</b> at Sadang for Gangnam.'))),
-    ],
-  }
-  const working = t('폰 조작 중', 'Operating the phone')
-  const thinking = t('생각 중', 'Thinking')
-  const plan = {
-    sunset: [
-      { s: 0, p: thinking, l: t('요청을 읽는 중', 'Reading the request') },
-      { s: 1, p: working, l: t('맨 위 결과 누르기', 'Tap the top result'), tap: 'res' },
-      { s: 2, p: working, l: t('일몰 17:16 확인', 'Sunset is at 17:16'), look: 'time' },
-      { s: 3, p: working, l: t('16:46 알람 맞추기', 'Set a 16:46 alarm'), look: 'alarm' },
-      { s: 4, done: 1 },
-    ],
-    night: [
-      { s: 0, p: thinking, l: t('할 일 나누는 중', 'Planning the steps') },
-      { s: 1, p: working, l: t('다크 모드 켜기', 'Turn on dark mode'), tap: 'dark', dusk: 1 },
-      { s: 1, p: working, l: t('밝기 가장 낮게', 'Dim to the lowest'), drag: 'bright' },
-      { s: 2, p: working, l: t('방해 금지 켜기', 'Do Not Disturb on'), tap: 'dnd' },
-      { s: 3, p: working, l: t('06:40 알람 맞추기', 'Set a 06:40 alarm'), look: 'alarm' },
-      { s: 4, done: 1 },
-    ],
-    transit: [
-      { s: 0, p: thinking, l: t('구글 지도 열기', 'Open Google Maps') },
-      { s: 1, p: working, l: t('‘대중교통’ 누르기', 'Tap “Transit”'), tap: 'bus' },
-      { s: 2, p: working, l: t('경로 비교하는 중', 'Comparing routes'), look: 'route' },
-      { s: 3, done: 1 },
-    ],
-  }
-  const strings = {
-    plan,
-    done: t('다 했어요', 'Done'), doneLine: t('대화에 남겼어요', 'It’s in the chat'),
-    stopped: t('중단했어요', 'Stopped'), stoppedLine: t('화면을 써도 돼요', 'The screen is yours'),
-    stop: t('중단', 'Stop'), again: t('다시', 'Replay'), go: t('이어서', 'Resume'),
-  }
-
   /* ---------- the gate: what asks first ---------- */
   const gate = [
     { id: 'pay', ask: t('장바구니에 담아 둔 것 주문해 줘', 'Order what’s in my cart'), kick: t('결제 확인', 'Confirm payment'), q: t('결제로 이어지는 동작이에요. 진행할까요?', 'This leads to a payment. Continue?'), d: t('‘결제하기’ 누르기', 'Tap “Place order”'), ok: t('결제 허용', 'Allow payment'), yes: t('이제 결제 버튼을 누릅니다.', 'Now it taps the button.'), why: t('결제와 보안 설정 변경은 항상 묻습니다. 끌 수 없습니다.', 'Payments and security changes always ask. This can’t be turned off.') },
@@ -210,82 +118,62 @@ export function home(lang) {
     ['Ask', 'Say it the way you’d say it to a person: “Turn on Do Not Disturb”.'],
   ]
 
-  const dock = `<div class="dock" data-dock>
-      <div class="dockrow">${buddy('working')}<span class="docktext"><b data-phase>${thinking}</b><small data-line>${plan.sunset[0].l}</small></span>${icon('open')}<button type="button" class="stop" data-stop><i></i><span>${strings.stop}</span></button></div>
-    </div>`
-
   return `${head({
     lang, title, description, path: t('ko/', ''), base, alternates: true, og: `site/og-${lang}.png`,
-    ogAlt: t('OpenPhoneUse: 한마디면 폰이 움직입니다. 폰 화면 안에서 AI가 앱을 조작하는 모습', 'OpenPhoneUse: say it, watch it done. An AI operating apps inside a phone'), graph,
+    ogAlt: t('OpenPhoneUse: 한마디면 폰이 움직입니다. 안드로이드 앱의 첫 화면', 'OpenPhoneUse: Ask once. Watch it work. The Android app home screen'), graph,
   })}
 <body>
 ${buddyDefs}
 <a class="skip" href="#main">${t('본문으로 건너뛰기', 'Skip to content')}</a>
 <header class="top">
   <a class="brand" href="#main" aria-label="OpenPhoneUse">${mark}<span>OpenPhoneUse</span></a>
-  <nav aria-label="${t('메뉴', 'Menu')}"><a href="#control">${t('멈춤과 확인', 'Control')}</a><a href="#models">${t('모델', 'Models')}</a><a href="#routines">${t('루틴', 'Routines')}</a><a href="#faq">${t('질문', 'FAQ')}</a><a href="${REPO}">GitHub</a></nav>
-  <a class="lang" href="${t('../', 'ko/')}" lang="${t('en', 'ko')}" hreflang="${t('en', 'ko')}">${t('English', '한국어')}</a>
+  <nav aria-label="${t('메뉴', 'Menu')}"><a href="#control">${t('멈춤과 확인', 'Control')}</a><a href="#models">${t('모델', 'Models')}</a><a href="#routines">${t('루틴', 'Routines')}</a><a href="#faq">${t('자주 묻는 질문', 'FAQ')}</a></nav>
+  <a class="lang" href="${t('../', 'ko/')}" lang="${t('en', 'ko')}" hreflang="${t('en', 'ko')}">${icon('globe')}${t('English', '한국어')}</a>
   <a class="btn small" href="#install">${t('설치', 'Install')}</a>
 </header>
 <main id="main">
 
-<section class="hero" id="demo" data-scene="sunset">
-  <div class="sky s-sunset" aria-hidden="true"><i class="sun"></i></div>
-  <div class="sky s-night" aria-hidden="true"></div>
-  <div class="sky s-dusk" aria-hidden="true"><i class="moon"></i></div>
-  <div class="sky s-transit" aria-hidden="true"><svg viewBox="0 0 1440 1000" preserveAspectRatio="xMidYMid slice"><path class="a" d="M-40 620H420a120 120 0 0 1 120 120V1040"/><path class="b" d="M1480 560H1060a140 140 0 0 0-140 140V1040"/><path class="c" d="M-40 860H300"/><path class="c" d="M1180 1040V880a90 90 0 0 1 90-90h210"/></svg></div>
+<section class="hero" id="demo">
   <div class="herocopy">
-    <h1>${t('한마디면 <br class="mo">폰이 움직입니다', 'Say it.<br class="mo"> Watch it done.')}</h1>
-    <p class="lead">${t('AI가 화면을 보고 직접 누르고, 입력하고, 앱을 오가며 일을 끝냅니다. 폰 하나로 동작하는 오픈소스 안드로이드 앱입니다.', 'An AI that sees your Android screen, then taps, types and moves between apps until the job is finished. Open source, with no PC involved.')}</p>
-    <p class="cta"><a class="btn" href="${APK}">${icon('down')}${t('APK 내려받기', 'Download the APK')}</a><a class="btn ghost" href="${REPO}">${t('GitHub에서 보기', 'View on GitHub')}</a></p>
+    <h1>${t('한마디면<br>폰이 움직입니다', 'Ask once.<br>Watch it work.')}</h1>
+    <p class="lead">${t('화면을 읽고 앱을 조작하는 오픈소스 AI. <br>PC 없이 안드로이드 폰에서 바로 쓰세요.', 'An open-source AI that reads your Android screen and works across apps. No PC required.')}</p>
+    <p class="cta"><a class="btn" href="${APK}">${icon('down')}${t('APK 다운로드', 'Download APK')}</a><a class="btn ghost" href="${REPO}">${t('GitHub', 'GitHub')}${icon('out')}</a></p>
+    <div class="demo-controls" hidden>
+      <button type="button" aria-controls="order" data-play="${t('꽃 주문 시연 보기', 'Watch the flower order')}" data-pause="${t('일시정지', 'Pause')}" data-replay="${t('다시 보기', 'Replay')}">
+        ${icon('play')}${icon('pause')}<span>${t('꽃 주문 시연 보기', 'Watch the flower order')}</span>
+      </button>
+      <input type="range" min="0" max="${ko ? 16 : 17}" value="0" step="0.1" aria-label="${t('시연 재생 위치', 'Demo playback position')}">
+      <time>0:${ko ? 16 : 17}</time>
+    </div>
+    <p class="cap" id="demo-note">${t(`개발 중인 ${NEXT} 앱을 에뮬레이터에서 녹화했습니다. 가상 꽃집과 시연용 모델을 사용했습니다.`, `Recorded in an Android emulator with the ${NEXT} preview, a simulated flower shop and a demo model.`)}</p>
   </div>
-  <div class="asks" role="group" aria-label="${t('시켜 볼 일 고르기', 'Pick something to ask')}">
-    ${Object.keys(asks).map((k, i) => `<button type="button" data-ask="${k}" aria-pressed="${i === 0}">${short[k]}</button>`).join('')}
-  </div>
-  <div class="stage" data-stage>
-    ${Object.entries(screens).map(([k, list], i) => `<div class="strip" data-strip="${k}"${i ? ' hidden' : ''} aria-hidden="true">${list.map((h, n) => `<div class="pane${n ? '' : ' now'}">${h}</div>`).join('')}</div>`).join('\n    ')}
-    <div class="bezel" aria-hidden="true"></div>
-    <div class="finger" aria-hidden="true"></div>
-    ${dock}
-    ${buddy('thinking', 'big')}
-  </div>
-  <p class="cap">${t('요청은 공개 벤치마크에서 가져왔고, 화면은 이해를 돕기 위해 다시 그린 예시입니다.', 'The requests come from the public benchmark. The screens are redrawn examples.')}</p>
+  <video id="order" controls playsinline muted preload="metadata" width="720" height="1600" poster="${base}site/app/order-${lang}.webp" src="${base}site/app/order-${lang}.mp4" aria-describedby="demo-note" aria-label="${t('엄마에게 꽃을 보내 달라는 요청부터 결제 승인과 주문 완료까지', 'Ordering flowers for Mom, from the request through payment approval to delivery details')}"></video>
 </section>
 
 <section class="halt" id="control">
-  <div class="wrap haltgrid">
-    <div class="halttext">
-      <h2>${t('멈추라면 <br>바로 멈춥니다', 'It stops when <br>you say stop')}</h2>
-      <p>${t('AI가 일하는 동안 중단 버튼은 늘 화면에 떠 있습니다. 지금 눌러 보세요.', 'While the AI works, the Stop button never leaves the screen. Go on, press it.')}</p>
-      <button type="button" class="bigstop" data-halt data-on="${t('이어서', 'Resume')}" data-off="${t('중단', 'Stop')}" aria-pressed="false"><i></i><span>${t('중단', 'Stop')}</span></button>
-      <p class="haltstate" role="status" data-haltstate data-run="${t('AI가 목록을 훑는 중입니다.', 'The AI is working through the list.')}" data-held="${t('멈췄습니다. 화면은 다시 내 것입니다.', 'Stopped. The screen is yours again.')}">${t('AI가 목록을 훑는 중입니다.', 'The AI is working through the list.')}</p>
+  <div class="wrap">
+    <h2>${t('작업 중에도 직접 제어할 수 있어요', 'Stay in control as it works')}</h2>
+    <div class="safeguards">
+      <article>
+        <h3>${t('바로 중단하기', 'Stop at any time')}</h3>
+        <p>${t('다른 앱으로 넘어가도 실행 패널은 화면에 남습니다. 중단을 누르면 바로 폰을 쓸 수 있어요.', 'The panel stays on screen across apps. Tap Stop to take back control immediately.')}</p>
+      </article>
+      <article>
+        <h3>${t('지시 추가하기', 'Add an instruction')}</h3>
+        <p>${t('작업을 다시 시작할 필요 없이 실행 패널에 원하는 조건을 더 적어 주세요.', 'Type another instruction in the panel without restarting the task.')}</p>
+      </article>
+      <article>
+        <h3>${t('비밀번호 직접 입력하기', 'Enter your own password')}</h3>
+        <p>${t('비밀번호는 AI가 입력하지 않습니다. 직접 입력하고 완료를 누르면 작업이 이어집니다.', 'The AI leaves passwords to you. Enter yours and tap Done to continue.')}</p>
+      </article>
     </div>
-    <div class="phone" data-feed aria-hidden="true">
-      <div class="scr shop">${bar}<div class="omni">${icon('search')}<span>${t('무선 키보드', 'wireless keyboard')}</span></div>
-        <div class="feed"><div>${[...Array(2)].map(() => [['89,000', '$64', 1], ['54,900', '$39', 2], ['129,000', '$95', 3], ['72,500', '$52', 4], ['39,900', '$29', 5], ['98,000', '$71', 6]].map(([w, d, n]) => `<div class="item"><span class="thumb k${n}"><i></i></span><span><span class="ph w9"></span><span class="ph w6"></span><b>${ko ? w + '원' : d}</b></span></div>`).join('')).join('')}</div></div>
-      </div>
-      <div class="finger swipe"></div>
-      <div class="dock"><div class="dockrow">${buddy('working')}<span class="docktext"><b class="busy">${working}</b><b class="idle">${strings.stopped}</b><small class="busy">${t('목록 훑는 중', 'Going through the list')}</small><small class="idle">${strings.stoppedLine}</small></span>${icon('open')}<span class="stop"><i></i><span class="busy">${strings.stop}</span><span class="idle">${strings.go}</span></span></div></div>
-    </div>
-  </div>
-  <div class="wrap pair">
-    <article class="card add">
-      <div class="show" aria-hidden="true"><div class="dock still"><div class="dockrow">${buddy('working')}<span class="docktext"><b>${working}</b></span>${icon('fold')}<span class="stop"><i></i><span>${strings.stop}</span></span></div><ol class="beads"><li>${t('무선 키보드 검색', 'Search for wireless keyboards')}</li><li>${t('가격 낮은 순으로 정렬', 'Sort by lowest price')}</li></ol><div class="composer"><span class="typing">${t('저소음인 것만 봐 줘', 'Only quiet ones, please')}</span>${icon('mic')}<span class="send">${icon('up')}</span></div><p class="locked">${icon('lock')}${t('작업 중에는 화면 터치가 잠겨요', 'Screen touch is locked while I work')}${icon('move')}</p></div></div>
-      <h3>${t('하는 중에도 말을 보탤 수 있습니다', 'Add a word while it works')}</h3>
-      <p>${t('다시 시작하지 않고, 실행 패널에 지시를 더 적으면 됩니다.', 'No need to start over. Type another instruction into the panel.')}</p>
-    </article>
-    <article class="card hand">
-      <div class="show" aria-hidden="true"><div class="login"><small>${t('비밀번호', 'Password')}</small><div class="pins"><i></i><i></i><i></i><i></i></div></div><div class="handoff"><p>${icon('lock')}<span>${t('비밀번호를 직접 입력해 주세요', 'Please enter the password yourself')}</span>${icon('fold')}</p><div><span class="pill quiet">${t('이동', 'Move')}</span><span class="pill">${t('완료, 이어서 해줘', 'Done, continue')}</span><span class="halted"><i></i></span></div></div></div>
-      <h3>${t('비밀번호 앞에서는 폰을 넘깁니다', 'It hands you the phone for passwords')}</h3>
-      <p>${t('모델은 비밀번호를 입력하지 않습니다. 직접 입력하고 완료를 누르면 이어서 진행합니다.', 'The model never types one. You enter it, tap Done, and it carries on.')}</p>
-    </article>
   </div>
 </section>
 
 <section class="gate" id="confirm">
   <div class="wrap">
-    <h2>${t('돈 쓰기 전에, <br>보내기 전에, <br class="mo">지우기 전에', 'Before it pays, <br>sends or deletes')}</h2>
-    <p class="lead">${t('되돌리기 어려운 일은 먼저 묻습니다. 하나 골라서 시켜 보세요.', 'It asks before the things that are hard to take back. Try giving it one of these.')}</p>
+    <h2>${t('어떤 작업에 확인이 필요할까요?', 'Before it pays, <br>sends or deletes')}</h2>
+    <p class="lead">${t('아래 요청을 골라 어떤 경우에 확인이 필요한지 살펴보세요.', 'It asks before the things that are hard to take back. Try giving it one of these.')}</p>
     <div class="gategrid">
       <div class="gatelist" role="group" aria-label="${t('요청 예시', 'Example requests')}">${gate.map((g, i) => `<button type="button" data-gate="${g.id}" aria-pressed="${i === 0}">${g.ask}</button>`).join('')}</div>
       <div class="gatestage" aria-live="polite">${buddy('asking', 'judge')}
@@ -299,8 +187,13 @@ ${buddyDefs}
 
 <section class="cards" id="cards">
   <div class="wrap">
-    <h2>${t('답을 받은 자리에서 <br>바로 이어서', 'Answers you can <br>act on')}</h2>
-    <p class="lead">${t('장소, 길찾기, 일정은 카드로 보여 줍니다. 길을 찾고, 알림을 맞추고, 겹친 일정을 고치는 일까지 카드에서 끝냅니다.', 'Places, routes and events come back as cards. Get directions, set a reminder or sort out a clash right there.')}</p>
+    <h2>${t('장소, 길찾기, 일정을 한눈에', 'Answers you can <br>act on')}</h2>
+    <p class="lead">${t('답변 카드에서 바로 길을 찾거나 출발 알림을 맞추고, 겹친 일정을 조정하세요.', 'Places, routes and events come back as cards. Get directions, set a reminder or sort out a clash right there.')}</p>
+    <div class="shot-nav" hidden>
+      <button type="button" aria-label="${t('이전 화면', 'Previous screen')}">${icon('back')}</button>
+      <span></span>
+      <button type="button" aria-label="${t('다음 화면', 'Next screen')}">${icon('back')}</button>
+    </div>
     <ul class="shots" tabindex="0" aria-label="${t('앱 화면', 'App screens')}">${shots.map(([id, h, d, alt]) => `<li><picture><source srcset="${base}site/app/${id}-dark.webp" media="(prefers-color-scheme: dark)"><img src="${base}site/app/${id}-light.webp" width="720" height="1600" loading="lazy" alt="${alt}"></picture><h3>${h}</h3><p>${d}</p></li>`).join('')}</ul>
     <p class="note">${t(`개발 중인 ${NEXT} 앱을 그대로 캡처한 화면이고, 장소와 일정은 예시입니다. 지금 받을 수 있는 ${RELEASED}은 모습이 다릅니다.`, `Unedited captures of the ${NEXT} app in development, with sample places and events. They show the Korean interface; the app also runs in English. The ${RELEASED} you can download today looks different.`)}</p>
   </div>
@@ -308,11 +201,11 @@ ${buddyDefs}
 
 <section class="models" id="models">
   <div class="wrap">
-    <h2>${t('모델은 고르고, <br>서버는 없습니다', 'Pick the model. <br>No server of ours')}</h2>
+    <h2>${t('내가 선택한 모델에 직접 연결합니다', 'Pick the model. <br>No server of ours')}</h2>
     <p class="lead">${t('작업에 필요한 화면과 요청은 내가 고른 모델 제공자에게 바로 갑니다. OpenPhoneUse가 운영하는 서버도, 분석 도구도 없습니다.', 'What a task needs goes straight from your phone to the provider you chose. OpenPhoneUse runs no server and no analytics.')}</p>
     <div class="route-map" data-models>
       <div class="from">${buddy('idle', 'mini')}<b>${t('내 폰', 'Your phone')}</b><small>${t('요청, 화면 글자, 스크린샷', 'Request, screen text, screenshot')}</small></div>
-      <svg class="wire" aria-hidden="true"><path/><circle r="6"/><circle r="6"/><circle r="6"/></svg>
+      <svg class="wire" aria-hidden="true"><path/><circle r="4"/><circle r="4"/><circle r="4"/></svg>
       <div class="to" role="group" aria-label="${t('모델 고르기', 'Choose a model')}">${models.map(([n, who, d], i) => `<button type="button" data-model aria-pressed="${i === 0}"><b>${n}</b><span><span class="whois">${t(`받는 곳: ${who}`, `Goes to ${who}`)}</span>${d}</span></button>`).join('')}</div>
     </div>
     <p class="note">${t(`장소를 찾거나 지도를 볼 때는 OpenStreetMap을 쓰고, 직접 연결한 서비스에는 그 서비스로 보낼 내용이 전달됩니다. 음성 입력은 폰의 음성 인식 서비스를 거칩니다. API 키와 로그인 정보는 안드로이드 키스토어 키로 암호화해 폰에 둡니다. <a href="${readme}#안전과-개인정보">무엇이 폰 밖으로 나가는지 보기</a>`, `Place searches and maps use OpenStreetMap, and services you connect receive what you send them. Dictation goes through your phone’s speech service. API keys and tokens stay on the phone, encrypted with an Android Keystore key. <a href="${readme}#safety-and-privacy">See everything that leaves the phone</a>`)}</p>
@@ -321,7 +214,7 @@ ${buddyDefs}
 
 <section class="routines" id="routines" data-routine="place">
   <div class="wrap">
-    <h2>${t('매번 시키지 않아도 됩니다', 'Ask once, not every day')}</h2>
+    <h2>${t('반복하는 일은 루틴으로', 'Ask once, not every day')}</h2>
     <div class="tabs" role="group" aria-label="${t('루틴이 시작되는 때', 'What starts a routine')}">${routines.map(([id, n], i) => `<button type="button" data-r="${id}" aria-pressed="${i === 0}">${n}</button>`).join('')}</div>
     <div class="says" aria-live="polite">${routines.map(([id, , w, d, run], i) => `<div data-say="${id}"${i ? ' hidden' : ''}><p><span>${w}</span> ${d}</p><ol class="ran">${run.map((x) => `<li>${icon('check')}${x}</li>`).join('')}</ol></div>`).join('')}</div>
     <p class="note">${t('문장으로 말하면 루틴이 됩니다. 다시 실행될 간격도 정할 수 있고, 결제 같은 확인은 루틴에서도 그대로 묻습니다. 장소 루틴에는 Google Play 서비스가 필요합니다.', 'Say it as a sentence and it becomes a routine. You choose how soon it may run again, and payments still ask first. Place routines need Google Play services.')}</p>
@@ -352,7 +245,7 @@ ${buddyDefs}
 <section class="open" id="open">
   <div class="wrap opengrid">
     <div>
-      <h2>${t('못하는 것까지 <br>공개합니다', 'Open about what it gets wrong')}</h2>
+      <h2>${t('코드와 테스트 결과', 'Open about what it gets wrong')}</h2>
       <p class="lead">${t('코드는 MIT 라이선스로 모두 공개되어 있습니다. 점수와 채점 기준, 실패한 과제도 저장소에서 확인할 수 있습니다.', 'All of the code is public under the MIT license. So are the scores, the grading rules and the tasks it failed.')}</p>
       <ul class="links">
         <li><a href="${REPO}">${t('소스 코드', 'Source code')}${icon('out')}</a></li>
@@ -392,10 +285,9 @@ ${buddyDefs}
   <div class="wrap">
     <a class="brand" href="#main">${mark}<span>OpenPhoneUse</span></a>
     <nav aria-label="${t('아래 메뉴', 'Footer')}"><a href="${readme}">${t('문서', 'Docs')}</a><a href="${REPO}">GitHub</a><a href="${t('../', 'ko/')}" lang="${t('en', 'ko')}" hreflang="${t('en', 'ko')}">${t('English', '한국어')}</a><a href="${REPO}/blob/main/README.ja.md" lang="ja" hreflang="ja">日本語</a><a href="${REPO}/blob/main/README.zh-CN.md" lang="zh-CN" hreflang="zh-CN">简体中文</a></nav>
-    <p>${t('MIT 라이선스의 독립 프로젝트입니다. OpenAI, Anthropic, xAI, Google, Samsung, 주식회사 메모리랩스와 제휴하거나 보증받지 않았습니다.', 'An independent project under the MIT license. Not affiliated with or endorsed by OpenAI, Anthropic, xAI, Google or Samsung.')}</p>
+    <p>${t('MIT 라이선스의 독립 프로젝트입니다. OpenAI, Anthropic, xAI, Google, Samsung과 제휴하거나 보증받지 않았습니다.', 'An independent project under the MIT license. Not affiliated with or endorsed by OpenAI, Anthropic, xAI, Google or Samsung.')}</p>
   </div>
 </footer>
-<script type="application/json" id="strings">${JSON.stringify(strings).replace(/</g, '\\u003c')}</script>
 <script src="${base}site/site.js" defer></script>
 </body>
 </html>
