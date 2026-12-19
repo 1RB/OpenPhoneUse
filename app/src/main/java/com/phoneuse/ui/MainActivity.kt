@@ -315,6 +315,11 @@ private fun AppRoot(
             // One composer draft for the one conversation the user sees.
             onDraftMoved = { _, _ -> },
             onDeleted = { ConversationDrafts.forget(it) },
+            // Shared with the side-button sheet, so both continue the user's own topic.
+            topics = com.phoneuse.ui.chat.UserTopics.shared,
+            routineTopics = {
+                com.phoneuse.routine.RoutineSystem.get(context).store.routines.value.mapNotNullTo(HashSet()) { it.conversationId }
+            },
         )
     }
 
@@ -328,7 +333,8 @@ private fun AppRoot(
     LaunchedEffect(vm) {
         val restore = savedCurrent
         when {
-            restore != null -> vm.select(restore, savedView == ChatView.TOPIC)
+            // A topic is never shown alone: a saved single-topic view comes back as the one timeline.
+            restore != null -> vm.select(restore)
             savedFollowing -> vm.resumeFollowing(savedStale, savedMoveDraft)
             savedView == ChatView.TODAY -> vm.showToday()
         }
@@ -372,6 +378,7 @@ private fun AppRoot(
     val chatPaneState = remember(vm) { ChatPaneState() }
     LaunchedEffect(openRequest) {
         val request = openRequest ?: return@LaunchedEffect
+        // In place in the one timeline, never a single-topic view the user cannot leave.
         vm.select(request.id)
         if (request.reveal) chatPaneState.reveal = request.id
         screen = Screen.CHAT
@@ -639,7 +646,9 @@ private fun AppRoot(
                             started
                         },
                         onOpenConversation = { id ->
+                            // Scrolled to in the one timeline, not shown alone.
                             vm.select(id)
+                            chatPaneState.reveal = id
                             screen = Screen.CHAT
                         },
                         resumeTick = resumeTick,

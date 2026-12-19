@@ -3,15 +3,19 @@ package com.phoneuse.assist
 import com.phoneuse.i18n.tr
 import com.phoneuse.app.AssistAction
 import com.phoneuse.chat.Conversation
+import com.phoneuse.ui.chat.TopicChoice
+import com.phoneuse.ui.chat.UserTopics
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** The conversation the sheet's "이어서" chip offers: the most recently updated one, or null when there is none. */
-fun recentConversation(conversations: List<Conversation>): Conversation? = conversations.maxByOrNull { it.updatedAt }
-
-/** Where a sheet message goes: the chip's conversation when the chip is selected, otherwise a new one (null). */
-fun targetConversation(chipSelected: Boolean, recent: Conversation?): Long? = if (chipSelected) recent?.id else null
+/**
+ * Where a sheet message goes: the same hidden topic the app's composer would continue ([TopicChoice] with the user's
+ * own last topic first; routines' topics and those of runs the user did not send never), or a new one (null).
+ * Topics are never shown, so the sheet has no choice of its own to offer.
+ */
+fun assistTarget(conversations: List<Conversation>, now: Long, topics: UserTopics, routineTopics: Set<Long>): Long? =
+    TopicChoice.target(null, conversations, now, topics.last, routineTopics + topics.others())
 
 /** Why an ASSIST run cannot start now, or null when it can: the overlay needs the accessibility service, and one run at a time. */
 fun assistBlocker(serviceReady: Boolean, running: Boolean): String? = when {

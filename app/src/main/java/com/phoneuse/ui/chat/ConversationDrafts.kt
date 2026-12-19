@@ -57,16 +57,19 @@ internal object ConversationDrafts {
     }
 }
 
-/** The floating panel starts empty on every run. Only words left unsent are handed back to its chat. */
-internal class PanelDraft(conversationId: Long?) {
-    private val chat = conversationId?.let { ConversationDrafts.state(it) }
+/**
+ * The floating panel starts empty on every run. Only words left unsent are handed back to the chat: the one
+ * conversation the user sees has one composer draft (the null-keyed one), whatever hidden topic the run is in.
+ */
+internal class PanelDraft {
+    private val chat = ConversationDrafts.state(null)
     private var closed = false
     var value by mutableStateOf(TextFieldValue())
 
     fun appendSpeech(words: String) {
         if (closed) {
             // The speech result may have been posted to the main thread just before the panel closed.
-            if (chat != null) chat.value = chat.value.appendSpeech(words)
+            chat.value = chat.value.appendSpeech(words)
         } else {
             value = value.appendSpeech(words)
         }
@@ -81,7 +84,7 @@ internal class PanelDraft(conversationId: Long?) {
     fun close() {
         if (closed) return
         closed = true
-        if (chat != null && value.text.isNotBlank()) {
+        if (value.text.isNotBlank()) {
             chat.value = if (chat.value.text.isEmpty()) value else chat.value.appendText(value.text)
         }
     }

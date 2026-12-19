@@ -52,6 +52,11 @@ private class FakeSession : LiveSession {
         report()
     }
 
+    fun cannot(step: String) {
+        steps += PhoneActionStep(steps.size + 1, "mark", step, "unsupported")
+        report()
+    }
+
     fun says(reply: String) {
         replies += reply
         report()
@@ -140,6 +145,25 @@ class SkydiveChatTest {
         s.session.finish("끝")
         advanceUntilIdle()
         assertEquals(listOf("첫 번째", "하나", "두 번째", "둘"), s.stored().map { it.text })
+        assertEquals(listOf(listOf("a"), listOf("b")), s.stored().filter { it.role == MessageRole.ASSISTANT }.map { m -> m.steps.map { it.text } })
+    }
+
+    /** An unsupported input is left out of the stored steps, but still counted, so it never shifts later ones. */
+    @Test
+    fun unsupportedStepsBeforeAnInstructionDoNotRepeatAfterIt() = runTest(UnconfinedTestDispatcher()) {
+        val s = Setup(this)
+        s.start("첫 번째")
+        s.session.cannot("mark")
+        s.session.does("a")
+        s.session.says("하나")
+        assertTrue(s.vm.send("두 번째"))
+        advanceUntilIdle()
+        assertTrue(s.vm.liveSteps.value.isEmpty())
+        s.session.does("b")
+        advanceUntilIdle()
+        assertEquals(listOf("b"), s.vm.liveSteps.value.map { it.text })
+        s.session.finish("끝")
+        advanceUntilIdle()
         assertEquals(listOf(listOf("a"), listOf("b")), s.stored().filter { it.role == MessageRole.ASSISTANT }.map { m -> m.steps.map { it.text } })
     }
 

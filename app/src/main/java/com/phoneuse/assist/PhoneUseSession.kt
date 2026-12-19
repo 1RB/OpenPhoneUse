@@ -103,7 +103,6 @@ import com.phoneuse.app.Source
 import com.phoneuse.app.ThemeMode
 import com.phoneuse.app.dictationWaitNow
 import com.phoneuse.app.voiceLanguageNow
-import com.phoneuse.chat.Conversation
 import com.phoneuse.i18n.tr
 import com.phoneuse.model.ModelOptions
 import com.phoneuse.overlay.OverlayLifecycleOwner
@@ -127,7 +126,9 @@ import com.phoneuse.voice.VoiceState
 import com.phoneuse.voice.speechLanguageTag
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
+import com.phoneuse.ui.chat.UserTopics
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
@@ -140,11 +141,34 @@ object AssistSession {
     val sender: AssistSender by lazy {
         AssistSender(
             CoroutineScope(SupervisorJob() + Dispatchers.Main),
-            send = { id, text -> AppGraph.runner.send(id, text, Source.ASSIST) },
+            send = { id, text -> sent(id) { AppGraph.runner.send(id, text, Source.ASSIST) } },
             blocker = { currentBlocker() },
-            sendSuggested = { id, text -> AppGraph.runner.send(id, text, Source.ASSIST, suggested = true) },
+            sendSuggested = { id, text -> sent(id) { AppGraph.runner.send(id, text, Source.ASSIST, suggested = true) } },
         )
     }
+
+    private val marking = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
+    /**
+     * The sheet's message is the user's own: its topic becomes the one the app's composer continues too
+     * ([UserTopics.shared]). A new topic is known once the runner has created it.
+     */
+    private inline fun sent(id: Long?, send: () -> Boolean): Boolean {
+        val before = AppGraph.runner.activeConversation.value
+        if (!send()) return false
+        if (id != null) {
+            UserTopics.shared.markUser(id)
+        } else {
+            marking.launch {
+                withTimeoutOrNull(MARK_WAIT_MS) {
+                    AppGraph.runner.activeConversation.first { it != null && it != before }
+                }?.let { UserTopics.shared.markUser(it) }
+            }
+        }
+        return true
+    }
+
+    private const val MARK_WAIT_MS = 60_000L
 
     /** Checked before the sheet hides, so a message that cannot run keeps the sheet and its text. */
     fun currentBlocker(): String? =
@@ -152,8 +176,8 @@ object AssistSession {
 }
 
 /**
- * The side-button sheet: "이 화면에서" (three suggestions for the screen underneath, never run until tapped), a
- * text toggle to continue the most recent conversation, and the input with one button (🎤, or send once typed).
+ * The side-button sheet: "이 화면에서" (three suggestions for the screen underneath, never run until tapped)
+ * and the input with one button (🎤, or send once typed).
  * "Talk right away" listens in the sheet when possible. Tapping the editor switches to typing.
  * Sending hides the sheet, then runs the message once the screen settles;
  * the run's progress shows in the overlay dock and the conversation is saved in the chat app.
@@ -298,13 +322,16 @@ private fun AssistSheet(
     val c = pu
     val conversations by remember { AppGraph.chats.conversations() }.collectAsState(emptyList())
     val serviceOn by PhoneUseAccessibilityService.connected.collectAsState()
-    val recent = recentConversation(conversations)
-    var chipSelected by remember { mutableStateOf(false) }
+    val appContext = LocalContext.current
+    val routineIds by remember { com.phoneuse.routine.RoutineSystem.get(appContext).store.routines }.collectAsState()
     var text by remember { mutableStateOf("") }
     val focus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     val windowInfo = LocalWindowInfo.current
-    val target = targetConversation(chipSelected, recent)
+    // The same hidden topic the app would continue; topics are never named here.
+    val target = remember(conversations, routineIds) {
+        assistTarget(conversations, System.currentTimeMillis(), UserTopics.shared, routineIds.mapNotNullTo(HashSet()) { it.conversationId })
+    }
     // Why the last send or 🎤 could not start; the text stays so it can be sent again.
     var notice by remember { mutableStateOf<String?>(null) }
     var inputChosen by remember { mutableStateOf(false) }
@@ -428,7 +455,6 @@ private fun AssistSheet(
                         modifier = Modifier.weight(1f),
                     )
                 }
-                if (recent != null) ContinueToggle(recent, chipSelected) { chipSelected = !chipSelected }
             }
             if (!serviceOn) ServiceBanner(onOpenAccessibility)
             if (loadingIdeas) SuggestionSkeleton()
@@ -459,7 +485,7 @@ private fun AssistSheet(
                     .padding(InputRowPadding),
                 verticalAlignment = Alignment.Bottom,
             ) {
-                val placeholder = if (chipSelected) tr("Keep talking", "이어서 말해 주세요") else tr("Say it or type it", "직접 말하거나 입력하세요")
+                val placeholder = tr("Say it or type it", "직접 말하거나 입력하세요")
                 BasicTextField(
                     value = text,
                     onValueChange = {
@@ -674,40 +700,6 @@ private fun SuggestionSkeleton() {
     ) {
         listOf(0.7f, 0.55f, 0.62f).forEach { w ->
             Box(Modifier.fillMaxWidth(w).height(14.dp).clip(RoundedCornerShape(7.dp)).background(c.segmentBg))
-        }
-    }
-}
-
-/** "이어서 하기", or the conversation it continues once on: a text button, not a chip. */
-@Composable
-private fun ContinueToggle(recent: Conversation, selected: Boolean, onToggle: () -> Unit) {
-    val c = pu
-    Row(
-        Modifier
-            .heightIn(min = 48.dp)
-            .widthIn(max = 220.dp)
-            .clip(RoundedCornerShape(24.dp))
-            .background(if (selected) c.accentSoft else c.accentSoft.copy(alpha = 0f))
-            .clickable(role = Role.Checkbox, onClick = onToggle)
-            .semantics { contentDescription = tr("Continue: ", "이어서: ") + recent.title }
-            .padding(horizontal = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        if (selected) {
-            Text(
-                recent.title,
-                fontSize = 14.5.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = c.text,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false),
-            )
-            Text(tr("continued", "에 이어서"), fontSize = 14.5.sp, color = c.text, maxLines = 1)
-            Icon(PuIcons.Close, null, tint = c.textSub, modifier = Modifier.size(14.dp))
-        } else {
-            Text(tr("Continue", "이어서 하기"), fontSize = 14.5.sp, color = c.textSub, maxLines = 1)
         }
     }
 }
