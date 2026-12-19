@@ -67,7 +67,6 @@ import com.phoneuse.ui.theme.PanelDivider
 import com.phoneuse.ui.theme.PuButton
 import com.phoneuse.ui.theme.PuIcons
 import com.phoneuse.ui.theme.PuSwitch
-import com.phoneuse.ui.theme.RoundBtn
 import com.phoneuse.ui.theme.ScreenBar
 import com.phoneuse.ui.theme.SectionLabel
 import com.phoneuse.ui.theme.TabTitle
@@ -133,21 +132,33 @@ fun RoutinesScreen(
             .background(c.bg)
             .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars).only(WindowInsetsSides.Bottom)),
     ) {
-        val add: @Composable () -> Unit = { RoundBtn(PuIcons.Plus, tr("New routine", "새 루틴"), { request = null; editing = RoutineDraft() }) }
-        if (onBack != null) ScreenBar(tr("Routines", "루틴"), onBack, action = add) else TabTitle(tr("Routines", "루틴"), action = add)
+        if (onBack != null) ScreenBar(tr("Routines", "루틴"), onBack) else TabTitle(tr("Routines", "루틴"))
         LazyColumn(
             Modifier.fillMaxSize().scrollFade(),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item(key = "input") {
-                SentenceBox(sentence, { sentence = it }) {
-                    val text = sentence.trim()
-                    if (text.isNotEmpty()) {
-                        request = text
-                        editing = RoutineDraft()
-                        sentence = ""
+                Column {
+                    SentenceBox(sentence, { sentence = it }) {
+                        val text = sentence.trim()
+                        if (text.isNotEmpty()) {
+                            request = text
+                            editing = RoutineDraft()
+                            sentence = ""
+                        }
                     }
+                    // The form, without AI: what the old + button opened.
+                    Text(
+                        tr("Make it yourself", "직접 만들기"),
+                        Modifier
+                            .padding(start = 8.dp, top = 6.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .clickable(role = Role.Button) { request = null; editing = RoutineDraft() }
+                            .heightIn(min = 36.dp)
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                        fontSize = 14.sp, fontWeight = FontWeight.Medium, color = c.textSub,
+                    )
                 }
             }
             system.store.brokenAside?.let { aside ->
@@ -156,6 +167,27 @@ fun RoutinesScreen(
                 }
             }
             if (routines.isEmpty()) {
+                // A few ideas to start from: a tap fills the box above, it does not send.
+                item(key = "examples") {
+                    androidx.compose.foundation.layout.FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        for (example in ROUTINE_EXAMPLES) {
+                            val text = tr(example.first, example.second)
+                            Text(
+                                text,
+                                Modifier
+                                    .clip(RoundedCornerShape(18.dp))
+                                    .background(c.surface)
+                                    .clickable(role = Role.Button) { sentence = text }
+                                    .heightIn(min = 36.dp)
+                                    .padding(horizontal = 14.dp, vertical = 9.dp),
+                                fontSize = 14.sp, lineHeight = 19.sp, color = c.text,
+                            )
+                        }
+                    }
+                }
                 item(key = "empty") {
                     Text(
                         tr(
@@ -203,6 +235,13 @@ fun RoutinesScreen(
         }
     }
 }
+
+/** Ideas shown while there are no routines (English, Korean). */
+private val ROUTINE_EXAMPLES = listOf(
+    "Silence my phone when I get to work" to "회사 도착하면 무음",
+    "Every night at 11, tell me tomorrow's schedule" to "매일 밤 11시에 내일 일정 알려줘",
+    "Sort out delivery texts when they arrive" to "택배 문자 오면 정리해줘",
+)
 
 @Composable
 private fun SentenceBox(value: String, onChange: (String) -> Unit, onMake: () -> Unit) {

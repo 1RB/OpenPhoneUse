@@ -356,6 +356,9 @@ fun PuButton(
         ButtonKind.OUTLINE -> pu.segmentBg to pu.text
         ButtonKind.DANGER -> pu.danger to pu.onDanger
     }
+    // Disabled is a quiet grey pill with grey text: clearly off, never a muddy half-black.
+    val fill = if (enabled || loading) bg else pu.segmentBg
+    val ink = if (enabled || loading) fg else pu.textSub
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) 0.97f else 1f, spring(stiffness = 700f), label = "press")
@@ -364,20 +367,20 @@ fun PuButton(
             .scale(scale)
             .heightIn(min = maxOf(height, 48.dp))
             .clip(shape)
-            .background(if (enabled) bg else bg.copy(alpha = 0.4f))
+            .background(fill)
             .clickable(source, LocalIndication.current, enabled = enabled && !loading, role = Role.Button, onClick = onClick)
             .padding(horizontal = 20.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
         if (loading) {
-            CircularProgressIndicator(Modifier.size(20.dp), color = fg, strokeWidth = 2.dp)
+            CircularProgressIndicator(Modifier.size(20.dp), color = ink, strokeWidth = 2.dp)
         } else {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (icon != null) {
-                    Icon(icon, null, tint = fg, modifier = Modifier.size(18.dp))
+                    Icon(icon, null, tint = ink, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                 }
-                Text(text, fontSize = fontSize.sp, lineHeight = (fontSize + 5).sp, fontWeight = FontWeight.SemiBold, color = fg, textAlign = TextAlign.Center, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
+                Text(text, fontSize = fontSize.sp, lineHeight = (fontSize + 5).sp, fontWeight = FontWeight.SemiBold, color = ink, textAlign = TextAlign.Center, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
             }
         }
     }
