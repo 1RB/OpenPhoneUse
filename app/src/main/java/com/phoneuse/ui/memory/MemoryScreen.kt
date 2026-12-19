@@ -169,8 +169,6 @@ object MemoryLabels {
         ).joinToString(" · ")
     }
 
-    /** "이번 주 새로 n개": memories created in the last 7 days. */
-    fun newThisWeek(memories: List<Memory>, nowMs: Long): Int = memories.count { nowMs - it.createdAt < WEEK_MS }
 
     /** The visible memories for a filter ([kind] null = 전체) and a search [query], best match first. */
     fun filter(memories: List<Memory>, kind: MemoryKind?, query: String): List<Memory> {
@@ -192,7 +190,6 @@ object MemoryLabels {
     /** Rows a group shows before "n개 더 보기". */
     const val FOLDED = 5
 
-    private const val WEEK_MS = 7L * 24 * 60 * 60 * 1000
 }
 
 internal fun MemoryKind.icon(): ImageVector = when (this) {
@@ -307,12 +304,11 @@ fun MemoryScreen(
             item(key = "head") {
                 Column(Modifier.fillMaxWidth()) {
                     if (wide) {
-                        Row(Modifier.fillMaxWidth().padding(horizontal = side).padding(bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.fillMaxWidth().padding(horizontal = side).padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(title, Modifier.weight(1f).semantics { heading() }, fontSize = 26.sp, lineHeight = 34.sp, letterSpacing = (-0.6).sp, fontWeight = FontWeight.Bold, color = c.text)
                             PuButton(tr("Add", "추가"), { adding = true }, fontSize = 15, height = 44.dp, icon = PuIcons.Plus)
                         }
                     }
-                    Summary(memories.size, MemoryLabels.newThisWeek(memories, now), side)
                     UseMemoryRow(memoryOn, onMemoryOn, side)
                     Spacer(Modifier.height(6.dp))
                     SearchField(query, { query = it }, tr("Search memories", "기억 검색"), side)
@@ -383,17 +379,6 @@ fun MemoryScreen(
             },
         )
     }
-}
-
-/** "기억 38개 · 이번 주 새로 3개" under the title. */
-@Composable
-private fun Summary(count: Int, newThisWeek: Int, side: Dp) {
-    val text = if (newThisWeek > 0) {
-        tr("$count memories · $newThisWeek new this week", "기억 ${count}개 · 이번 주 새로 ${newThisWeek}개")
-    } else {
-        tr("$count memories", "기억 ${count}개")
-    }
-    Text(text, Modifier.padding(horizontal = side).padding(bottom = 10.dp), style = MonoStyle, fontSize = 14.sp, lineHeight = 20.sp, color = pu.textSub)
 }
 
 /** "기억 사용" with its switch; the whole row toggles. Off says what that means. */
