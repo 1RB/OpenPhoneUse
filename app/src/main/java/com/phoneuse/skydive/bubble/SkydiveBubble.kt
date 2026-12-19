@@ -343,7 +343,8 @@ internal class SkydiveBubble(
     private fun screen(): Rect {
         val metrics = manager.currentWindowMetrics
         val bars = metrics.windowInsets.getInsetsIgnoringVisibility(INSETS)
-        return metrics.bounds.apply { inset(bars) }
+        // Rect.inset(Insets) needs Android 12; this runs on 11 too.
+        return metrics.bounds.apply { set(left + bars.left, top + bars.top, right - bars.right, bottom - bars.bottom) }
     }
 
     private fun setFlag(flag: Int, on: Boolean, vararg windows: WindowManager.LayoutParams) {

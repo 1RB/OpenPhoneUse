@@ -269,7 +269,7 @@ fun ChatScreen(
                     )
                     AgentPresence(home, mood, large, largeTop, inset, level = hearing?.level ?: 0f)
                     TopBar(home, model, fast, showMenuButton, onMenu, onModelChip, onSkydive, onNewChat, Modifier.padding(top = inset))
-                    if (!home && timeline.messages.isNotEmpty()) {
+                    if (!home && current != null && timeline.messages.isNotEmpty()) {
                         TimelineHeader(
                             current, titles[current].orEmpty(), detail,
                             onTimeline = { vm.showTimeline() }, onTopic = { id -> vm.select(id) },
@@ -353,7 +353,7 @@ private fun TimelineHeader(
     onTimeline: () -> Unit, onTopic: (Long) -> Unit, modifier: Modifier = Modifier,
 ) {
     val c = pu
-    Row(modifier.fillMaxWidth().padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.fillMaxWidth().background(c.bg).padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(
             when {
                 current == null -> tr("New topic", "새 주제")
@@ -445,7 +445,13 @@ private fun TopBar(
 ) {
     val c = pu
     Box(modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp)) {
-        if (showMenuButton) RoundBtn(PuIcons.Menu, tr("Conversations", "대화 목록"), onMenu, Modifier.align(Alignment.TopStart))
+        Row(Modifier.align(Alignment.TopStart), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (showMenuButton) RoundBtn(PuIcons.Menu, tr("Conversations", "대화 목록"), onMenu)
+            val pill = RoundedCornerShape(24.dp)
+            Box(Modifier.heightIn(min = 48.dp).floating(pill).clip(pill).background(c.surface), contentAlignment = Alignment.Center) {
+                com.phoneuse.live.LiveButton()
+            }
+        }
         // The model under the agent's face; alone at the top while the face is down on the page.
         val drop by animateDpAsState(if (home) 4.dp else 47.dp, spring(dampingRatio = 0.8f, stiffness = 260f), label = "modelDrop")
         Box(Modifier.align(Alignment.TopCenter).padding(horizontal = 104.dp).offset(y = drop)) {
@@ -476,7 +482,6 @@ private fun TopBar(
         val shape = RoundedCornerShape(24.dp)
         Row(Modifier.align(Alignment.TopEnd).floating(shape).clip(shape).background(c.surface)) {
             if (onSkydive != null) SkydiveButton(onSkydive)
-            com.phoneuse.live.LiveButton()
             // An empty chat is already new.
             if (!home) IconBtn(PuIcons.Compose, tr("New topic", "새 주제"), onNewChat)
         }
