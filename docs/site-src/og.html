@@ -1,0 +1,24 @@
+<!doctype html>
+<!-- Source of docs/site/og-ko.png and og-en.png: open at 1200x630 as og.html?ko or og.html?en and capture. -->
+<meta charset="utf-8"><link rel="stylesheet" href="../site/site.css">
+<style>
+  :root { color-scheme: light; } html, body { overflow: hidden; } body { width: 1200px; height: 630px; position: relative; background: linear-gradient(#8fc0ff, #d6dcf4 48%, #ffd2ab); color: #0c1d3d; }
+  .sun { left: 590px; margin: 0; top: 120px; width: 660px; height: 660px; background: #fff6d2; }
+  .copy { position: absolute; left: 76px; top: 0; height: 630px; display: grid; align-content: center; gap: 26px; width: 600px; z-index: 2; }
+  .copy h1 { font-size: 100px; } .copy p { font-size: 25px; line-height: 1.5; } .brand { font-size: 25px; }
+  .stage { position: absolute; left: 790px; top: 24px; transform: scale(.93); transform-origin: 0 0; }
+  .pane { position: absolute; left: 8px; top: 8px; transform: none; opacity: 1; } .pane.next { left: 342px; transform: scale(.86); opacity: .5; }
+  .stage .big { left: -184px; top: 250px; }
+  *, *::before { animation: none !important; }
+</style>
+<i class="sun"></i><div class="copy" id="copy"></div><div class="stage" id="stage"></div>
+<script type="module">
+  const ko = location.search === '?ko'
+  const doc = new DOMParser().parseFromString(await (await fetch(ko ? '../ko/' : '../')).text(), 'text/html')
+  const panes = doc.querySelectorAll('[data-strip=sunset] .pane')
+  copy.append(doc.querySelector('.brand')); copy.insertAdjacentHTML('beforeend', ko ? '<h1>한마디면<br>폰이<br>움직입니다</h1><p>오픈소스 안드로이드 AI 에이전트</p>' : '<h1>Say it.<br>Watch it<br>done.</h1><p>The open-source AI agent for Android</p>')
+  panes[2].classList.add('now'); panes[2].querySelector('[data-t]').classList.add('did'); panes[3].classList.add('next'); panes[3].querySelector('[data-t]').classList.add('did')
+  stage.append(panes[2], panes[3], doc.querySelector('.bezel'), doc.querySelector('.dock'))
+  stage.querySelector('[data-phase]').textContent = ko ? '폰 조작 중' : 'Operating the phone'; stage.querySelector('[data-line]').textContent = ko ? '일몰 17:16 확인' : 'Sunset is at 17:16'
+  document.body.append(doc.querySelector('svg')); const b = doc.querySelector('.big'); b.dataset.mood = 'working'; stage.append(b)
+</script>
