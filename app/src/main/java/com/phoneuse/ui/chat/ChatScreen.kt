@@ -306,13 +306,7 @@ fun ChatScreen(
                         },
                     )
                 }
-                AnimatedVisibility(
-                    visible = attachOpen,
-                    enter = fadeIn(tween(160)) + slideInVertically(spring(dampingRatio = 0.8f, stiffness = 420f)) { it / 3 },
-                    exit = fadeOut(tween(120)) + slideOutVertically { it / 4 },
-                ) {
-                    AttachSheet(attach)
-                }
+                if (attachOpen) AttachSheet(attach, onDismiss = { attachOpen = false })
                 Composer(
                     conversationId = current,
                     value = input,
@@ -323,7 +317,7 @@ fun ChatScreen(
                         card is ChatCard.Ask -> tr("You can type another answer", "다른 답을 써도 돼요")
                         progress && runningHere -> tr("Instruct differently", "다르게 지시")
                         runningHere -> tr("You can instruct while I work", "작업 중에도 지시할 수 있어요")
-                        attachOpen || pending.isNotEmpty() -> tr("Ask with the photo", "사진과 함께 물어보기")
+                        pending.isNotEmpty() -> tr("Ask with the photo", "사진과 함께 물어보기")
                         home -> tr("Ask me anything", "무엇이든 말해 주세요")
                         else -> tr("Message or task", "메시지 또는 할 일")
                     },

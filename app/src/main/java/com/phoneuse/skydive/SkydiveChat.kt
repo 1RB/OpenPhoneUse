@@ -71,7 +71,8 @@ internal class SkydiveChat(
         storedSteps = 0
         scope.launch {
             try {
-                val shown = text.ifBlank { tr("I'll say what to do", "말로 지시할게요") }
+                // Without a typed goal the user speaks to it: the chat shows only that a session began (SkydiveStart).
+                val shown = text.ifBlank { SkydiveStart.text() }
                 val id = writing.withLock { storeRequest(conversationId, shown) }
                 val end = if (stopped) cancelled() else live(text)
                 writing.withLock { storeEnd(id, end) }
@@ -97,7 +98,7 @@ internal class SkydiveChat(
                 try {
                     val (replies, steps) = unstored(session.progress.value)
                     if (replies.isNotEmpty() || steps.isNotEmpty()) {
-                        storeReply(id, replies.joinToString("\n\n"), steps)
+                        storeReply(id, replies, steps)
                         storedReplies += replies.size
                         storedSteps += steps.size
                     }
@@ -151,13 +152,21 @@ internal class SkydiveChat(
         val replies = end.replies.drop(storedReplies)
         // A finished session needs no note: the reply and its steps say it. Only a failure keeps its reason.
         val done = end.outcome == SessionOutcome.COMPLETED
+        val notice = end.summary.takeIf { replies.isNotEmpty() && !done }
         val text = replies.joinToString("\n\n").ifBlank { if (done) tr("Done.", "다 했어요.") else end.summary }
-        storeReply(id, text, logs(end.steps.drop(storedSteps)), end.summary.takeIf { replies.isNotEmpty() && !done })
+        storeReply(id, replies, logs(end.steps.drop(storedSteps)), notice, text)
     }
 
-    /** Skydive repeats what it read on screen, so later runs of this conversation must treat it as third-party text. */
-    private suspend fun storeReply(id: Long, text: String, steps: List<StepLog>, notice: String? = null) =
-        chats.addMessage(id, MessageRole.ASSISTANT, text, steps, extras = ReplyExtras(notice = notice), thirdParty = true)
+    /**
+     * What Skydive said, joined by blank lines as the text later runs read, and one by one in [ReplyExtras.spoken] for the chat.
+     * Skydive repeats what it read on screen, so later runs of this conversation must treat it as third-party text.
+     */
+    private suspend fun storeReply(id: Long, replies: List<String>, steps: List<StepLog>, notice: String? = null, text: String = replies.joinToString("\n\n")) =
+        chats.addMessage(
+            id, MessageRole.ASSISTANT, text, steps,
+            extras = ReplyExtras(notice = notice, spoken = replies.filter { it.isNotBlank() }.takeIf { it.size > 1 }.orEmpty()),
+            thirdParty = true,
+        )
 
     private fun show(progress: SessionProgress?) {
         val (replies, steps) = unstored(progress)

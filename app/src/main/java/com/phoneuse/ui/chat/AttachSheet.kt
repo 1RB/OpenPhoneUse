@@ -14,6 +14,15 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.ui.semantics.heading
+import com.phoneuse.ui.theme.SheetGrip
+import com.phoneuse.ui.theme.SheetShape
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -227,23 +236,43 @@ private val DOCUMENT_TYPES = arrayOf(
     "text/*", "application/pdf", "application/json", "application/xml", "application/octet-stream",
 )
 
-/** The sheet above the composer: 카메라 / 앨범 / 방금 화면 / 파일. */
+/**
+ * The + sheet: four large tiles in a row, 사진 / 카메라 / 방금 화면 / 파일. A tile closes the sheet, then opens its picker.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AttachSheet(actions: AttachActions, modifier: Modifier = Modifier) {
+fun AttachSheet(actions: AttachActions, onDismiss: () -> Unit) {
     val c = pu
-    Row(
-        modifier
-            .fillMaxWidth()
-            .floating(RoundedCornerShape(30.dp), strong = true)
-            .clip(RoundedCornerShape(30.dp))
-            .background(c.surface)
-            .padding(10.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
+    fun pick(action: () -> Unit) {
+        scope.launch { state.hide() }.invokeOnCompletion {
+            onDismiss()
+            action()
+        }
+    }
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = state,
+        shape = SheetShape,
+        containerColor = c.surface,
+        scrimColor = c.scrim,
+        dragHandle = { SheetGrip() },
     ) {
-        AttachTile(PuIcons.Camera, tr("Camera", "카메라"), actions.camera, Modifier.weight(1f))
-        AttachTile(PuIcons.Photo, tr("Album", "앨범"), actions.album, Modifier.weight(1f))
-        AttachTile(PuIcons.Screen, tr("Last screen", "방금 화면"), actions.screen, Modifier.weight(1f))
-        AttachTile(PuIcons.File, tr("File", "파일"), actions.file, Modifier.weight(1f))
+        Text(
+            tr("Attach", "첨부"),
+            Modifier.semantics { heading() }.padding(start = 24.dp, end = 24.dp, bottom = 14.dp),
+            fontSize = 19.sp, fontWeight = FontWeight.Bold, color = c.text,
+        )
+        Row(
+            Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 20.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            AttachTile(PuIcons.Photo, tr("Photos", "사진"), { pick(actions.album) }, Modifier.weight(1f))
+            AttachTile(PuIcons.Camera, tr("Camera", "카메라"), { pick(actions.camera) }, Modifier.weight(1f))
+            AttachTile(PuIcons.Screen, tr("Last screen", "방금 화면"), { pick(actions.screen) }, Modifier.weight(1f))
+            AttachTile(PuIcons.File, tr("Files", "파일"), { pick(actions.file) }, Modifier.weight(1f))
+        }
     }
 }
 
@@ -252,15 +281,17 @@ private fun AttachTile(icon: ImageVector, label: String, onClick: () -> Unit, mo
     val c = pu
     Column(
         modifier
-            .heightIn(min = 88.dp)
-            .clip(RoundedCornerShape(22.dp))
+            .aspectRatio(0.9f)
+            .clip(RoundedCornerShape(24.dp))
             .background(c.chip)
             .clickable(role = Role.Button, onClick = onClick),
-        verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
+        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Icon(icon, contentDescription = null, tint = c.text, modifier = Modifier.size(24.dp))
-        Text(label, fontSize = 13.5.sp, fontWeight = FontWeight.Medium, color = c.text, maxLines = 1)
+        Box(Modifier.size(44.dp).clip(CircleShape).background(c.surface), contentAlignment = Alignment.Center) {
+            Icon(icon, contentDescription = null, tint = c.text, modifier = Modifier.size(22.dp))
+        }
+        Text(label, fontSize = 13.5.sp, fontWeight = FontWeight.Medium, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -268,26 +299,35 @@ private fun AttachTile(icon: ImageVector, label: String, onClick: () -> Unit, mo
 @Composable
 fun PendingAttachments(list: List<Attachment>, busy: Boolean, onRemove: (Attachment) -> Unit, modifier: Modifier = Modifier) {
     val c = pu
-    LazyRow(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    LazyRow(
+        modifier.fillMaxWidth(),
+        // Room above and beside for the corner ×.
+        contentPadding = PaddingValues(start = 4.dp, top = 8.dp, end = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
         items(list, key = { it.id }) { a ->
-            Box(Modifier.padding(top = 6.dp, end = 6.dp)) {
+            // A small × inside the corner of each thumbnail; its touch area reaches past the corner.
+            Box {
                 if (a.kind == AttachmentKind.IMAGE) {
-                    AttachmentImage(a, Modifier.size(64.dp), RoundedCornerShape(16.dp))
+                    AttachmentImage(a, Modifier.size(60.dp), RoundedCornerShape(16.dp))
                 } else {
-                    FileChip(a.name.orEmpty(), Modifier.height(64.dp).widthIn(max = 180.dp))
+                    FileChip(a.name.orEmpty(), Modifier.height(60.dp).widthIn(max = 180.dp).padding(end = 18.dp))
                 }
                 Box(
                     Modifier
                         .align(Alignment.TopEnd)
-                        .offset(x = 12.dp, y = (-12).dp)
+                        .offset(x = 14.dp, y = (-14).dp)
                         .size(48.dp)
                         .clip(CircleShape)
                         .clickable(role = Role.Button, onClick = { onRemove(a) })
                         .semantics { contentDescription = tr("Remove attachment", "첨부 빼기") },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Box(Modifier.size(24.dp).clip(CircleShape).background(c.primary), contentAlignment = Alignment.Center) {
-                        Icon(PuIcons.Close, null, tint = c.onPrimary, modifier = Modifier.size(12.dp))
+                    Box(
+                        Modifier.size(20.dp).clip(CircleShape).background(c.bg).padding(1.5.dp).clip(CircleShape).background(c.primary),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(PuIcons.Close, null, tint = c.onPrimary, modifier = Modifier.size(10.dp))
                     }
                 }
             }
@@ -295,10 +335,10 @@ fun PendingAttachments(list: List<Attachment>, busy: Boolean, onRemove: (Attachm
         if (busy) {
             item(key = "busy") {
                 Box(
-                    Modifier.padding(top = 6.dp).size(64.dp).clip(RoundedCornerShape(16.dp)).background(c.sunken),
+                    Modifier.size(60.dp).clip(RoundedCornerShape(16.dp)).background(c.sunken),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text("…", fontSize = 15.sp, color = c.textSub)
+                    WorkRing(20.dp, c.textSub)
                 }
             }
         }
