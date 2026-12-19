@@ -311,7 +311,7 @@ fun PendingAttachments(list: List<Attachment>, busy: Boolean, onRemove: (Attachm
                 if (a.kind == AttachmentKind.IMAGE) {
                     AttachmentImage(a, Modifier.size(60.dp), RoundedCornerShape(16.dp))
                 } else {
-                    FileChip(a.name.orEmpty(), Modifier.height(60.dp).widthIn(max = 180.dp).padding(end = 18.dp))
+                    FileChip(a.name.orEmpty(), Modifier.height(60.dp).widthIn(max = 180.dp))
                 }
                 Box(
                     Modifier

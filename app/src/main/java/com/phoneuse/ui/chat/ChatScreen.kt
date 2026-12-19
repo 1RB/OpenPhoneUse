@@ -317,7 +317,8 @@ fun ChatScreen(
                         card is ChatCard.Ask -> tr("You can type another answer", "다른 답을 써도 돼요")
                         progress && runningHere -> tr("Instruct differently", "다르게 지시")
                         runningHere -> tr("You can instruct while I work", "작업 중에도 지시할 수 있어요")
-                        pending.isNotEmpty() -> tr("Ask with the photo", "사진과 함께 물어보기")
+                        pending.any { it.kind == com.phoneuse.chat.AttachmentKind.IMAGE } -> tr("Ask with the photo", "사진과 함께 물어보기")
+                        pending.isNotEmpty() -> tr("Ask with the file", "파일과 함께 물어보기")
                         home -> tr("Ask me anything", "무엇이든 말해 주세요")
                         else -> tr("Message or task", "메시지 또는 할 일")
                     },
