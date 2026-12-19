@@ -18,6 +18,7 @@ repository-code: "https://github.com/joungminsung/openphoneuse"
 url: "https://github.com/joungminsung/openphoneuse"
 license: MIT
 keywords:
+  - mobile use
   - phone use
   - mobile agent
   - android agent

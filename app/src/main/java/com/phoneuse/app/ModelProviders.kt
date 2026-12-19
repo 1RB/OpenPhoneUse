@@ -41,9 +41,10 @@ object ModelProviders {
         AuthMode.COMPATIBLE -> KEY_COMPATIBLE
     }
 
-    /** Both OpenAI modes share one chosen model; each other provider keeps its own. */
+    /** Every sign-in mode keeps its own pin. */
     fun modelPref(mode: AuthMode): Preferences.Key<String> = when (mode) {
-        AuthMode.CHATGPT, AuthMode.API_KEY -> MODEL_OPENAI
+        AuthMode.CHATGPT -> MODEL_CHATGPT
+        AuthMode.API_KEY -> MODEL_OPENAI
         AuthMode.CLAUDE -> MODEL_CLAUDE
         AuthMode.GROK -> MODEL_GROK
         AuthMode.GEMINI -> MODEL_GEMINI
@@ -59,9 +60,15 @@ object ModelProviders {
         AuthMode.COMPATIBLE -> ""
     }
 
-    /** [defaultModel], or the newer one of its family the provider's own list showed last (see [ModelUpgrade]). */
-    fun defaultModel(prefs: Preferences, mode: AuthMode): String =
-        prefs[autoPref(mode)]?.takeIf { upgradesFrom(defaultModel(mode), it) } ?: defaultModel(mode)
+    fun defaultModel(prefs: Preferences, mode: AuthMode): String {
+        val base = defaultModel(mode)
+        val saved = prefs[autoPref(mode)] ?: return base
+        return when (mode) {
+            AuthMode.CHATGPT, AuthMode.API_KEY -> ModelUpgrade.newestGpt(listOf(saved)) ?: base
+            AuthMode.COMPATIBLE -> saved
+            else -> saved.takeIf { upgradesFrom(base, it) } ?: base
+        }
+    }
 
     /** The quick model for the helper, routines and side calls; null = the chosen model (no reliable light id). */
     fun lightModel(mode: AuthMode): String? = when (mode) {
@@ -81,13 +88,16 @@ object ModelProviders {
     private fun upgradesFrom(base: String, saved: String): Boolean =
         saved.isNotBlank() && ModelUpgrade.newest(base, listOf(saved)) == saved
 
-    /** The newest default and light model [listed] holds for [mode]; null where nothing is newer than the built-in. */
-    fun upgrades(mode: AuthMode, listed: List<String>): Pair<String?, String?> =
-        // A server listing a single model (a local Ollama or LM Studio with one loaded) needs no picking.
-        if (mode == AuthMode.COMPATIBLE) listed.singleOrNull() to null
-        else ModelUpgrade.newest(defaultModel(mode), listed) to lightModel(mode)?.let { ModelUpgrade.newest(it, listed) }
+    fun upgrades(mode: AuthMode, listed: List<String>): Pair<String?, String?> {
+        val main = when (mode) {
+            AuthMode.CHATGPT, AuthMode.API_KEY -> ModelUpgrade.newestGpt(listed)
+            AuthMode.COMPATIBLE -> listed.singleOrNull()
+            else -> ModelUpgrade.newest(defaultModel(mode), listed)
+        }
+        return main to lightModel(mode)?.let { ModelUpgrade.newest(it, listed) }
+    }
 
-    /** Ids offered before (and beside) the provider's own list. */
+    /** Fallback options until the provider returns its catalog. */
     fun presets(mode: AuthMode): List<String> = when (mode) {
         AuthMode.CHATGPT, AuthMode.API_KEY -> MODEL_PRESETS
         AuthMode.CLAUDE -> ClaudeClient.MODELS
@@ -100,8 +110,15 @@ object ModelProviders {
     /** Hosted web search is OpenAI's and Claude's. */
     fun supportsWebSearch(mode: AuthMode): Boolean = mode == AuthMode.CHATGPT || mode == AuthMode.API_KEY || mode == AuthMode.CLAUDE
 
+    // Old releases used "model" for both modes. A blank override explicitly opts out of that legacy pin.
+    fun pin(prefs: Preferences, mode: AuthMode): String? =
+        (prefs[modelPref(mode)] ?: when (mode) {
+            AuthMode.CHATGPT, AuthMode.API_KEY -> prefs[LEGACY_OPENAI]
+            else -> null
+        })?.takeIf { it.isNotBlank() }
+
     fun chosenModel(prefs: Preferences, mode: AuthMode): String =
-        prefs[modelPref(mode)]?.takeIf { it.isNotBlank() } ?: defaultModel(prefs, mode)
+        pin(prefs, mode) ?: defaultModel(prefs, mode)
 
     fun routineModel(prefs: Preferences, mode: AuthMode, light: Boolean): String =
         if (light) lightModel(prefs, mode) ?: chosenModel(prefs, mode) else chosenModel(prefs, mode)
@@ -124,8 +141,8 @@ object ModelProviders {
     }
 
     /**
-     * The model ids [mode]'s own models endpoint lists for [apiKey], chat models only; empty for OpenAI (its
-     * presets are the list). [baseUrl] is [AuthMode.COMPATIBLE]'s server. Throws [com.phoneuse.model.ModelException]
+     * The model ids [mode]'s own models endpoint lists for [apiKey], chat models only.
+     * [baseUrl] is [AuthMode.COMPATIBLE]'s server. Throws [com.phoneuse.model.ModelException]
      * on a bad key or a network error.
      */
     suspend fun listModels(mode: AuthMode, apiKey: String, http: okhttp3.OkHttpClient, baseUrl: String = ""): List<String> =
@@ -158,13 +175,20 @@ object ModelProviders {
 
     private val NOT_CHAT = listOf("embedding", "imagen", "imagine", "-image", "veo", "tts", "aqa", "audio", "live", "lyria", "robotics")
 
-    private val MODEL_OPENAI = stringPreferencesKey("model")
+    private val LEGACY_OPENAI = stringPreferencesKey("model")
+    private val MODEL_CHATGPT = stringPreferencesKey("model_chatgpt")
+    private val MODEL_OPENAI = stringPreferencesKey("model_openai_api")
     private val MODEL_CLAUDE = stringPreferencesKey("model_claude")
     private val MODEL_GROK = stringPreferencesKey("model_grok")
     private val MODEL_GEMINI = stringPreferencesKey("model_gemini")
     private val MODEL_COMPATIBLE = stringPreferencesKey("model_compatible")
 
     /** Where the newer default and light model found in [mode]'s own list are kept. */
-    fun autoPref(mode: AuthMode): Preferences.Key<String> = stringPreferencesKey("auto_model_" + mode.name.lowercase())
+    fun autoPref(mode: AuthMode): Preferences.Key<String> = stringPreferencesKey(
+        when (mode) {
+            AuthMode.CHATGPT, AuthMode.API_KEY -> "auto_gpt_" // Ignore old Sol-only upgrades.
+            else -> "auto_model_"
+        } + mode.name.lowercase(),
+    )
     fun autoLightPref(mode: AuthMode): Preferences.Key<String> = stringPreferencesKey("auto_light_model_" + mode.name.lowercase())
 }

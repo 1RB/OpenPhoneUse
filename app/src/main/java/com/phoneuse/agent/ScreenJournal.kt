@@ -69,7 +69,6 @@ class ScreenJournal {
         /** Identical rounds (same step, same screen before and after) after which the step is refused. */
         private const val LOOP_ROUNDS = 2
         private const val DIGEST_LABELS = 8
-        private const val DIGEST_LABEL_CHARS = 24
 
         /** The screen as it is, digits included: what a step changed, however small. */
         fun exactPrint(screen: CompressedScreen): Int = (screen.packageName + "\n" + screen.text).hashCode()
@@ -85,10 +84,11 @@ class ScreenJournal {
 
         private const val SCREEN_HEADER = "# Screen"
 
-        /** One line for an older screen: its app and first labels, so the model remembers what was there. */
+        // TreeCompressor already bounds displayed labels and marks truncation. Cutting again here
+        // can quietly turn a value into a different one when the user switches apps.
         fun digest(screen: CompressedScreen): String {
             val labels = screen.labels.values.asSequence().filter { it.isNotBlank() }
-                .take(DIGEST_LABELS).joinToString(" | ") { it.take(DIGEST_LABEL_CHARS) }
+                .take(DIGEST_LABELS).joinToString(" | ")
             return "[earlier screen: ${screen.packageName} · $labels]"
         }
     }

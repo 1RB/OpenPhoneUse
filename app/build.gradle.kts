@@ -10,13 +10,15 @@ plugins {
 android {
     namespace = "com.phoneuse"
     compileSdk = 37
+    androidResources { noCompress += "bin" }
 
     defaultConfig {
         applicationId = "com.phoneuse"
+        testInstrumentationRunner = "com.phoneuse.bench.OfflineNavigationBench"
         minSdk = 30
         targetSdk = 36
-        versionCode = 10
-        versionName = "0.0.10"
+        versionCode = 13
+        versionName = "0.0.11-beta.3"
     }
 
     // The release key stays outside the repository: in ~/.openphoneuse/keystore.properties on the maintainer's
@@ -77,6 +79,7 @@ dependencies {
     implementation(libs.compose.material3)
     implementation(libs.compose.ui.text.google.fonts)
     implementation(libs.activity.compose)
+    implementation(libs.browser)
     implementation(libs.fragment) // A library brings 1.1.0, too old for registerForActivityResult (release lint).
     implementation(libs.coroutines.android)
     implementation(libs.serialization.json)

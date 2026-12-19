@@ -46,6 +46,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableStateOf
@@ -71,6 +72,7 @@ import com.phoneuse.ui.cards.CardUiState
 import com.phoneuse.ui.cards.LocalCardStates
 import androidx.compose.runtime.CompositionLocalProvider
 import com.phoneuse.ui.chat.ChatScreen
+import com.phoneuse.ui.chat.ChatView
 import com.phoneuse.ui.chat.ChatViewModel
 import com.phoneuse.ui.chat.ConversationDraft
 import com.phoneuse.ui.chat.ConversationDrafts
@@ -90,6 +92,8 @@ import com.phoneuse.memory.Confidence
 import com.phoneuse.memory.Memory
 import com.phoneuse.memory.MemoryKind
 import com.phoneuse.notify.AppScreen
+import com.phoneuse.auth.PlanSignIn
+import com.phoneuse.auth.SignInState
 import android.widget.Toast
 import androidx.compose.ui.platform.LocalContext
 import com.phoneuse.agent.Personalization
@@ -144,6 +148,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        PlanSignIn.attach(this)
         if (savedInstanceState == null) openRequest = conversationOf(intent)
         if (savedInstanceState == null) nudgeRequest = nudgeOf(intent)
         if (savedInstanceState == null) screenRequest = screenOf(intent)
@@ -181,6 +186,11 @@ class MainActivity : ComponentActivity() {
                 AppRoot(theme, resumeTick, openRequest, nudgeRequest, { nudgeRequest = null }, screenRequest, { screenRequest = null }, promptRequest, { promptRequest = null }) { openRequest = null }
             }
         }
+    }
+
+    override fun onDestroy() {
+        PlanSignIn.detach(this)
+        super.onDestroy()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -348,12 +358,17 @@ private fun AppRoot(
     // Keep the open conversation across activity recreation.
     // Also a new chat being followed (sent, not yet created), so its run stays stoppable from here.
     var savedCurrent by rememberSaveable { mutableStateOf<Long?>(null) }
+    var savedView by rememberSaveable { mutableStateOf(ChatView.TIMELINE) }
     var savedFollowing by rememberSaveable { mutableStateOf(false) }
     var savedStale by rememberSaveable { mutableStateOf<Long?>(null) }
     var savedMoveDraft by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(vm) {
         val restore = savedCurrent
-        if (restore != null) vm.select(restore) else if (savedFollowing) vm.resumeFollowing(savedStale, savedMoveDraft)
+        when {
+            restore != null -> vm.select(restore, savedView == ChatView.TOPIC)
+            savedFollowing -> vm.resumeFollowing(savedStale, savedMoveDraft)
+            savedView == ChatView.TODAY -> vm.showToday()
+        }
         launch {
             vm.followingNew.collect {
                 savedFollowing = it
@@ -361,6 +376,7 @@ private fun AppRoot(
                 savedMoveDraft = vm.moveDraftOnFollow
             }
         }
+        launch { vm.view.collect { savedView = it } }
         vm.current.collect {
             savedCurrent = it
             AppGraph.shownConversation = it
@@ -396,7 +412,7 @@ private fun AppRoot(
         onScreenHandled()
         when (target) {
             AppScreen.HOME -> {
-                vm.newChat()
+                vm.showToday()
                 screen = Screen.CHAT
             }
             AppScreen.DIGEST -> openDigest(Screen.CHAT)
@@ -412,13 +428,22 @@ private fun AppRoot(
         if (action == null) {
             // The body was tapped: the user looked, which counts as opened (not toward the back-off).
             ProactiveSystem.get(context).opened(id)
-            vm.newChat()
+            vm.showToday()
         } else {
             runNudgeAction(context, id, action) { vm.startCardPrompt(it) }
         }
     }
     var sheetOpen by rememberSaveable { mutableStateOf(false) }
     var accountVersion by remember { mutableIntStateOf(0) }
+    val signIn by PlanSignIn.state.collectAsState()
+    LaunchedEffect(signIn) {
+        val result = signIn as? SignInState.Done ?: return@LaunchedEffect
+        accountVersion++
+        val message = if (result.planEnabled) tr("Signed in", "로그인했어요")
+        else tr("Signed in. Allow ChatGPT plan use in Settings.", "로그인했어요. 설정에서 ChatGPT 요금제 사용을 허용해 주세요.")
+        Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+        PlanSignIn.consume(result)
+    }
     // Settings' 커넥터 line: what is connected.
     val connectorServers by AppGraph.connectors.store.servers.collectAsState()
     val connectorGoogle by AppGraph.connectors.store.google.collectAsState()
@@ -438,15 +463,20 @@ private fun AppRoot(
     val effort by settings.reasoningEffort.collectAsState(ReasoningEffort.MEDIUM)
     val authMode by settings.authMode.collectAsState(null)
     // The chosen provider's presets and, with its key, the models its own endpoint lists.
-    val modelChoices by produceState(ModelChoices(), authMode, accountVersion) {
+    var refresh by remember { mutableIntStateOf(0) }
+    val catalogWindow = remember(resumeTick) { System.currentTimeMillis() / (6 * 60 * 60 * 1000L) }
+    val modelChoices by produceState(ModelChoices(), authMode, accountVersion, refresh, catalogWindow) {
         val mode = authMode ?: return@produceState
         val base = ModelChoices(
-            presets = ModelProviders.presets(mode), defaultModel = ModelProviders.defaultModel(mode),
+            provider = ModelProviders.label(mode),
+            presets = ModelProviders.presets(mode), defaultModel = settings.automaticModel(mode),
             fastSupported = ModelProviders.supportsFast(mode),
             autoSupported = mode != com.phoneuse.app.AuthMode.COMPATIBLE,
         )
         value = base
         // The plan sign-in lists the account's own models.
+        val compatible = mode == com.phoneuse.app.AuthMode.COMPATIBLE
+        val (baseUrl, savedKey) = if (compatible) settings.compatibleCredentials() else "" to settings.providerKey(mode).first()
         val key = if (mode == com.phoneuse.app.AuthMode.CHATGPT) {
             val plan = com.phoneuse.auth.SettingsPlanStore(settings).load() ?: return@produceState
             value = value.copy(planUsage = plan.canUsePlan)
@@ -458,18 +488,17 @@ private fun AppRoot(
             } catch (e: Exception) {
                 plan.accessToken
             }
-        } else {
-            settings.providerKey(mode).first()
-        }
-        // A compatible server is reached by its address; a local one may take no key.
-        val baseUrl = if (mode == com.phoneuse.app.AuthMode.COMPATIBLE) settings.compatibleBaseUrl.first() else ""
-        if (if (mode == com.phoneuse.app.AuthMode.COMPATIBLE) baseUrl.isBlank() else key.isBlank()) return@produceState
-        val shown = value
+        } else savedKey
+        if (if (compatible) baseUrl.isBlank() else key.isBlank()) return@produceState
+        val shown = value.copy(onRefresh = { refresh++ })
+        value = shown.copy(loading = true)
         value = try {
-            val listed = ModelProviders.listModels(mode, key, AppGraph.http, baseUrl)
-            // A newer model of the default's family becomes the default, unless one was picked.
-            settings.rememberListedModels(mode, listed)
-            shown.copy(listed = listed, defaultModel = ModelProviders.upgrades(mode, listed).first ?: shown.defaultModel)
+            val listed = ModelProviders.listModels(mode, key, AppGraph.http, baseUrl).filter { it.isNotBlank() }.distinct()
+            settings.rememberListedModels(mode, listed, baseUrl)
+            shown.copy(
+                listed = listed, defaultModel = settings.automaticModel(mode),
+                listError = if (listed.isEmpty()) tr("No models returned", "제공사가 반환한 모델이 없어요") else null,
+            )
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -481,19 +510,20 @@ private fun AppRoot(
     val autoRemember by settings.autoRemember.collectAsState(true)
     val personalization by settings.personalization.collectAsState(Personalization())
     // Null until the first read, so "기억했어요" lines do not flash as undone.
-    val memories by remember { AppGraph.memories.observe() }.collectAsState(null)
+    val memories by remember { AppGraph.memories.references() }.collectAsState(null)
     val memoryIds = remember(memories) { memories?.mapTo(HashSet()) { it.id } }
     val memoryTexts = remember(memories) { memories?.mapTo(HashSet()) { it.text } }
     // Settings "펼친 화면에서: 대화만" keeps the result pane (and flex mode's card) away.
     val unfoldedLayout by settings.unfoldedLayout.collectAsState(com.phoneuse.app.UnfoldedLayout.SIDE_BY_SIDE)
-    val account by produceState(AccountInfo(), accountVersion, resumeTick, authMode) {
+    val account by produceState(AccountInfo(), accountVersion, resumeTick, authMode, model.isNotBlank()) {
         // Off the main thread: reading the sign-in decrypts with the Keystore.
         value = runCatching { withContext(Dispatchers.Default) { loadAccount(settings) } }.getOrDefault(value)
     }
     val conversations by vm.conversations.collectAsState()
     val current by vm.current.collectAsState()
     // Inputs of the fold layouts (FoldLayoutPolicy).
-    val messages by vm.messages.collectAsState()
+    val topicMessages by vm.messages.collectAsState()
+    val messages = topicMessages.takeIf { it.lastOrNull()?.conversationId == current }.orEmpty()
     val runningHere by vm.runningHere.collectAsState()
     val asking by vm.cardHere.collectAsState()
     val liveSteps by vm.liveSteps.collectAsState()
@@ -506,8 +536,10 @@ private fun AppRoot(
     // Scroll position and attach sheet of the chat (chatPaneState above), kept while flex mode shows no chat.
     val posture = rememberPosture()
     val multiWindow = rememberMultiWindow()
-    val onResultAction = rememberCardActionRunner { text ->
-        if (!vm.sendCardPrompt(text)) Toast.makeText(context, tr("You can do that when the current task finishes", "지금 작업이 끝나면 할 수 있어요"), Toast.LENGTH_SHORT).show()
+    val onResultAction = key(current) {
+        rememberCardActionRunner { text ->
+            if (!vm.sendCardPrompt(text, current)) Toast.makeText(context, tr("You can do that when the current task finishes", "지금 작업이 끝나면 할 수 있어요"), Toast.LENGTH_SHORT).show()
+        }
     }
 
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
@@ -874,14 +906,15 @@ private fun AppRoot(
         }
     }
 
-    if (sheetOpen) {
+    val sheetMode = authMode
+    if (sheetOpen && sheetMode != null && modelChoices.provider == ModelProviders.label(sheetMode)) {
         ModelSheet(
             model = model,
             fast = fast,
             effort = effort,
-            onModel = { scope.launch { settings.setModel(it) } },
+            onModel = { scope.launch { settings.setModel(it, sheetMode) } },
             auto = modelAuto,
-            onAuto = if (modelChoices.autoSupported) ({ scope.launch { settings.setModelAuto() } }) else null,
+            onAuto = if (modelChoices.autoSupported) ({ scope.launch { settings.setModelAuto(sheetMode) } }) else null,
             onFast = { scope.launch { settings.setFastMode(it) } },
             onEffort = { scope.launch { settings.setReasoningEffort(it) } },
             onDismiss = { sheetOpen = false },

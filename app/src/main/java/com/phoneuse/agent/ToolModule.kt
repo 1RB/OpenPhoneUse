@@ -40,6 +40,9 @@ interface ToolContext {
     /** The screen the model last saw, or null when it has not read one. */
     val screen: CompressedScreen?
 
+    /** An additional live target constraint supplied by the caller, never by a tool argument. */
+    val targetCheck: ((CompressedScreen) -> Int?)? get() = null
+
     /** Publish a known result before a later screen read or verification can be interrupted. */
     suspend fun recordFact(fact: ActionFact) {}
 

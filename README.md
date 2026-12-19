@@ -38,7 +38,7 @@
 
 ## An Android AI agent that uses your phone for you
 
-Ask in plain language, for example *"Get my phone ready for bed: turn on dark mode, set an alarm for 6:30 AM, and turn on Do Not Disturb"*. OpenPhoneUse reads what is on the screen, decides what to do, and works through your apps the way you would. It is a **phone use agent**, the mobile counterpart of a computer use agent: a **mobile GUI agent** that does not need apps to ship an integration.
+Ask in plain language, for example *"Get my phone ready for bed: turn on dark mode, set an alarm for 6:30 AM, and turn on Do Not Disturb"*. OpenPhoneUse reads what is on the screen, decides what to do, and works through your apps the way you would. It is a **mobile use agent** (also called a **phone use agent** or **AI phone agent**), the mobile counterpart of a computer use agent: a **mobile GUI agent** that does not need apps to ship an integration.
 
 - **Runs on the phone alone.** No PC, root, ADB or Shizuku. You turn on one accessibility service and sign in to a model.
 - **Works in the apps you already have.** It reads the accessibility tree and a screenshot, so drawn content such as games, maps and charts works too.
@@ -110,6 +110,17 @@ In apps that support two-finger gestures, the agent can pinch to zoom, adjust it
 
 Requirements: Android 11 or newer, and a ChatGPT account or an API key from one of the providers above. To build it yourself, see [Build from source](#build-from-source).
 
+## Talk through a screen with Gemini Live
+
+Tap **Live** at the top of chat. This optional mode uses [Gemini Live 1](https://aistudio.google.com/docs/models/gemini-live-1) and keeps your normal chat model selected. Enable accessibility, allow screenshots and microphone access, and supply a Gemini API key with Live access. A key entered here is encrypted on the phone in the existing Gemini settings.
+
+1. Choose **Guide** or **Confirm steps** and tap **Share & start**.
+2. Switch to another app and ask “Where do I tap to search?” Guide can highlight a position and answer aloud. Use the mic button to mute and the lines button to type an instruction.
+3. In Confirm steps mode, review each tap, swipe, field replacement or Back request. **Allow once** approves that step for the current screen. Requests expire after 15 seconds. Handle actions requiring extra safety confirmation yourself.
+4. Use the arrow to move the bar and **Stop** to disconnect. Locking the phone or turning off the display also ends the session.
+
+**Privacy and cost** · The phone sends microphone audio, submitted instructions, full-display JPEG frames (up to one per second), and action results directly to Google. Visible notifications and other windows can appear in frames. Stop before opening sensitive content. Muting leaves screen sharing on. Screen pauses leave the microphone on unless muted. OpenPhoneUse does not save Live recordings, frames or conversations. Google API charges may apply.
+
 ## How it works
 
 <p align="center"><img src="docs/media/architecture.svg" alt="Architecture: the agent loop sends the screen to the model, receives tool calls, the tool executor checks the live screen and the risk, and the accessibility service performs them" width="100%"></p>
@@ -121,7 +132,7 @@ Requirements: Android 11 or newer, and a ChatGPT account or an API key from one 
 5. **Keep a plan for long tasks.** With `update_plan` the agent writes its own checklist and marks steps as it goes. Its reasoning carries over between steps and old screens shrink to one-line digests, so a 50-step task keeps its goal in view.
 6. **Research.** Questions use the provider's hosted web search (OpenAI or Claude). Tap the search summary under an answer to see the reported queries and any cited pages that aren't already listed on a results card. When a page has to be read or used, the agent opens it in Chrome on the phone and reads it like any other app.
 
-The main model (GPT-6.2 Sol with fast mode by default) makes every decision. Repetitive work, such as scrolling a long list and collecting names and prices, can be handed to a lighter helper model through a `delegate` tool, and the helper goes through the same safety checks. The whole harness is written in Kotlin for this app; it does not use LangChain or another agent framework. More detail: **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)**.
+The main model (automatic selection and fast mode by default) makes every decision. Repetitive work, such as scrolling a long list and collecting names and prices, can be handed to a lighter helper model through a `delegate` tool, and the helper goes through the same safety checks. The whole harness is written in Kotlin for this app; it does not use LangChain or another agent framework. More detail: **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)**.
 
 ## Safety and privacy
 
@@ -208,8 +219,8 @@ PC-driven agents are great for research and for running many devices; macros are
 ### What is OpenPhoneUse?
 OpenPhoneUse is an open-source Android app that lets an AI agent operate your phone like a person. It reads the screen through Android's AccessibilityService, sees a screenshot of it, and taps, types, scrolls and switches apps to finish a task you describe in plain language. It is the "computer use" idea applied to Android, running on the phone itself.
 
-### What is a phone use agent?
-A phone use agent is an AI that completes tasks on a smartphone by operating its user interface, the way a person does, instead of calling app-specific APIs. It looks at the screen, decides on an action (tap, type, scroll, open an app), checks the result and repeats until the task is done. OpenPhoneUse is an open-source phone use agent that runs on the Android phone itself.
+### What is a mobile use agent, or AI phone agent?
+A mobile use agent (also called a phone use agent or AI phone agent) is an AI that completes tasks on a smartphone by operating its user interface, the way a person does, instead of calling app-specific APIs. It looks at the screen, decides on an action (tap, type, scroll, open an app), checks the result and repeats until the task is done. OpenPhoneUse is an open-source mobile use agent that runs on the Android phone itself.
 
 ### Is it safe?
 It is built to ask first. Payments and security changes always show a confirmation card you must tap; deleting asks unless you asked for that one recoverable item, and sending asks unless you named the recipient and the text yourself; the model never types passwords, and text from web pages or other apps can never trigger an unconfirmed action. Secrets are encrypted with the Android Keystore. It is still an agent acting on your real phone, so watch what it does on accounts that matter.
@@ -223,7 +234,7 @@ No. It uses only Android's public AccessibilityService API, which you turn on yo
 - **Claude, Grok or Gemini:** paste that provider's API key.
 - **Other (OpenAI-compatible):** pick a hosted service (OpenRouter, Groq, Mistral, Together, DeepSeek, Cerebras, Fireworks, Kimi, Z.ai, Qwen, MiniMax, Hugging Face, NVIDIA, SambaNova, DeepInfra, Nebius, SiliconFlow, Cohere, Upstage, CLOVA Studio) or a server on the phone (Ollama, LM Studio, vLLM, llama.cpp, Jan), or enter any server's base URL, then choose a model from the list it offers. A local server may need no key. The model must support tool calling; if it cannot read images, set what is sent to the model to text only. Plain http works only for a server on the phone itself (localhost); use https for anything else.
 
-By default GPT-6.2 Sol makes the decisions with fast mode on, and a lighter helper model does repetitive screen work. You can change the model, reasoning effort and fast mode in the app. Fast mode is available with an OpenAI API key and a ChatGPT plan. It may be refused for some models or accounts, and the app then leaves it out.
+Auto follows the newest supported general-purpose GPT in your account catalog, preferring Astra for equal versions. Manual picks stay pinned per provider, including separate ChatGPT and OpenAI API choices. Fast mode is on by default, and a lighter helper model does repetitive screen work. You can change the model, reasoning effort and fast mode in the app. Fast mode is available with an OpenAI API key and a ChatGPT plan. It may be refused for some models or accounts, and the app then leaves it out.
 
 ### How fast is it?
 On the 31-task benchmark the median task took 42 seconds and the whole suite 45 minutes with GPT-6.1 Terra and fast mode. The quickest task, a fact lookup, took 9 seconds. Settings tasks took 27 to 156 seconds and research tasks 9 to 61 seconds. The longest, a game of 2048, took about 12 minutes.
@@ -244,7 +255,7 @@ The app is free and MIT-licensed. Model usage is paid to your provider: signing 
 Android 11 (API 30) or newer. It was developed and tested on a Samsung Galaxy Z Fold and on the Android emulator (API 36), and it has two-pane and Flex-mode layouts for foldables.
 
 ### Does it use LangChain or another agent framework?
-No. The agent loop, tools, screen reading, safety checks and model clients are written in Kotlin for this app. OpenAI, Grok and Gemini are called over HTTP; Claude uses Anthropic's Java SDK.
+No. The agent loop, tools, screen reading, safety checks and model clients are written in Kotlin for this app. Standard OpenAI, Grok and Gemini chats use HTTP. Gemini Live uses WebSocket and Claude uses Anthropic's Java SDK.
 
 ### How do I add a tool?
 Write one `ToolModule` class and add one line to `ToolRegistry`. See [Contributing](#contributing) for the five steps.

@@ -11,36 +11,33 @@ import com.phoneuse.model.OpenAiResponsesClient
 import kotlinx.coroutines.flow.first
 import okhttp3.OkHttpClient
 
+data class ModelSelection(val mode: AuthMode, val main: String, val light: String?, val baseUrl: String = "") {
+    val quick: String get() = light ?: main
+}
+
 /** Where a run's model calls go, as the settings say (see [AgentRunner.resolveBackend]); [client] builds one. */
 sealed interface ModelBackend {
-    val mode: AuthMode
+    val selection: ModelSelection
+    val mode: AuthMode get() = selection.mode
 
     /** A client for [options]. */
     fun client(options: ModelOptions, http: OkHttpClient): ModelClient
 
     /** The quick model for side calls (helper, suggestions, briefs); null = this provider has none, use the chosen one. */
-    val lightModel: String?
+    val lightModel: String? get() = selection.light
 
-    class OpenAi(
-        override val mode: AuthMode,
-        val auth: ModelAuth,
-        override val lightModel: String? = ModelProviders.lightModel(mode),
-    ) : ModelBackend {
+    class OpenAi(override val selection: ModelSelection, val auth: ModelAuth) : ModelBackend {
         override fun client(options: ModelOptions, http: OkHttpClient): ModelClient =
             OpenAiResponsesClient(auth, options, http)
     }
 
-    class Claude(private val apiKey: String, override val lightModel: String? = ModelProviders.lightModel(AuthMode.CLAUDE)) : ModelBackend {
-        override val mode get() = AuthMode.CLAUDE
-
+    class Claude(private val apiKey: String, override val selection: ModelSelection) : ModelBackend {
         // Fast mode is OpenAI's priority tier.
         override fun client(options: ModelOptions, http: OkHttpClient): ModelClient =
             ClaudeClient(ClaudeClient.sdkClient(apiKey), options.copy(fast = false))
     }
 
-    class Chat(override val mode: AuthMode, private val endpoint: ChatCompletionsClient.Endpoint, private val apiKey: String) : ModelBackend {
-        override val lightModel: String? get() = null
-
+    class Chat(override val selection: ModelSelection, private val endpoint: ChatCompletionsClient.Endpoint, private val apiKey: String) : ModelBackend {
         override fun client(options: ModelOptions, http: OkHttpClient): ModelClient =
             ChatCompletionsClient(endpoint, apiKey, options.copy(fast = false, webSearch = false), http)
     }
@@ -50,15 +47,18 @@ sealed interface ModelBackend {
  * The provider and sign-in these settings choose, or null when it has nothing configured (signed out, no key).
  * [planAuth] is the caller's one plan sign-in.
  */
-internal suspend fun SettingsStore.chosenBackend(planAuth: ModelAuth): ModelBackend? = when (val mode = authMode.first()) {
-    AuthMode.CHATGPT -> if (SettingsPlanStore(this).load() != null) ModelBackend.OpenAi(mode, planAuth, lightModel.first()) else null
-    AuthMode.API_KEY -> apiKey.first().takeIf { it.isNotBlank() }?.let { ModelBackend.OpenAi(mode, ApiKeyAuth(it), lightModel.first()) }
-    AuthMode.CLAUDE -> providerKey(mode).first().takeIf { it.isNotBlank() }?.let { ModelBackend.Claude(it, lightModel.first()) }
-    AuthMode.GROK, AuthMode.GEMINI -> providerKey(mode).first().takeIf { it.isNotBlank() }?.let { key ->
-        ModelBackend.Chat(mode, ModelProviders.endpoint(mode)!!, key)
-    }
-    // A local server may take no key; a server and a model are what it needs.
-    AuthMode.COMPATIBLE -> compatibleCredentials().takeIf { it.first.isNotBlank() && model.first().isNotBlank() }?.let { (base, key) ->
-        ModelBackend.Chat(mode, ModelProviders.compatibleEndpoint(base), key)
+internal suspend fun SettingsStore.chosenBackend(planAuth: ModelAuth): ModelBackend? {
+    val selected = modelSelection()
+    val mode = selected.mode
+    return when (mode) {
+        AuthMode.CHATGPT -> if (SettingsPlanStore(this).load() != null) ModelBackend.OpenAi(selected, planAuth) else null
+        AuthMode.API_KEY -> apiKey.first().takeIf { it.isNotBlank() }?.let { ModelBackend.OpenAi(selected, ApiKeyAuth(it)) }
+        AuthMode.CLAUDE -> providerKey(mode).first().takeIf { it.isNotBlank() }?.let { ModelBackend.Claude(it, selected) }
+        AuthMode.GROK, AuthMode.GEMINI -> providerKey(mode).first().takeIf { it.isNotBlank() }?.let { key ->
+            ModelBackend.Chat(selected, ModelProviders.endpoint(mode)!!, key)
+        }
+        AuthMode.COMPATIBLE -> compatibleCredentials().takeIf { (base, _) ->
+            base.isNotBlank() && base == selected.baseUrl && selected.main.isNotBlank()
+        }?.let { (base, key) -> ModelBackend.Chat(selected, ModelProviders.compatibleEndpoint(base), key) }
     }
 }

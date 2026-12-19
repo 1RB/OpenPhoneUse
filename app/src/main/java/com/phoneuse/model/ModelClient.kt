@@ -1,6 +1,8 @@
 package com.phoneuse.model
 
 interface ModelClient {
+    fun endRun() = Unit
+
     /** [onTextDelta] may be invoked on a background (IO) thread. */
     suspend fun next(
         instructions: String,

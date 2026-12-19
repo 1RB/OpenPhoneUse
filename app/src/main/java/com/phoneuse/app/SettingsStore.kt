@@ -61,7 +61,7 @@ data class QuietHours(val on: Boolean = true, val startMin: Int = 23 * 60, val e
     }
 }
 
-val MODEL_PRESETS = listOf("gpt-6.2-sol", "gpt-6.1-terra", "gpt-6.1-sol", "gpt-6-astra", "gpt-6-luna", "gpt-5.6-terra")
+val MODEL_PRESETS = listOf(SettingsStore.DEFAULT_MODEL, "gpt-6.2-sol", "gpt-6.1-terra", "gpt-6.1-sol", "gpt-6-astra", "gpt-6-luna", "gpt-5.6-terra")
 
 class SettingsStore internal constructor(
     private val store: DataStore<Preferences>,
@@ -79,6 +79,17 @@ class SettingsStore internal constructor(
 
     /** The chosen model of the chosen provider (each provider keeps its own, see [ModelProviders]). */
     val model: Flow<String> = store.data.map { ModelProviders.chosenModel(it, modeOf(it)) }
+
+    /** Capture provider and model together before any network, account or connector work suspends. */
+    internal suspend fun modelSelection(): ModelSelection {
+        val prefs = store.data.first()
+        val mode = modeOf(prefs)
+        return ModelSelection(
+            mode, ModelProviders.chosenModel(prefs, mode), ModelProviders.lightModel(prefs, mode),
+            if (mode == AuthMode.COMPATIBLE) prefs[COMPATIBLE_BASE_URL].orEmpty() else "",
+        )
+    }
+
     /** Fast mode (priority tier); on until the user turns it off. */
     val fastMode: Flow<Boolean> = store.data.map { it[FAST_MODE] ?: DEFAULT_FAST_MODE }
     val reasoningEffort: Flow<ReasoningEffort> = store.data.map { prefs ->
@@ -105,24 +116,30 @@ class SettingsStore internal constructor(
     /** The API key of [mode] (Claude, Grok, Gemini or OpenAI); empty when none is saved. */
     fun providerKey(mode: AuthMode): Flow<String> {
         val name = ModelProviders.secretName(mode) ?: return flowOf("")
-        return if (name == KEY_API) apiKey else store.data.map { prefs -> prefs[secretKey(name)]?.let { secrets.open(it) } ?: "" }
+        return if (name == KEY_API) apiKey else store.data.map { prefs -> prefs[secretKey(name)]?.let { openSecret(it) } ?: "" }
     }
 
     /** [AuthMode.COMPATIBLE]'s server, a base URL ending with a slash; empty until one is saved. */
     val compatibleBaseUrl: Flow<String> = store.data.map { it[COMPATIBLE_BASE_URL] ?: "" }
 
-    /**
-     * Saves [baseUrl] (already [CompatibleEndpoints.parse]d). Another server has other model ids, so the model
-     * picked for the old one and the one its list offered are dropped.
-     */
+    // Remember manual choices per normalized endpoint. Never retain old credentials or catalog guesses.
+    private fun serverPin(url: String): Preferences.Key<String> {
+        val digest = java.security.MessageDigest.getInstance("SHA-256").digest(url.toByteArray())
+        return stringPreferencesKey("model_server_" + java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(digest))
+    }
+
     suspend fun saveCompatibleServer(baseUrl: String, apiKey: String) {
         val key = secretKey(ModelProviders.KEY_COMPATIBLE)
         val sealed = apiKey.trim().takeIf { it.isNotEmpty() }?.let { sealSecret(it) }
         store.edit { prefs ->
             if (sealed == null) prefs.remove(key) else prefs[key] = sealed
-            if (prefs[COMPATIBLE_BASE_URL] == baseUrl) return@edit
+            val previous = prefs[COMPATIBLE_BASE_URL]
+            if (previous == baseUrl) return@edit
+            val currentPin = ModelProviders.modelPref(AuthMode.COMPATIBLE)
+            val previousModel = prefs.remove(currentPin)
+            if (previous != null && !previousModel.isNullOrBlank()) prefs[serverPin(previous)] = previousModel
             prefs[COMPATIBLE_BASE_URL] = baseUrl
-            prefs.remove(ModelProviders.modelPref(AuthMode.COMPATIBLE))
+            prefs.remove(serverPin(baseUrl))?.let { prefs[currentPin] = it }
             prefs.remove(ModelProviders.autoPref(AuthMode.COMPATIBLE))
             prefs.remove(ModelProviders.autoLightPref(AuthMode.COMPATIBLE))
         }
@@ -130,7 +147,7 @@ class SettingsStore internal constructor(
 
     internal suspend fun compatibleCredentials(): Pair<String, String> {
         val prefs = store.data.first()
-        val key = prefs[secretKey(ModelProviders.KEY_COMPATIBLE)]?.let { secrets.open(it) }
+        val key = prefs[secretKey(ModelProviders.KEY_COMPATIBLE)]?.let { openSecret(it) }
         return prefs[COMPATIBLE_BASE_URL].orEmpty() to key.orEmpty()
     }
 
@@ -296,34 +313,30 @@ class SettingsStore internal constructor(
     }
 
     /** Keeps [v] as the chosen model, also when it is today's newest; empty = back to [setModelAuto]. */
-    suspend fun setModel(v: String) {
+    suspend fun setModel(v: String, mode: AuthMode? = null) {
         store.edit { prefs ->
-            val key = ModelProviders.modelPref(modeOf(prefs))
-            val id = v.trim()
-            if (id.isEmpty()) prefs.remove(key) else prefs[key] = id
+            prefs[ModelProviders.modelPref(mode ?: modeOf(prefs))] = v.trim()
         }
     }
 
-    /** "자동": no model is kept, so the newest of the default's family is used (see [ModelUpgrade]). */
-    suspend fun setModelAuto() {
-        store.edit { prefs -> prefs.remove(ModelProviders.modelPref(modeOf(prefs))) }
-    }
+    suspend fun setModelAuto(mode: AuthMode) = setModel("", mode)
 
-    /** True while no model is chosen and the newest is followed. */
-    val modelAuto: Flow<Boolean> = store.data.map { it[ModelProviders.modelPref(modeOf(it))].isNullOrBlank() }
+    val modelAuto: Flow<Boolean> = store.data.map { ModelProviders.pin(it, modeOf(it)) == null }
+
+    suspend fun automaticModel(mode: AuthMode) = ModelProviders.defaultModel(store.data.first(), mode)
 
     /** Keeps the newest default and light model of [mode] that its own model list [listed] holds. */
-    suspend fun rememberListedModels(mode: AuthMode, listed: List<String>) {
+    suspend fun rememberListedModels(mode: AuthMode, listed: List<String>, baseUrl: String = "") {
         if (listed.isEmpty()) return
         val (default, light) = ModelProviders.upgrades(mode, listed)
         store.edit { prefs ->
-            if (default != null) prefs[ModelProviders.autoPref(mode)] = default else prefs.remove(ModelProviders.autoPref(mode))
+            if (mode == AuthMode.COMPATIBLE && prefs[COMPATIBLE_BASE_URL].orEmpty() != baseUrl) return@edit
+            // An incomplete GPT catalog (e.g. only specialist models) must not discard the last usable pick.
+            if (default != null) prefs[ModelProviders.autoPref(mode)] = default
+            else if (mode != AuthMode.CHATGPT && mode != AuthMode.API_KEY) prefs.remove(ModelProviders.autoPref(mode))
             if (light != null) prefs[ModelProviders.autoLightPref(mode)] = light else prefs.remove(ModelProviders.autoLightPref(mode))
         }
     }
-
-    /** The quick model of the chosen provider, following its newest; null = it has none. */
-    val lightModel: Flow<String?> = store.data.map { ModelProviders.lightModel(it, modeOf(it)) }
 
     private fun modeOf(prefs: Preferences): AuthMode =
         prefs[AUTH_MODE]?.let { s -> AuthMode.entries.firstOrNull { it.name == s } } ?: AuthMode.CHATGPT
@@ -454,7 +467,7 @@ class SettingsStore internal constructor(
     }
 
     companion object {
-        const val DEFAULT_MODEL = "gpt-6.2-sol"
+        const val DEFAULT_MODEL = "gpt-6.3-astra"
         const val DEFAULT_FAST_MODE = true
         /** "Ideas for this screen" until the user picks "Talk right away", which may open the microphone by itself. */
         val DEFAULT_ASSIST_ACTION: AssistAction = AssistAction.SUGGEST

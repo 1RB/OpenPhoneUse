@@ -178,8 +178,11 @@ private fun PlanUsageCard() {
             color = c.textSub,
         )
         PuButton(tr("Manage usage", "사용량 관리"), {
-            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(PlanConfig.MANAGE_USAGE_URL))) }
-            Unit
+            try {
+                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(PlanConfig.MANAGE_USAGE_URL)))
+            } catch (_: android.content.ActivityNotFoundException) {
+                android.widget.Toast.makeText(context, tr("No browser available", "사용할 수 있는 브라우저가 없어요"), android.widget.Toast.LENGTH_SHORT).show()
+            }
         }, kind = ButtonKind.OUTLINE, height = 40.dp, radius = 12.dp, fontSize = 14)
     }
 }

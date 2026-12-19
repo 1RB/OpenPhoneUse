@@ -1,7 +1,10 @@
 package com.phoneuse.chat
 
 import com.phoneuse.cards.CardSpec
+import com.phoneuse.model.InputItem
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -15,7 +18,29 @@ import kotlinx.serialization.json.put
 /** Stored conversations. Flows re-emit after every write; [conversations] is newest-updated first. */
 interface ChatRepository {
     fun conversations(): Flow<List<Conversation>>
+    /** Live display window, including one older page before the given anchor. */
+    fun timeline(before: TimelineCursor? = null): Flow<Timeline>
     fun messages(conversationId: Long): Flow<List<ChatMessage>>
+    /** Bounded companion to the timeline. Explicit topic details and exports retain every row. */
+    fun preview(conversationId: Long): Flow<List<ChatMessage>> =
+        messages(conversationId).map { messages ->
+            val tail = messages.takeLast(TimelineSql.SIZE)
+            val card = messages.lastOrNull { it.cards.isNotEmpty() }
+            if (card != null && tail.none { it.id == card.id }) listOf(card) + tail else tail
+        }
+
+    /** Only topics whose last turn was left unanswered when this process started. */
+    suspend fun interruptedBefore(startedAt: Long): List<Long> =
+        conversations().first().mapNotNull { topic ->
+            val last = messages(topic.id).first().lastOrNull()
+            topic.id.takeIf { last?.role == MessageRole.USER && last.createdAt < startedAt }
+        }
+
+    suspend fun historyWindow(conversationId: Long, loadImage: (Attachment) -> InputItem.UserImage?): HistoryWindow =
+        HistoryBuilder.window(messages(conversationId).first().asReversed().asSequence(), loadImage = loadImage)
+    suspend fun history(conversationId: Long, loadImage: (Attachment) -> InputItem.UserImage?): List<InputItem> =
+        historyWindow(conversationId, loadImage).items
+    suspend fun title(conversationId: Long): String? = conversations().first().firstOrNull { it.id == conversationId }?.title
     suspend fun createConversation(title: String): Long
     /**
      * Returns the new message id, or [NO_MESSAGE] (nothing stored) when the conversation does not exist (e.g.

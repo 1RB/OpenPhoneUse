@@ -44,6 +44,8 @@ class RouteRecorder {
         val args = runCatching { Json.parseToJsonElement(call.argumentsJson).jsonObject }.getOrNull() ?: run { broken = true; return }
         if (call.name == "batch") {
             val steps = args["actions"] as? JsonArray ?: run { broken = true; return }
+            // A route template cannot express a guard. Never turn a conditional tap into an unconditional one.
+            if (steps.any { it is JsonObject && "if_visible" in it }) { broken = true; return }
             // Only the steps that ran: a batch that stopped keeps the ones before the stop.
             val ran = output.substringBefore("\n\n# Screen").lines().count { STEP_OK.containsMatchIn(it) }
             for (s in steps.take(ran)) {

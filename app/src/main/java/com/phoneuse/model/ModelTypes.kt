@@ -57,6 +57,7 @@ data class ModelTurn(
     val searches: List<WebSearchCall> = emptyList(),
     /** Search results returned in a later turn, keyed by the original provider tool call ID. */
     val deferredSearchResults: Map<String, List<Citation>> = emptyMap(),
+    val transport: String? = null,
 )
 
 /** What kind of failure the client itself made (its message is English detail); ModelRetry words it in the app language. */
@@ -95,6 +96,7 @@ data class ModelOptions(
     val webSearch: Boolean = false,
     val promptCacheKey: String? = null,
     val verbosity: String? = null,
+    val useSocket: Boolean = false,
 )
 
 interface ModelAuth {

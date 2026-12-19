@@ -25,6 +25,15 @@ class ScreenInterruptedException : Exception("screen changed during voice input"
 
 interface DeviceController {
     suspend fun snapshot(): ScreenSnapshot
+
+    /** A separate observation for evidence. Do not reuse the preceding settle sample. */
+    suspend fun confirmationSnapshot(): ScreenSnapshot = snapshot()
+
+    /** Drop stale platform nodes before re-observing a missing, model-named target. No UI action. */
+    suspend fun invalidateNodes() {}
+
+    /** A hint for invalidating in-flight inference only. Must never be used to authorize a gesture. */
+    suspend fun preview(areas: List<Bounds>): ScreenSnapshot = snapshot()
     suspend fun screenshot(): ByteArray? // JPEG. null on a secure screen
     /** Whether Android permits a capture now. A probe needs no copy of the image. */
     suspend fun canCaptureScreen(): Boolean = screenshot() != null
@@ -42,6 +51,8 @@ interface DeviceController {
      * overlay that blocks the user's touches, so nothing has to be lifted. False when it cannot; tap instead.
      */
     suspend fun click(node: UiNode, long: Boolean = false): Boolean = false
+    /** Exact, freshly rebound plan target. A successful click must never be retried as a touch. */
+    suspend fun clickMenu(node: UiNode): Boolean = click(node)
     suspend fun swipe(x1: Int, y1: Int, x2: Int, y2: Int, durationMs: Long = 300): Boolean
 
     /** Two fingers around (x, y): spreading apart when [zoomIn] (a map or photo grows), closing in otherwise. */
@@ -58,6 +69,9 @@ interface DeviceController {
     suspend fun globalAction(action: GlobalAction): Boolean
     /** [fresh] starts the app over at its start screen instead of resuming wherever it was last left. */
     suspend fun launchApp(packageName: String, fresh: Boolean = false): Boolean
+    /** Resolve a system-owned settings activity without opening an arbitrary URI. */
+    suspend fun panelPackage(action: String): String? = null
+    suspend fun openPanel(action: String, pkg: String): Boolean = false
     suspend fun openUri(uri: String): Boolean
     suspend fun installedApps(): List<AppInfo>
     suspend fun waitForIdle(timeoutMs: Long = 3000)
@@ -82,6 +96,10 @@ interface DeviceController {
      */
     suspend fun settleQuick(baseline: String?, kind: SettleKind = SettleKind.ACTION): QuickSettle =
         QuickSettle(settleAfterAction(baseline, kind), 0)
+
+    /** A version of the filtered accessibility event stream, with polling for devices lacking events. */
+    fun screenRevision(): Long = 0L
+    suspend fun awaitScreenChange(since: Long, maxMs: Long) = kotlinx.coroutines.delay(maxMs)
 
     /** The hash of the screen text the model would see now, read without waiting; null when unknown. */
     suspend fun screenHash(): Int? = null

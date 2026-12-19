@@ -86,6 +86,79 @@ class ChatViewModelTest {
         return Triple(repo, runner, vm)
     }
 
+    @Test fun oneTimelineKeepsTaskHistoryAndCardOwnershipSeparate() = runTest(UnconfinedTestDispatcher()) {
+        val (repo, runner, vm) = setup()
+        vm.send("first")
+        advanceUntilIdle()
+        val first = vm.current.value!!
+        runner.finish("one")
+        advanceUntilIdle()
+        vm.newChat()
+        assertEquals(2, vm.timeline.value.messages.size)
+        vm.send("second")
+        advanceUntilIdle()
+        val second = vm.current.value!!
+        assertFalse(vm.continueTopic(first))
+        runner.finish("two")
+        advanceUntilIdle()
+        assertFalse(vm.sendCardPrompt("old", first))
+        assertTrue(vm.continueTopic(first))
+        assertFalse(vm.sendCardPrompt("wrong", second))
+        assertEquals(listOf("first","one"), vm.messages.value.map { it.text })
+        vm.send("again")
+        advanceUntilIdle()
+        assertEquals(first, runner.sent.last().first)
+        assertEquals(listOf("first","one","second","two","again"), vm.timeline.value.messages.map { it.text })
+        runner.finish("three")
+        advanceUntilIdle()
+        repo.delete(first)
+        assertNull(vm.current.value)
+        assertFalse(vm.continueTopic(first))
+        assertEquals(listOf("second","two"), vm.timeline.value.messages.map { it.text })
+    }
+
+    @Test fun todayAndTopicDetailsDoNotChangeTheFeedOrLeakToANewTopic() = runTest(UnconfinedTestDispatcher()) {
+        val (repo, runner, vm) = setup()
+        val id = repo.createConversation("old")
+        repo.addMessage(id, MessageRole.ASSISTANT, "secret", thirdParty = true)
+        vm.showToday()
+        assertEquals(ChatView.TODAY, vm.view.value)
+        vm.select(id)
+        assertEquals(ChatView.TOPIC, vm.view.value)
+        vm.showTimeline()
+        assertEquals(id, vm.current.value)
+        assertTrue(vm.send("continue"))
+        advanceUntilIdle()
+        assertEquals(id, runner.sent.last().first)
+        runner.finish("ok")
+        advanceUntilIdle()
+        vm.newChat()
+        assertEquals(ChatView.TIMELINE, vm.view.value)
+        vm.send("new")
+        advanceUntilIdle()
+        assertEquals(null, runner.sent.last().first)
+        assertEquals(4, vm.timeline.value.messages.size)
+        assertFalse(repo.thirdPartySeen(vm.current.value!!))
+        assertEquals(listOf("new"), vm.messages.value.map { it.text })
+    }
+
+    @Test fun olderPagesSurviveSameTimeInsertsAndRemoveDeletedTopics() = runTest(UnconfinedTestDispatcher()) {
+        val repo = InMemoryChatRepository { 10L }
+        val a = repo.createConversation("a")
+        val b = repo.createConversation("b")
+        repeat(100) { repo.addMessage(if (it % 2 == 0) a else b, MessageRole.USER, "$it") }
+        val vm = ChatViewModel(repo, FakeRunner(repo, this), backgroundScope)
+        assertEquals(40, vm.timeline.value.messages.size)
+        vm.loadOlder()
+        repo.addMessage(b, MessageRole.USER, "100")
+        assertEquals((20..100).map { "$it" }, vm.timeline.value.messages.map { it.text })
+        vm.loadOlder()
+        assertFalse(vm.timeline.value.hasOlder)
+        assertEquals((0..100).map { "$it" }, vm.timeline.value.messages.map { it.text })
+        repo.delete(a)
+        assertEquals((1..99 step 2).map { "$it" } + "100", vm.timeline.value.messages.map { it.text })
+    }
+
     @Test
     fun sendWithoutConversationCreatesOne() = runTest(UnconfinedTestDispatcher()) {
         val (_, runner, vm) = setup()
@@ -604,5 +677,29 @@ class ChatViewModelTest {
         advanceUntilIdle()
         assertEquals(id, recreated.current.value)
         assertEquals(listOf<Pair<Long?, Long>>(null to id), moves)
+    }
+
+    @Test fun longTopicOnlyLoadsTheFullHistoryInDetails() = runTest(UnconfinedTestDispatcher()) {
+        val (repo, _, vm) = setup()
+        val id = repo.createConversation("long")
+        repeat(201) { repo.addMessage(id,MessageRole.USER,"turn $it") }
+        assertTrue(vm.continueTopic(id))
+        assertEquals(40,vm.messages.value.size)
+        vm.select(id)
+        assertEquals(201,vm.messages.value.size)
+        vm.showTimeline()
+        assertEquals(40,vm.messages.value.size)
+        assertEquals("turn 200",vm.messages.value.last().text)
+    }
+
+    @Test fun foldPaneCanStillRecoverTheLastCardBeyondTheRecentWindow() = runTest(UnconfinedTestDispatcher()) {
+        val (repo, _, vm) = setup()
+        val id = repo.createConversation("fold")
+        repo.addMessage(id, MessageRole.ASSISTANT, "result", cards=listOf(com.phoneuse.cards.ResultsCard("past")))
+        repeat(91) { repo.addMessage(id,MessageRole.USER,"turn $it") }
+        vm.continueTopic(id)
+        assertEquals("result",vm.messages.value.single { it.cards.isNotEmpty() }.text)
+        assertEquals("turn 90",vm.messages.value.last().text)
+        assertTrue(vm.messages.value.size <= 41)
     }
 }

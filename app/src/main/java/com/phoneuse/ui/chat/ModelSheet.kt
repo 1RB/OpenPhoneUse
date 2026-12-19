@@ -72,13 +72,16 @@ val REASONING_EFFORT_LABEL get() = tr("Reasoning effort", "추론 강도")
  * the signed-in ChatGPT plan ([planUsage]).
  */
 data class ModelChoices(
+    val provider: String = "",
+    val loading: Boolean = false,
+    val onRefresh: (() -> Unit)? = null,
     val presets: List<String> = MODEL_PRESETS,
     val listed: List<String> = emptyList(),
     val defaultModel: String = SettingsStore.DEFAULT_MODEL,
     val fastSupported: Boolean = true,
     val listError: String? = null,
     val planUsage: Boolean = false,
-    /** Whether "자동" (follow the newest of the default's family) applies; an OpenAI-compatible server has no default. */
+    /** Whether "자동" (follow supported releases) applies; an OpenAI-compatible server has no default. */
     val autoSupported: Boolean = true,
 )
 
@@ -126,11 +129,30 @@ fun ModelSettingsContent(
 ) {
     val c = pu
     val context = LocalContext.current
-    val known = (choices.presets + choices.listed).distinct()
-    var custom by remember { mutableStateOf(false) }
-    var customText by remember { mutableStateOf(if (model in known) "" else model) }
+    val known = remember(choices) {
+        val catalog = choices.listed.ifEmpty { choices.presets }
+        (listOf(choices.defaultModel).filter { it.isNotBlank() && it in catalog } + catalog).distinct()
+    }
+    var custom by remember(choices.provider) { mutableStateOf(false) }
+    var customText by remember(choices.provider) { mutableStateOf(if (model in known) "" else model) }
     Column(modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(tr("Model", "모델"), Modifier.padding(start = 4.dp, bottom = 6.dp), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = c.text)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(choices.provider, Modifier.weight(1f), fontSize = 14.sp, color = c.text2)
+            choices.onRefresh?.let { refresh ->
+                Text(
+                    if (choices.loading) tr("Loading…", "불러오는 중…") else tr("Refresh models", "목록 새로고침"),
+                    Modifier.clickable(enabled = !choices.loading, role = Role.Button, onClick = refresh).padding(12.dp),
+                    fontSize = 14.sp, color = c.accentText,
+                )
+            }
+        }
+        choices.listError?.let { Text(it, fontSize = 12.5.sp, color = c.textSub) }
+        if (auto && onAuto != null && choices.listed.isNotEmpty() && model !in known) {
+            Text(tr("Automatic model unavailable. Choose a model below.", "자동 모델이 목록에 없어요. 아래에서 사용할 모델을 골라 주세요."), fontSize = 13.sp, color = c.textSub)
+        } else if (!auto && choices.listed.isNotEmpty() && model !in known) {
+            Text(tr("Your saved model is missing from this list.", "저장한 모델이 현재 목록에 없어요."), fontSize = 13.sp, color = c.textSub)
+        }
         if (choices.planUsage) {
             Text(
                 tr("Using ChatGPT plan · Manage usage", "ChatGPT 요금제 사용 중 · 사용량 관리"),
@@ -145,7 +167,7 @@ fun ModelSettingsContent(
                 textDecoration = TextDecoration.Underline,
             )
         }
-        // "자동": follows the newest of the default's family; any row below pins that model, today's newest too.
+        // "자동": follows supported releases; any row below pins that model, today's newest too.
         if (onAuto != null) {
             Row(
                 Modifier
@@ -161,7 +183,7 @@ fun ModelSettingsContent(
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
-                        tr("Auto · always the newest", "자동 · 항상 최신 모델"),
+                        tr("Auto · latest supported model", "자동 · 최신 지원 모델"),
                         fontSize = 15.sp,
                         fontWeight = if (auto) FontWeight.Medium else FontWeight.Normal,
                         color = c.text,
@@ -172,8 +194,12 @@ fun ModelSettingsContent(
             }
         }
         // A blank model (an OpenAI-compatible server before one is picked) is no row of its own.
-        val options = if (model in known || model.isBlank()) known else known + model
-        for (id in options) {
+        val options = remember(model, known, auto) {
+            if (model.isBlank() || model in known.take(8) || (auto && model !in known)) known else listOf(model) + (known - model)
+        }
+        var expanded by remember(choices.provider) { mutableStateOf(false) }
+        val visible = if (expanded) options else options.take(8)
+        for (id in visible) {
             val on = id == model && !(onAuto != null && auto)
             Row(
                 Modifier
@@ -209,6 +235,14 @@ fun ModelSettingsContent(
                     )
                 }
             }
+        }
+        if (visible.size < options.size) {
+            val more = options.size - visible.size
+            Text(
+                tr("Show $more more models", "모델 ${more}개 더 보기"),
+                Modifier.fillMaxWidth().clickable(role = Role.Button) { expanded = true }.padding(14.dp),
+                fontSize = 14.sp, color = c.accentText,
+            )
         }
         if (!custom) {
             Row(
@@ -264,7 +298,6 @@ fun ModelSettingsContent(
             }
         }
 
-        choices.listError?.let { Text(it, Modifier.padding(horizontal = 14.dp), fontSize = 12.5.sp, color = c.textSub) }
 
         Box(Modifier.padding(horizontal = 4.dp, vertical = 10.dp).fillMaxWidth().height(1.dp).background(c.lineSoft))
 

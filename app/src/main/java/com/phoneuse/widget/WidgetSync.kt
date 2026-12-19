@@ -88,7 +88,7 @@ object WidgetSync {
             QuickTileStore.get(app).custom.drop(1).collect { update(app, QuickActionsWidget()) }
         }
         scope.launch {
-            AppGraph.memories.observe().map { it.size to it.firstOrNull()?.id }.distinctUntilChanged().drop(1)
+            AppGraph.memories.changes.drop(1)
                 .catch { Log.w(TAG, "memory updates stopped: ${it.javaClass.simpleName}") }
                 .throttleLatest(STORE_THROTTLE_MS)
                 .collect { update(app, MemoryWidget()) }

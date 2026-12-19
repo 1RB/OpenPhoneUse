@@ -142,7 +142,7 @@ class ProactiveSystem private constructor(private val app: Context) {
      * calendar, memories and asks as well. The next alarm is set in any case.
      */
     suspend fun check(full: Boolean = true) {
-        val deadline = System.currentTimeMillis() + CHECK_BUDGET_MS
+        val deadline = android.os.SystemClock.elapsedRealtime() + CHECK_BUDGET_MS
         var next: ProactiveEngine.NextCheck? = null
         try {
             withTimeout(CHECK_BUDGET_MS) { lock.withLock { next = checkLocked(full, deadline) } }
@@ -254,7 +254,7 @@ class ProactiveSystem private constructor(private val app: Context) {
     private suspend fun readSlow(now: ZonedDateTime, settings: NudgeSettings): Slow {
         val nowMs = now.toInstant().toEpochMilli()
         val memories = if (safe { AppGraph.settings.memoryEnabled.first() } == true) {
-            MemoryDates.usable(safe { AppGraph.memories.observeOnce() }.orEmpty())
+            safe { AppGraph.memories.reminderMemories() }.orEmpty()
         } else {
             emptyList()
         }
@@ -311,7 +311,7 @@ class ProactiveSystem private constructor(private val app: Context) {
 
     /** The briefing with today's weather as its title, when that comes within [WEATHER_TIMEOUT_MS] and the check's time. */
     private suspend fun withWeather(n: Nudge, now: ZonedDateTime, deadline: Long): Nudge {
-        val budget = minOf(WEATHER_TIMEOUT_MS, deadline - System.currentTimeMillis() - POST_RESERVE_MS)
+        val budget = minOf(WEATHER_TIMEOUT_MS, deadline - android.os.SystemClock.elapsedRealtime() - POST_RESERVE_MS)
         if (budget < 1_000) return n
         val line = try {
             withTimeoutOrNull(budget) { weather(now) }

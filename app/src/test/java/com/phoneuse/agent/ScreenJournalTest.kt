@@ -113,4 +113,17 @@ class ScreenJournalTest {
     @Test fun digestKeepsTheAppAndFirstLabels() {
         assertEquals("[earlier screen: viva.republica.toss · 자산 | 수익]", ScreenJournal.digest(screen("자산", "수익")))
     }
+
+    @Test fun switchingAppsPreservesEachVisibleValueIncludingItsLastCharacters() {
+        val labels = listOf("Current inventory: 890527", "수하물 보관함 수령 위치와 접수 번호는 B-0987-XY", "Total after discount: 1,290.05 EUR")
+        val digest = ScreenJournal.digest(screen(*labels.toTypedArray()))
+        labels.forEach { assertTrue(digest, it in digest) }
+    }
+
+    @Test fun digestNeverExpandsAnAlreadyShortenedLabelOrIncludesTheNinthItem() {
+        val page = screen("a".repeat(110) + "hidden", "b", "c", "d", "e", "f", "g", "h", "ninth")
+        val digest = ScreenJournal.digest(page)
+        assertTrue(page.labels.values.first() in digest)
+        assertTrue("hidden" !in digest && "ninth" !in digest)
+    }
 }

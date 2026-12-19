@@ -1,5 +1,8 @@
 package com.phoneuse.agent
 
+import com.phoneuse.screen.Bounds
+import com.phoneuse.screen.CompressedScreen
+
 /**
  * How a quick settle ended ([how], for the step timing log) and how many more ms the full settle could have
  * waited ([remainingMs]). Within that window a late change of the screen restarts the model call.
@@ -15,14 +18,18 @@ data class QuickSettle(val how: String, val remainingMs: Long)
  * [print] is the shown screen's [ScreenJournal.fingerprint] (digits left out): when the live text differs from
  * [hash] only in digits (a clock, a timer, "45%"), it is not a change. Null compares [hash] alone.
  */
-data class ScreenWatch(val hash: Int, val windowMs: Long, val print: Int? = null)
+data class ScreenWatch(
+    val hash: Int, val windowMs: Long, val print: Int? = null, val revision: Long = 0,
+    val areas: List<Bounds> = emptyList(),
+    val matches: ((CompressedScreen) -> Boolean)? = null,
+)
 
 /** Whether steps start the model before the screen has fully settled (a debug broadcast can switch it off to compare). */
 object Speculation {
     @Volatile
     var enabled: Boolean = true
 
-    /** Live screen checks while the model thinks, at most this often. */
+    /** Live screen checks while the model thinks, fallback interval when no event arrives. */
     const val POLL_MS = 120L
 
     /** Restarts per step; after that the step waits like before. */

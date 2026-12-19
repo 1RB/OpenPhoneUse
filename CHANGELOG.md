@@ -4,6 +4,23 @@ All notable changes to OpenPhoneUse are listed here, newest first. The format fo
 
 ## [Unreleased]
 
+## [0.0.11-beta.3]
+
+- The agent keeps a short trail of observed apps and can resume earlier screens during a transfer. Ambiguous launcher names require a specific destination.
+- Batched actions stop if a different app appears unexpectedly, an input label matches multiple editors, or the next screen fails to show the complete edit in the original field.
+- A missing editor triggers one independent observation inside the existing timeout. A stopped sequence reports how far it got and blocks immediate replays of the same dispatched prefix containing edits or taps.
+
+## [0.0.11-beta.2]
+
+- Fixed an issue where changing apps could silently cut the end off a number or identifier. The summary keeps the first eight labels as shown to the model, including any existing truncation marks.
+
+## [0.0.11-beta.1]
+
+- **Early access.** Review the screen before approving consequential actions. A change of instructions cannot undo actions that Android or another app has already received.
+- A correction sent during a task now appears in the same conversation as a user message. Follow-up questions can use the revised details, even after a normal stop and restart.
+- Pending corrections block stale actions before dispatch, including a tap chosen while the model was thinking and later actions in a batch. The assistant keeps observations of steps it already completed.
+- The assistant now prioritizes the response format you request over its default Markdown styling.
+
 - OpenCode Go and Zen work as an **Other (OpenAI-compatible)** server. A chat request now carries the per-conversation `x-opencode-session` header those gateways require, so it answers instead of failing with `400 MissingSessionID`.
 - Tap the search summary under an answer to see the queries and cited pages. Searches with the same queries share a heading. Pages already listed on a results card stay on the card. When there are no other citations, the summary shows just the search count and opens the queries if available. When the sheet lists pages, the source count includes all distinct citations in the answer. Pages without a matching search appear under "Sources cited". (#36)
 - Source links on results cards now open even when the address starts with uppercase `HTTPS://`. A link without a title shows its site name.
@@ -18,7 +35,7 @@ All notable changes to OpenPhoneUse are listed here, newest first. The format fo
 - A tap the app reports as done but that changes nothing is touched once more for real, and a step that leaves the screen exactly as it was says "no visible change", so the agent stops repeating it. A step that only changes a number, like a quantity going up, counts as a change.
 - The agent opens an app fresh only the first time in a task, checks results on the screen it is on instead of leaving and reopening, and asks when the screen cannot show which item you meant.
 
-- The default model is GPT-6.2 Sol, in place of GPT-6.1 Terra, for the ChatGPT plan and an OpenAI API key. A model you picked yourself stays as it is; with **Auto**, the app moves to GPT-6.2 Sol.
+- The built-in default for ChatGPT and OpenAI API accounts is GPT-6.3 Astra. An explicit model selection stays in place. Auto can follow the model list available to your account.
 
 - More AI providers under **Other (OpenAI-compatible)**: Cerebras, Fireworks, Kimi, Z.ai (GLM), Qwen, MiniMax, Hugging Face, NVIDIA, SambaNova, DeepInfra, Nebius, SiliconFlow, Cohere, Upstage and CLOVA Studio online, and vLLM, llama.cpp and Jan on the phone. Settings shows online services and servers on the phone as two groups.
 - A server that refuses the usage request in the stream (CLOVA Studio, SambaNova) is asked again without it instead of failing.

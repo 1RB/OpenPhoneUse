@@ -6,7 +6,7 @@ package com.phoneuse.chat
  * [create] (as v3 does), so a new and an upgraded database end up with the same schema.
  */
 object ChatDbSchema {
-    const val VERSION = 9
+    const val VERSION = 10
 
     /** Version 2 as created: conversations and messages, with cards_json. */
     private val v2: List<String> = listOf(
@@ -113,8 +113,10 @@ object ChatDbSchema {
             "FROM notifications",
     )
 
-    /** The current schema, for a fresh install: the same statements an upgrade runs, so both end up equal. */
-    val create: List<String> = v2 + v3 + v4 + v5 + v6 + v7 + v8 + v9
+    private val v10 = listOf("CREATE INDEX idx_messages_timeline ON messages(created_at, id)")
+
+    /** Fresh installs and upgrades run the same schema statements. */
+    val create: List<String> = v2 + v3 + v4 + v5 + v6 + v7 + v8 + v9 + v10
 
     /**
      * After deleting everything (Settings "모든 데이터 지우기"): merges the full-text segments so deleted text
@@ -137,6 +139,7 @@ object ChatDbSchema {
         7 to v7,
         8 to v8 + v8Seed,
         9 to v9,
+        10 to v10,
     )
 
     /** The statements that take a database from [from] to [to], in order. */

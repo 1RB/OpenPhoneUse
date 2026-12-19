@@ -23,8 +23,9 @@ class ChatFormatTest {
         assertEquals("GPT-5.6 Codex Mini", modelDisplayName("gpt-5.6-codex-mini"))
         assertEquals("o4-mini", modelDisplayName("o4-mini"))
 
-        assertEquals("Terra", modelChipName("gpt-6.1-terra"))
-        assertEquals("Codex Mini", modelChipName("gpt-5.6-codex-mini"))
+        assertEquals("6.3 Astra", modelChipName("gpt-6.3-astra"))
+        assertEquals("6.1 Terra", modelChipName("gpt-6.1-terra"))
+        assertEquals("5.6 Codex Mini", modelChipName("gpt-5.6-codex-mini"))
         assertEquals("GPT-5", modelChipName("gpt-5"))
         assertEquals("o4-mini", modelChipName("o4-mini"))
     }

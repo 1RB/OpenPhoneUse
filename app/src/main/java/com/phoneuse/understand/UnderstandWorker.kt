@@ -53,7 +53,7 @@ class UnderstandWorker(context: Context, params: WorkerParameters) : CoroutineWo
 
         override suspend fun client(): Pair<com.phoneuse.model.ModelClient, String>? {
             val backend = AppGraph.runner.automaticBackend() ?: return null
-            val model = backend.lightModel ?: AppGraph.settings.model.first()
+            val model = backend.selection.quick
             return backend.client(ModelOptions(model, fast = false, effort = "low"), AppGraph.http) to model
         }
 

@@ -24,12 +24,18 @@ data class StepTimings(
     val screenChars: Int = 0,
     /** Model calls cancelled and sent again because the screen changed meanwhile (see [Speculation]). */
     val restarts: Int = 0,
+    val transport: String? = null,
+    val launchOverlapMs: Long? = null,
+    val launchFrame: Boolean = false,
 ) {
     /** One line, e.g. `step=3 model=2140ms ttfb=310ms out=1650ms in=8123tok/23000ch | tap 820ms settle=410ms(quiet) read=95ms screen=3412ch`. */
     fun format(): String = buildString {
         append("step=").append(step).append(" model=").append(modelMs).append("ms")
         firstByteMs?.let { append(" ttfb=").append(it).append("ms") }
         firstOutputMs?.let { append(" out=").append(it).append("ms") }
+        transport?.let { append(" transport=").append(it) }
+        launchOverlapMs?.let { append(" launch_overlap=").append(it).append("ms") }
+        if (launchFrame) append(" launch_frame=verified")
         if (restarts > 0) append(" restarts=").append(restarts)
         append(" in=")
         inputTokens?.let { append(it).append("tok/") }
@@ -58,7 +64,10 @@ class ToolClock {
     var shotMs = 0L
         private set
 
+    internal var launchFrame = false
+
     fun reset() {
+        launchFrame = false
         settleMs = 0
         readMs = 0
         shotMs = 0

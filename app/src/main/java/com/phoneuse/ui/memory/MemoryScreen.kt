@@ -46,6 +46,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -143,7 +145,20 @@ fun MemoryScreen(
     val zone = remember { ZoneId.systemDefault() }
     val now = remember(memories) { System.currentTimeMillis() }
     val today = remember(now) { Instant.ofEpochMilli(now).atZone(zone).toLocalDate() }
-    val shown = remember(memories, tab, query) { MemoryLabels.filter(memories, tab, query) }
+    val shown = if (query.isBlank()) {
+        remember(memories, tab) { MemoryLabels.filter(memories, tab, "") }
+    } else key(store, tab, query, memories) {
+        val results by produceState(emptyList<Memory>()) {
+            value = try {
+                store.search(query, Int.MAX_VALUE, tab)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                MemoryLabels.filter(memories, tab, query)
+            }
+        }
+        results
+    }
 
     val snackbar = remember { SnackbarHostState() }
 

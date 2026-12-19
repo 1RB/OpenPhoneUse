@@ -4,7 +4,13 @@ import com.phoneuse.cards.CardSpec
 import com.phoneuse.i18n.tr
 
 /** A phone tool's user-facing fact. Only these templates, counts and levels may reach the chat. */
-class PhoneOutcome private constructor(val text: String, val unverified: Boolean = false) {
+class PhoneOutcome private constructor(
+    val text: String,
+    val unverified: Boolean = false,
+    /** Measured volume, including Android's rounding to the nearest available step. */
+    internal val volumePercent: Int? = null,
+    internal val volumeMatched: Boolean = false,
+) {
     companion object {
         val alarmRequested get() = PhoneOutcome(tr("OpenPhoneUse asked the clock app to set the alarm.", "시계 앱에 알람 설정을 요청했어요."), true)
         val alarmVerified get() = PhoneOutcome(tr("The phone showed an alarm at the requested time.", "요청한 시각에 울릴 알람을 확인했어요."))
@@ -34,6 +40,7 @@ class PhoneOutcome private constructor(val text: String, val unverified: Boolean
 
         fun volumeReadback(
             level: Int?, requestedLevel: Int?, requestedRinger: RingerMode?, reportedRinger: RingerMode?,
+            matched: Boolean = false,
         ): PhoneOutcome {
             val volume = when {
                 level == null && requestedLevel != null -> tr("OpenPhoneUse requested $requestedLevel% volume.", "음량을 ${requestedLevel}%로 설정해 달라고 요청했어요.")
@@ -57,7 +64,7 @@ class PhoneOutcome private constructor(val text: String, val unverified: Boolean
                 )
             }
             val unverified = (requestedLevel != null && level == null) || (requestedRinger != null && reportedRinger == null)
-            return PhoneOutcome(listOfNotNull(volume, ringer).joinToString(" "), unverified)
+            return PhoneOutcome(listOfNotNull(volume, ringer).joinToString(" "), unverified, volumePercent = level, volumeMatched = matched)
         }
 
         fun ringerBeforeVolumeFailure(mode: RingerMode, verified: Boolean) = if (verified) PhoneOutcome(tr(

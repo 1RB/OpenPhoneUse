@@ -120,11 +120,13 @@ object WebSearch {
             val lineStart = run.range.first == 0 || marked[run.range.first - 1] == '\n'
             if (lineStart) stretches.joinToString("") else stretches.firstOrNull(String::isNotEmpty).orEmpty()
         }
-            .replace(Regex("""[ \t]+\n"""), "\n")
-            .replace(Regex("""\n{3,}"""), "\n\n")
+            .replace(TRAILING_SPACES, "\n")
+            .replace(EXTRA_BREAKS, "\n\n")
             .trimEnd()
     }
 
+    private val TRAILING_SPACES = Regex("""[ \t]+\n""")
+    private val EXTRA_BREAKS = Regex("""\n{3,}""")
     private val MARK = Regex("\uE200[^\uE200\uE201]*(?:\uE201|$)|[\uE200-\uE2FF]")
     /**
      * Marks in a row, each already one \uE200, with the spaces or tabs before, between and after them. The

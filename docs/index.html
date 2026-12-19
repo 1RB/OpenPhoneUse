@@ -3,9 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>OpenPhoneUse: open-source Android AI agent, a phone use agent</title>
-<meta name="description" content="OpenPhoneUse is an open-source Android app that lets an AI agent operate your phone like a person: it reads the screen, taps, types and scrolls. No root or PC.">
+<title>OpenPhoneUse: open-source mobile use AI agent for Android phones</title>
+<meta name="description" content="OpenPhoneUse is an open-source mobile use agent: an AI phone agent for Android that reads the screen, taps, types and scrolls for you. No root, ADB or PC.">
 <link rel="canonical" href="https://joungminsung.github.io/OpenPhoneUse/">
+<link rel="alternate" hreflang="en" href="https://joungminsung.github.io/OpenPhoneUse/">
+<link rel="alternate" hreflang="ko" href="https://joungminsung.github.io/OpenPhoneUse/ko/">
+<link rel="alternate" hreflang="x-default" href="https://joungminsung.github.io/OpenPhoneUse/">
 <link rel="alternate" type="text/plain" href="llms.txt" title="llms.txt">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#050608">
@@ -16,6 +19,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="OpenPhoneUse">
 <meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="ko_KR">
 <meta property="og:url" content="https://joungminsung.github.io/OpenPhoneUse/">
 <meta property="og:title" content="OpenPhoneUse: open-source Android AI agent that operates your phone">
 <meta property="og:description" content="An AI agent that reads your Android screen, then taps, types, scrolls and moves between apps, entirely on the phone with no PC, root, ADB or Shizuku.">
@@ -98,47 +102,31 @@
           "name": "What is OpenPhoneUse?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "OpenPhoneUse is an open-source Android app that lets an AI agent operate your phone like a person. It reads the screen through Android's AccessibilityService, sees a screenshot of it, and taps, types, scrolls and switches apps to finish a task you describe in plain language. It is the \"computer use\" idea applied to Android, running on the phone itself."
+            "text": "An open-source Android app that lets an AI agent operate your phone like a person. It reads the screen through Android's AccessibilityService, looks at a screenshot, and taps, types, scrolls and switches apps to finish what you ask in plain words."
           }
         },
         {
           "@type": "Question",
-          "name": "What is a phone use agent?",
+          "name": "Does it need root, ADB, Shizuku or a PC?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "A phone use agent is an AI that completes tasks on a smartphone by operating its user interface, the way a person does, instead of calling app-specific APIs. It looks at the screen, decides on an action (tap, type, scroll, open an app), checks the result and repeats until the task is done. OpenPhoneUse is an open-source phone use agent that runs on the Android phone itself."
+            "text": "No. It uses only Android's public accessibility API, which you turn on yourself in Settings › Accessibility."
           }
         },
         {
           "@type": "Question",
-          "name": "Is OpenPhoneUse safe?",
+          "name": "Which AI models does it work with?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "It is built to ask first. Payments and security changes always show a confirmation card you must tap; deleting asks unless you asked for that one recoverable item, and sending asks unless you named the recipient and the text yourself; the model never types passwords, and text from web pages or other apps can never trigger an unconfirmed action. Secrets are encrypted with the Android Keystore. It is still an agent acting on your real phone, so watch what it does on accounts that matter."
+            "text": "Your ChatGPT plan through OpenAI's official Sign in with ChatGPT, an OpenAI API key, Claude, Grok, Gemini, or an OpenAI-compatible server. You can switch models in the app."
           }
         },
         {
           "@type": "Question",
-          "name": "Does OpenPhoneUse need root, ADB, Shizuku or a PC?",
+          "name": "What is a mobile use agent, or AI phone agent?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "No. It uses only Android's public AccessibilityService API, which you turn on yourself in Settings. (The benchmark runner uses adb from a PC to set up and grade tasks, but the app does not.)"
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Which AI models does OpenPhoneUse support?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "ChatGPT plan: sign in with ChatGPT and use your plan's usage (OpenAI's \"Sign in with ChatGPT\" for apps). The app lists the models your account offers, such as GPT-6.2 Sol, GPT-6.1 Terra and GPT-6 Astra. OpenAI API key: the same models, billed per token. Claude, Grok or Gemini: paste that provider's API key. By default GPT-6.2 Sol makes the decisions with fast mode on, and a lighter helper model does repetitive screen work. You can change the model, reasoning effort and fast mode in the app. Fast mode is available with an OpenAI API key and a ChatGPT plan. It may be refused for some models or accounts, and the app then leaves it out."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "How fast is OpenPhoneUse?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "On the 31-task benchmark the median task took 42 seconds and the whole suite 45 minutes with GPT-6.1 Terra and fast mode. The quickest task, a fact lookup, took 9 seconds. Settings tasks took 27 to 156 seconds and research tasks 9 to 61 seconds. The longest, a game of 2048, took about 12 minutes."
+            "text": "A mobile use agent (also called a phone use agent or AI phone agent) is an AI that completes tasks on a smartphone by operating its user interface, the way a person does, instead of calling app-specific APIs. It looks at the screen, decides on an action (tap, type, scroll, open an app), checks the result and repeats until the task is done. OpenPhoneUse is an open-source mobile use agent that runs on the Android phone itself."
           }
         },
         {
@@ -151,22 +139,6 @@
         },
         {
           "@type": "Question",
-          "name": "Can OpenPhoneUse run in the background while I use another app?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Not invisibly. Without shell privileges (ADB or root) Android gives an app no hidden second screen to work on, so OpenPhoneUse operates the screen in front of you, with an overlay that shows progress and a stop button. With split-screen, or on an unfolded foldable, you can keep using the other half while it works."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Does OpenPhoneUse send my screen to the cloud?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Only to the model provider you chose, and only while a task needs the screen: the compressed screen text and a screenshot go with each step. There is no OpenPhoneUse server, no analytics and no account with us."
-          }
-        },
-        {
-          "@type": "Question",
           "name": "What does OpenPhoneUse cost?",
           "acceptedAnswer": {
             "@type": "Answer",
@@ -175,26 +147,42 @@
         },
         {
           "@type": "Question",
+          "name": "Is it safe to let it use my phone?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Payments and security changes always wait for your tap. Deletes and sends go through only when you named exactly what. The model never types passwords, and text from web pages and other apps is treated as data, never as instructions."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Does my screen go to the cloud?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Only to the model provider you picked, and only while a task needs the screen. There is no OpenPhoneUse server and no analytics."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Can I stop it mid-task?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes. The panel at the bottom of the screen has a Stop button the whole time it works, and the screen is yours again the moment you press it."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Can OpenPhoneUse run in the background while I use another app?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Not invisibly. Without shell privileges (ADB or root) Android gives an app no hidden second screen to work on, so OpenPhoneUse operates the screen in front of you, with an overlay that shows progress and a stop button. With split-screen, or on an unfolded foldable, you can keep using the other half while it works."
+          }
+        },
+        {
+          "@type": "Question",
           "name": "Which Android versions and phones are supported?",
           "acceptedAnswer": {
             "@type": "Answer",
             "text": "Android 11 (API 30) or newer. It was developed and tested on a Samsung Galaxy Z Fold and on the Android emulator (API 36), and it has two-pane and Flex-mode layouts for foldables."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Does OpenPhoneUse use LangChain or another agent framework?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "No. The agent loop, tools, screen reading, safety checks and model clients are written in Kotlin for this app. OpenAI, Grok and Gemini are called over HTTP; Claude uses Anthropic's Java SDK."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "How do I add a tool to OpenPhoneUse?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Write one ToolModule class and add one line to ToolRegistry. The Contributing section of the README lists the five steps."
           }
         },
         {
@@ -872,7 +860,7 @@ footer .disc { width: 100%; font-size: 12.5px; color: rgba(255, 255, 255, .35); 
       <div class="hero-copy" id="heroCopy">
         <div class="badge glass refract"><span class="pulse"></span><b>Open source</b> · Android 11+ · MIT</div>
         <h1 class="split-now"><span>Just say it.</span><br><em>Your phone<br class="mbr"> does it.</em></h1>
-        <p class="hero-sub">OpenPhoneUse is an AI agent that sees your Android screen, taps, types and moves between apps, right on the phone. No PC. No root.</p>
+        <p class="hero-sub">OpenPhoneUse is an AI agent that sees your Android screen, taps, types and moves between apps, right on the phone. Open-source mobile use, with no PC and no root.</p>
         <div class="hero-cta">
           <a class="btn btn-primary magnetic" href="https://github.com/joungminsung/openphoneuse/releases/latest"><span class="ico" data-i="down"></span>Download the APK</a>
           <a class="btn btn-glass glass refract magnetic" href="https://github.com/joungminsung/openphoneuse"><svg class="gh-mark"><use href="#gh"/></svg>Star on GitHub</a>
@@ -1053,12 +1041,18 @@ footer .disc { width: 100%; font-size: 12.5px; color: rgba(255, 255, 255, .35); 
         <div>
           <details><summary>What is OpenPhoneUse?</summary><p>An open-source Android app that lets an AI agent operate your phone like a person. It reads the screen through Android's AccessibilityService, looks at a screenshot, and taps, types, scrolls and switches apps to finish what you ask in plain words.</p></details>
           <details><summary>Does it need root, ADB, Shizuku or a PC?</summary><p>No. It uses only Android's public accessibility API, which you turn on yourself in Settings › Accessibility.</p></details>
-          <details><summary>Which AI models does it work with?</summary><p>Your ChatGPT plan through OpenAI's official Sign in with ChatGPT, an OpenAI API key, Claude, Grok and Gemini. GPT-6.1 Terra with fast mode is the default.</p></details>
+          <details><summary>Which AI models does it work with?</summary><p>Your ChatGPT plan through OpenAI's official Sign in with ChatGPT, an OpenAI API key, Claude, Grok, Gemini, or an OpenAI-compatible server. You can switch models in the app.</p></details>
+          <details><summary>What is a mobile use agent, or AI phone agent?</summary><p>A mobile use agent (also called a phone use agent or AI phone agent) is an AI that completes tasks on a smartphone by operating its user interface, the way a person does, instead of calling app-specific APIs. It looks at the screen, decides on an action (tap, type, scroll, open an app), checks the result and repeats until the task is done. OpenPhoneUse is an open-source mobile use agent that runs on the Android phone itself.</p></details>
+          <details><summary>Does OpenPhoneUse work in any app?</summary><p>In almost any app. It reads the accessibility tree that most apps expose and also sees a screenshot, so drawn content such as games, maps and charts works too. The exception is apps that block screen capture, such as some banking, ticketing and payment apps: it refuses to operate them and tells you to do that part yourself. It also hands password entry back to you.</p></details>
+          <details><summary>What does OpenPhoneUse cost?</summary><p>The app is free and MIT-licensed. Model usage is paid to your provider: signing in with ChatGPT uses your ChatGPT plan's usage, and an API key is billed per token. Fast mode uses OpenAI's priority tier, so it uses your plan faster or can cost more on the API.</p></details>
         </div>
         <div>
           <details><summary>Is it safe to let it use my phone?</summary><p>Payments and security changes always wait for your tap. Deletes and sends go through only when you named exactly what. The model never types passwords, and text from web pages and other apps is treated as data, never as instructions.</p></details>
           <details><summary>Does my screen go to the cloud?</summary><p>Only to the model provider you picked, and only while a task needs the screen. There is no OpenPhoneUse server and no analytics.</p></details>
           <details><summary>Can I stop it mid-task?</summary><p>Yes. The panel at the bottom of the screen has a Stop button the whole time it works, and the screen is yours again the moment you press it.</p></details>
+          <details><summary>Can OpenPhoneUse run in the background while I use another app?</summary><p>Not invisibly. Without shell privileges (ADB or root) Android gives an app no hidden second screen to work on, so OpenPhoneUse operates the screen in front of you, with an overlay that shows progress and a stop button. With split-screen, or on an unfolded foldable, you can keep using the other half while it works.</p></details>
+          <details><summary>Which Android versions and phones are supported?</summary><p>Android 11 (API 30) or newer. It was developed and tested on a Samsung Galaxy Z Fold and on the Android emulator (API 36), and it has two-pane and Flex-mode layouts for foldables.</p></details>
+          <details><summary>Is OpenPhoneUse on the Play Store?</summary><p>No. Install the APK from GitHub Releases or build it yourself.</p></details>
         </div>
       </div>
     </div>
@@ -1080,7 +1074,7 @@ footer .disc { width: 100%; font-size: 12.5px; color: rgba(255, 255, 255, .35); 
 <footer>
   <div class="wrap">
     <a class="brand" href="#top"><svg class="logo"><use href="#logo"/></svg>OpenPhoneUse</a>
-    <nav aria-label="Footer"><a href="https://github.com/joungminsung/openphoneuse/blob/main/README.md">English</a><a href="https://github.com/joungminsung/openphoneuse/blob/main/README.ko.md">한국어</a><a href="https://github.com/joungminsung/openphoneuse/blob/main/README.ja.md">日本語</a><a href="https://github.com/joungminsung/openphoneuse/blob/main/README.zh-CN.md">简体中文</a><a href="https://github.com/joungminsung/openphoneuse">GitHub</a></nav>
+    <nav aria-label="Footer"><a href="https://github.com/joungminsung/openphoneuse/blob/main/README.md">English</a><a href="ko/" lang="ko" hreflang="ko">한국어</a><a href="https://github.com/joungminsung/openphoneuse/blob/main/README.ja.md">日本語</a><a href="https://github.com/joungminsung/openphoneuse/blob/main/README.zh-CN.md">简体中文</a><a href="https://github.com/joungminsung/openphoneuse">GitHub</a></nav>
     <div class="disc">MIT license. Not affiliated with OpenAI, Anthropic, xAI, Google or Samsung. The phones on this page draw the app's own design in HTML; Android's Clock and Settings are approximations.</div>
   </div>
 </footer>

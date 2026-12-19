@@ -40,6 +40,7 @@ object PuIcons {
     val Back by lazy { stroke("back", 2.2f, "m15 5-7 7 7 7") }
     val Check by lazy { stroke("check", 2.2f, "m5 12 5 5 9-10") }
     val Alert by lazy { stroke("alert", 2.2f, "M12 7v6M12 17h.01") }
+    val MicOff by lazy { stroke("micOff", 2f, "M3 3l18 18M9 5a3 3 0 0 1 6 1v5M9 9v2a3 3 0 0 0 4 2.8M5.5 11a6.5 6.5 0 0 0 11 4.7M18.5 11v1M12 18v3") }
     val Mic by lazy { stroke("mic", 2f, rect(9f, 3f, 6f, 11f, 3f), "M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21") }
     val Send by lazy { stroke("send", 2.4f, "M12 19V5M5.5 11.5 12 5l6.5 6.5") }
     val Step by lazy { stroke("step", 2f, "M5 12h14M13 6l6 6-6 6") }

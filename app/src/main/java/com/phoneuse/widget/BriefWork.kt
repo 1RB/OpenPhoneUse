@@ -121,7 +121,7 @@ class BriefWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
     private suspend fun write(facts: BriefFacts): String? {
         val backend = AppGraph.runner.automaticBackend() ?: return null
         val model = backend.client(
-            ModelOptions(backend.lightModel ?: AppGraph.settings.model.first(), fast = false, effort = "low"),
+            ModelOptions(backend.selection.quick, fast = false, effort = "low"),
             AppGraph.http,
         )
         val turn = try {

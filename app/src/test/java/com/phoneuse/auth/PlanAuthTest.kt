@@ -705,6 +705,39 @@ class PlanAuthTest {
         assertRefused(client, answerWith(id("N", iss = "https://auth.openai.com/")))
     }
 
+    @Test fun anUnreadableSessionNeverReportsSignInSuccess() = runBlocking {
+        val store = object : PlanStore by MemoryPlanStore() {
+            override suspend fun load(): PlanTokens? = null
+        }
+        val login = PlanLogin(http, store, tokenClient(), port = 0)
+        try {
+            login.login { url ->
+                val q = query(url)
+                server.enqueue(tokenAnswer(q.getValue("nonce")!!))
+                back(q, "CODE", "oaiapp_1")
+            }
+            fail("unreadable session")
+        } catch (e: AuthException) {
+            assertEquals("session_unreadable", e.code)
+        }
+    }
+
+    @Test fun browserReturnsBeforeExchangeAndSuccessWaitsForStorage() = runBlocking {
+        val store = MemoryPlanStore()
+        var returns = 0
+        val login = PlanLogin(http, store, tokenClient(), port = 0, onCallback = {
+            assertNull(store.tokens)
+            returns++
+        })
+        val result = login.login { url ->
+            val q = query(url)
+            server.enqueue(tokenAnswer(q.getValue("nonce")!!))
+            back(q, "CODE", "oaiapp_1")
+        }
+        assertEquals(1, returns)
+        assertEquals(result, store.tokens)
+    }
+
     // One registration per ChatGPT account (accounts and sessions page).
 
     @Test fun anotherAccountRegistersItsOwnClientAndLeavesTheFirstOneAlone() = runBlocking {

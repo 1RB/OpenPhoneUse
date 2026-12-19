@@ -1,9 +1,11 @@
 package com.phoneuse.chat
 
 import android.content.ContentValues
+import android.database.Cursor
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import com.phoneuse.cards.CardSpec
+import com.phoneuse.model.InputItem
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -30,32 +32,100 @@ class SqliteChatRepository(private val helper: ChatDb, private val attachmentsDi
         }
     }.flowOn(Dispatchers.IO)
 
-    override fun messages(conversationId: Long): Flow<List<ChatMessage>> = version.map {
-        helper.readableDatabase.query(
-            "messages",
-            arrayOf("id", "conversation_id", "role", "text", "steps_json", "created_at", "cards_json", "attachments_json"),
-            "conversation_id = ?", arrayOf(conversationId.toString()), null, null, "id ASC",
-        ).use { c ->
-            buildList {
-                while (c.moveToNext()) {
-                    val (cards, extras) = CardsColumn.decode(c.getString(6))
-                    add(
-                        ChatMessage(
-                            id = c.getLong(0),
-                            conversationId = c.getLong(1),
-                            role = MessageRole.valueOf(c.getString(2)),
-                            text = c.getString(3),
-                            steps = StepsCodec.decode(c.getString(4)),
-                            createdAt = c.getLong(5),
-                            cards = cards,
-                            extras = extras,
-                            attachments = AttachmentsColumn.decode(c.getString(7)),
-                        ),
-                    )
-                }
-            }
+    override fun timeline(before: TimelineCursor?): Flow<Timeline> = version.map {
+        // Read both sides of the cursor in one SQLite snapshot. Inserts must not push an
+        // already visible row off the oldest end. Deletions disappear on the next emission.
+        val args = TimelineSql.args(before)
+        val sql = TimelineSql.window(before)
+        helper.readableDatabase.rawQuery(sql, args + args).use { c ->
+            val rows = c.decoded().toMutableList()
+            val more = rows.size > TimelineSql.SIZE && (before == null || rows[rows.lastIndex - TimelineSql.SIZE].let {
+                it.createdAt < before.time || (it.createdAt == before.time && it.id < before.id)
+            })
+            if (more) rows.removeAt(rows.lastIndex)
+            Timeline(rows.asReversed(), more)
         }
     }.flowOn(Dispatchers.IO)
+
+    override fun messages(conversationId: Long): Flow<List<ChatMessage>> = version.map {
+        rows(conversationId, "id ASC").use { cursor -> cursor.decoded().toList() }
+    }.flowOn(Dispatchers.IO)
+
+    override fun preview(conversationId: Long): Flow<List<ChatMessage>> = version.map {
+        val recent = rows(conversationId, "id DESC", TimelineSql.SIZE).use { it.decoded().toList().asReversed() }
+        if (recent.size < TimelineSql.SIZE || recent.any { it.cards.isNotEmpty() }) return@map recent
+        // A foldable's result pane can still show the last card from an older turn.
+        // The same column also holds reply metadata, which need not contain a card.
+        val previous = helper.readableDatabase.rawQuery(
+            "SELECT ${TimelineSql.COLUMNS} FROM messages WHERE conversation_id=? AND id<? " +
+                "AND cards_json IS NOT NULL ORDER BY id DESC",
+            arrayOf(conversationId.toString(), recent.first().id.toString()),
+        ).use { cursor -> cursor.decoded().firstOrNull { it.cards.isNotEmpty() } }
+        if (previous == null) recent else listOf(previous) + recent
+    }.flowOn(Dispatchers.IO)
+
+    override suspend fun interruptedBefore(startedAt: Long): List<Long> = withContext(Dispatchers.IO) {
+        helper.readableDatabase.rawQuery(
+            "SELECT c.id FROM conversations c JOIN messages m ON m.id = " +
+                "(SELECT id FROM messages WHERE conversation_id=c.id ORDER BY id DESC LIMIT 1) " +
+                "WHERE m.role='USER' AND m.created_at < ? ORDER BY c.updated_at DESC,c.id DESC",
+            arrayOf(startedAt.toString()),
+        ).use { c -> buildList { while (c.moveToNext()) add(c.getLong(0)) } }
+    }
+
+    override suspend fun historyWindow(conversationId: Long, loadImage: (Attachment) -> InputItem.UserImage?): HistoryWindow =
+        withContext(Dispatchers.IO) {
+            // Android fills a CursorWindow and counts even rows the builder never consumes.
+            // Bound that first read, then seek further only for unusually short turns.
+            val size = 1024
+            rows(conversationId, "id DESC", size).use { cursor ->
+                var tail: Cursor? = null
+                val messages = sequence {
+                    var last = Long.MAX_VALUE
+                    for (message in cursor.decoded()) {
+                        last = message.id
+                        yield(message)
+                    }
+                    if (cursor.count == size) {
+                        val more = helper.readableDatabase.rawQuery(
+                            "SELECT ${TimelineSql.COLUMNS} FROM messages WHERE conversation_id=? AND id<? ORDER BY id DESC",
+                            arrayOf(conversationId.toString(), last.toString()),
+                        )
+                        tail = more
+                        yieldAll(more.decoded())
+                    }
+                }
+                try { HistoryBuilder.window(messages, loadImage = loadImage) } finally { tail?.close() }
+            }
+        }
+
+    override suspend fun title(conversationId: Long): String? = withContext(Dispatchers.IO) {
+        helper.readableDatabase.query(
+            "conversations", arrayOf("title"), "id = ?", arrayOf(conversationId.toString()), null, null, null,
+        ).use { if (it.moveToFirst()) it.getString(0) else null }
+    }
+
+    private fun rows(conversationId: Long, order: String, limit: Int? = null) = helper.readableDatabase.query(
+        "messages",
+        arrayOf("id", "conversation_id", "role", "text", "steps_json", "created_at", "cards_json", "attachments_json"),
+        "conversation_id = ?", arrayOf(conversationId.toString()), null, null, order, limit?.toString(),
+    )
+
+    private fun Cursor.decoded(): Sequence<ChatMessage> = generateSequence {
+        if (!moveToNext()) return@generateSequence null
+        val (cards, extras) = CardsColumn.decode(getString(6))
+        ChatMessage(
+            id = getLong(0),
+            conversationId = getLong(1),
+            role = MessageRole.valueOf(getString(2)),
+            text = getString(3),
+            steps = StepsCodec.decode(getString(4)),
+            createdAt = getLong(5),
+            cards = cards,
+            extras = extras,
+            attachments = AttachmentsColumn.decode(getString(7)),
+        )
+    }
 
     override suspend fun createConversation(title: String): Long = write { db ->
         db.insertOrThrow("conversations", null, ContentValues().apply {

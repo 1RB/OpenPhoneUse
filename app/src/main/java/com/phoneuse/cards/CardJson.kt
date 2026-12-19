@@ -50,6 +50,7 @@ object CardJson {
     }
 
     /** Strict: the model's show_card input. Checks sizes, decodes and runs [CardSpec.validate]. */
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
     fun parse(element: JsonElement): CardParse {
         val obj = element as? JsonObject ?: return CardParse.Error("card는 객체여야 해요")
         sizeError(obj, "card")?.let { return CardParse.Error(it) }

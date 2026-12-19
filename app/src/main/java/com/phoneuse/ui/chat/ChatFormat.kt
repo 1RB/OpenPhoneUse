@@ -32,13 +32,11 @@ fun modelDisplayName(id: String): String {
     return "GPT-${parts[1]}" + if (words.isEmpty()) "" else " $words"
 }
 
-/** The short name in the top-bar chip: "gpt-6.1-terra" → "Terra". */
+/** Keep the version visible when Auto updates a model within the same family. */
 fun modelChipName(id: String): String {
     val display = modelDisplayName(id)
     if (display.startsWith("Claude ")) return display.removePrefix("Claude ")
-    if (!display.startsWith("GPT-")) return display
-    val space = display.indexOf(' ')
-    return if (space < 0) display else display.substring(space + 1)
+    return if (' ' in display) display.removePrefix("GPT-") else display
 }
 
 private fun zoned(millis: Long, zone: ZoneId): ZonedDateTime = Instant.ofEpochMilli(millis).atZone(zone)
