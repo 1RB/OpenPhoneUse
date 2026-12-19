@@ -825,7 +825,7 @@ private fun AppRoot(
                     listOf(
                         PuTab(Screen.CHAT, tr("Chat", "대화"), PuIcons.Chat, PuIcons.ChatFilled, badge = screen != Screen.CHAT && asking != null),
                         PuTab(Screen.ROUTINES, tr("Routines", "루틴"), PuIcons.Clock, PuIcons.ClockFilled),
-                        PuTab(Screen.MEMORY, tr("Memory", "메모리"), PuIcons.Spark, PuIcons.SparkFilled),
+                        PuTab(Screen.MEMORY, tr("Memory", "기억"), com.phoneuse.ui.memory.MemoryIcons.Outline, com.phoneuse.ui.memory.MemoryIcons.Filled),
                         PuTab(Screen.SETTINGS, tr("Settings", "설정"), PuIcons.Gear, PuIcons.Gear),
                     ),
                     selected = screen,
