@@ -9,12 +9,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -31,7 +29,6 @@ import androidx.compose.ui.unit.sp
 import com.phoneuse.i18n.tr
 import com.phoneuse.ui.theme.GroupShape
 import com.phoneuse.ui.theme.PuButton
-import com.phoneuse.ui.theme.PuIcons
 import com.phoneuse.ui.theme.PuSans
 import com.phoneuse.ui.theme.pu
 
@@ -57,14 +54,10 @@ internal fun RoutineComposer(
         Modifier.fillMaxWidth().clip(GroupShape).background(c.surface).padding(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(PuIcons.Spark, null, tint = c.accent, modifier = Modifier.size(16.dp))
-            Text(
-                if (refining) tr("Refine with AI", "AI로 다듬기") else tr("Make it with AI", "AI로 만들기"),
-                Modifier.padding(start = 6.dp),
-                fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = c.accentText,
-            )
-        }
+        Text(
+            if (refining) tr("Refine with AI", "AI로 다듬기") else tr("Make it with AI", "AI로 만들기"),
+            fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = c.textSub,
+        )
         for (s in said.takeLast(3)) {
             Text("“$s”", fontSize = 13.sp, lineHeight = 18.sp, color = c.textSub, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
@@ -77,7 +70,7 @@ internal fun RoutineComposer(
                         tr("Try again", "다시 시도"),
                         Modifier.clip(RoundedCornerShape(16.dp)).clickable(role = Role.Button, onClick = onRetry).heightIn(min = 36.dp)
                             .padding(horizontal = 10.dp, vertical = 8.dp),
-                        fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = c.accentText,
+                        fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = c.text,
                     )
                 }
             }
@@ -100,7 +93,7 @@ internal fun RoutineComposer(
                     enabled = !drafting,
                     maxLines = 4,
                     textStyle = TextStyle(fontFamily = PuSans, fontSize = 14.5.sp, lineHeight = 20.sp, color = c.text),
-                    cursorBrush = SolidColor(c.accent),
+                    cursorBrush = SolidColor(c.text),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                     keyboardActions = KeyboardActions(onSend = { if (value.isNotBlank() && !drafting) onSend() }),
                     modifier = Modifier.fillMaxWidth(),
