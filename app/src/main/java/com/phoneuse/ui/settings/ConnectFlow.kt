@@ -6,6 +6,7 @@ import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -148,9 +149,9 @@ internal fun ConnectFlow(
             Group(Modifier.padding(top = 4.dp)) {
                 ProviderCompany.entries.forEachIndexed { i, company ->
                     val ready = company.modes.filter { m -> providers.firstOrNull { it.mode == m }?.let { it.connected && !it.needsPlanConsent } == true }
-                    RowDivider(i == 0)
-                    SettingRow(
-                        null, company.title, sub = company.blurb, subLines = 2, leading = {},
+                    NameDivider(i == 0)
+                    NameRow(
+                        company.title, company.blurb,
                         onClick = {
                             val only = company.modes.singleOrNull()
                             go(
@@ -173,9 +174,9 @@ internal fun ConnectFlow(
                 step.company.modes.forEachIndexed { i, mode ->
                     val p = providers.firstOrNull { it.mode == mode }
                     val ready = p?.connected == true && !p.needsPlanConsent
-                    RowDivider(i == 0)
-                    SettingRow(
-                        null, methodName(mode), sub = methodBlurb(mode), subLines = 2, leading = {},
+                    NameDivider(i == 0)
+                    NameRow(
+                        methodName(mode), methodBlurb(mode),
                         onClick = { go(if (ready) Step.Model(mode) else Step.Connect(mode)) },
                     ) {
                         if (ready) Tag(tr("Connected", "연결됨"), pu.success, pu.successSoft)
@@ -198,6 +199,45 @@ internal fun ConnectFlow(
             ModelStep(step.mode, settings, http, account, onAccountChanged, onDone)
         }
     }
+}
+
+/**
+ * A provider or a way to connect in a list: its name and a quiet line, no mark, and [end] (a tag) on the far side.
+ * Rows of names only line up with the group's edge, so its dividers do too ([NameDivider]).
+ */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+internal fun NameRow(title: String, sub: String?, onClick: (() -> Unit)?, anchor: String? = null, end: (@Composable () -> Unit)? = null) {
+    // A settings search result that lands here scrolls to the row and lights it briefly, as [SettingRow] does.
+    val lit = anchor != null && anchor == LocalSettingsTarget.current
+    val flash = remember(lit) { androidx.compose.animation.core.Animatable(if (lit) 1f else 0f) }
+    val requester = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    if (lit) LaunchedEffect(anchor) {
+        kotlinx.coroutines.delay(120)
+        requester.bringIntoView()
+        kotlinx.coroutines.delay(500)
+        flash.animateTo(0f, androidx.compose.animation.core.tween(1400))
+    }
+    Row(
+        Modifier.fillMaxWidth()
+            .bringIntoViewRequester(requester)
+            .background(pu.accentSoft.copy(alpha = flash.value))
+            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
+            .heightIn(min = 56.dp)
+            .padding(start = 16.dp, end = 14.dp, top = 10.dp, bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f).padding(end = 8.dp)) {
+            Text(title, fontSize = 15.sp, lineHeight = 20.sp, color = pu.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (!sub.isNullOrBlank()) Text(sub, Modifier.padding(top = 1.dp), fontSize = 12.5.sp, lineHeight = 17.sp, color = pu.textSub, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+        end?.invoke()
+    }
+}
+
+@Composable
+internal fun NameDivider(first: Boolean) {
+    if (!first) Box(Modifier.fillMaxWidth().padding(start = 16.dp, end = 14.dp).height(1.dp).background(pu.line))
 }
 
 /** The small frame of a flow inside a bottom sheet: a back arrow and title, then the scrolling body. */

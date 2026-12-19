@@ -56,19 +56,28 @@ class PlanLimitsFeedHttpTest {
     fun readsLimitsFromTheWebSocketHandshake() {
         server.enqueue(
             MockResponse().addHeader("x-codex-primary-used-percent", "7")
-                .withWebSocketUpgrade(object : WebSocketListener() {}),
+                .withWebSocketUpgrade(object : WebSocketListener() {
+                    override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+                        webSocket.close(1000, null)
+                    }
+                }),
         )
         server.start()
         PlanLimitsFeed.clear()
         val open = CountDownLatch(1)
+        val closed = CountDownLatch(1)
         val ws = PlanLimitsFeed.watching(OkHttpClient()).newWebSocket(
             Request.Builder().url(server.url("/v1/responses")).build(),
             object : WebSocketListener() {
                 override fun onOpen(webSocket: WebSocket, response: Response) = open.countDown()
+                override fun onClosed(webSocket: WebSocket, code: Int, reason: String) = closed.countDown()
+                override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) = closed.countDown()
             },
         )
         assertTrue(open.await(5, TimeUnit.SECONDS))
         ws.close(1000, null)
+        // Both sides finish the close handshake, so the server shuts down cleanly.
+        closed.await(5, TimeUnit.SECONDS)
         assertEquals(7, PlanLimitsFeed.latest.value!!.primary!!.percent(System.currentTimeMillis()))
     }
 }

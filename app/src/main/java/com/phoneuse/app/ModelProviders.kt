@@ -138,7 +138,7 @@ object ModelProviders {
         AuthMode.CLAUDE -> "Claude"
         AuthMode.GROK -> "Grok"
         AuthMode.GEMINI -> "Gemini"
-        AuthMode.COMPATIBLE -> tr("OpenAI-compatible", "OpenAI 호환")
+        AuthMode.COMPATIBLE -> tr("Your own server", "직접 쓰는 서버")
     }
 
     /**
