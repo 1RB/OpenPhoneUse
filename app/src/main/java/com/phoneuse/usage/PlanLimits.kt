@@ -131,7 +131,8 @@ object PlanLimitsFeed {
     }
 
     /** [http] (same pool and dispatcher) also reading the plan's limits from each response, the WebSocket handshake too. */
-    fun watching(http: OkHttpClient): OkHttpClient = http.newBuilder().addNetworkInterceptor(interceptor).build()
+    // An application interceptor: OkHttp skips network interceptors for WebSocket calls.
+    fun watching(http: OkHttpClient): OkHttpClient = http.newBuilder().addInterceptor(interceptor).build()
 }
 
 /** How a window reads: "5시간 42% · 2시간 뒤 초기화". Pure, for tests. */
