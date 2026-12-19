@@ -223,7 +223,7 @@ class SkydiveAgent(
                 currentCoroutineContext().ensureActive()
                 when {
                     !isStopped -> failure(tr("The Skydive connection timed out.", "Skydive 연결 시간이 초과됐어요."))
-                    connected -> result(SessionOutcome.COMPLETED, tr("Session ended after $inputSummary.", "세션을 끝냈어요. 폰 조작 ${effects}번."))
+                    connected -> result(SessionOutcome.COMPLETED, tr("Done after $inputSummary.", "마쳤어요 · 폰 조작 ${effects}번"))
                     else -> result(SessionOutcome.CANCELLED, tr("Stopped OpenPhoneUse.", "연결하기 전에 중단했어요."))
                 }
             } catch (_: SkydiveDisconnected) {
@@ -485,7 +485,7 @@ class SkydiveAgent(
                         }
 
                         ScreenCommand.Hangup -> {
-                            terminal = result(SessionOutcome.COMPLETED, tr("Skydive ended the session after $inputSummary.", "Skydive가 세션을 끝냈어요. 폰 조작 ${effects}번."))
+                            terminal = result(SessionOutcome.COMPLETED, tr("Skydive stopped after $inputSummary.", "Skydive가 멈췄어요 · 폰 조작 ${effects}번"))
                         }
                     }
                 } catch (error: SkydiveFailure) {

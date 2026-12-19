@@ -534,7 +534,7 @@ class ChatViewModelTest {
     }
 
     @Test
-    fun staleFollowIsClearedWhenRunEndsWithoutConversation() = runTest(UnconfinedTestDispatcher()) {
+    fun anUnrelatedRunJoinsTheOneConversation() = runTest(UnconfinedTestDispatcher()) {
         val (repo, runner, vm) = setup()
         runner.createsConversation = false
         vm.send("작업")
@@ -542,12 +542,14 @@ class ChatViewModelTest {
         runner.endWithoutReply()
         advanceUntilIdle()
 
-        // A later, unrelated run (e.g. the side button) must not pull the home screen into its conversation.
+        // A later, unrelated run (e.g. the side button) joins the one conversation the user sees: its stop and
+        // question card are here, with no "other chat" in between.
         val other = repo.createConversation("assist")
         runner.running.value = true
         runner.activeConversation.value = other
         advanceUntilIdle()
-        assertNull(vm.current.value)
+        assertEquals(other, vm.current.value)
+        assertTrue(vm.runningHere.value)
     }
 
     /** A question of the run in chat A (or a routine's) is never answered by text typed in chat B. */

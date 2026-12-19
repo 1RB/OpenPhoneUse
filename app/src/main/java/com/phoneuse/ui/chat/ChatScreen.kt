@@ -217,7 +217,7 @@ fun ChatScreen(
                 vm.running.first { !it }
                 if (vm.send(t)) onInput(TextFieldValue(""))
             }
-            running -> Toast.makeText(context, tr("You can send when the task in the other chat finishes", "다른 대화의 작업이 끝나면 보낼 수 있어요"), Toast.LENGTH_SHORT).show()
+            running -> Toast.makeText(context, tr("You can send when the current task finishes", "지금 작업이 끝나면 보낼 수 있어요"), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -295,9 +295,6 @@ fun ChatScreen(
                     var shown by remember { mutableStateOf<ChatCard?>(null) }
                     card?.let { shown = it }
                     shown?.let { ChatCardView(it, onAnswer = { id, text -> vm.answer(id, text) }) }
-                }
-                if (running && !runningHere && active != null) {
-                    OtherRunBanner(asking = anyCard != null && card == null, onShow = { active?.let { vm.select(it) } })
                 }
                 if (pending.isNotEmpty() || attach.busy()) {
                     PendingAttachments(
@@ -536,35 +533,6 @@ fun StopPill(onStop: () -> Unit, modifier: Modifier = Modifier) {
     ) {
         Box(Modifier.size(11.dp).clip(RoundedCornerShape(3.dp)).background(c.danger))
         Text(tr("Stop", "중단"), fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, color = c.danger)
-    }
-}
-
-/** Shown when the agent is working in a different conversation than the one on screen. */
-@Composable
-private fun OtherRunBanner(asking: Boolean, onShow: () -> Unit) {
-    val c = pu
-    val shape = RoundedCornerShape(24.dp)
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .floating(shape)
-            .clip(shape)
-            .background(c.surface)
-            .clickable(role = Role.Button, onClick = onShow)
-            .heightIn(min = 60.dp)
-            .padding(start = 14.dp, end = 18.dp, top = 8.dp, bottom = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Buddy(36.dp, mood = if (asking) BuddyMood.ASKING else BuddyMood.WORKING)
-        Text(
-            if (asking) tr("A question is waiting in another chat", "다른 대화에서 답을 기다리고 있어요") else tr("Working in another chat", "다른 대화에서 작업 중이에요"),
-            Modifier.weight(1f).padding(horizontal = 12.dp),
-            fontSize = 15.sp,
-            lineHeight = 21.sp,
-            fontWeight = FontWeight.Medium,
-            color = c.text,
-        )
-        Text(tr("View", "보기"), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.accentText)
     }
 }
 

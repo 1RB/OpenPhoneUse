@@ -237,6 +237,15 @@ class ChatViewModel(
     }
 
     init {
+        // One conversation to the user: a run in another hidden topic (Skydive, a routine, a notification reply)
+        // takes the composer along, so its stop button, steering and question card are simply here.
+        scope.launch {
+            combine(runner.running, runner.activeConversation) { running, active -> active.takeIf { running } }
+                .collect { active ->
+                    // A run sent from here that moved is handled by [moved], which carries the draft along.
+                    if (active != null && sentTo == null && !isHere(true, active, _current.value, following.value)) select(active, detail = false)
+                }
+        }
         // The shown conversation was deleted (retention, another screen, a restored id that is gone): back to the
         // new chat, never a screen whose messages can no longer be stored.
         scope.launch {

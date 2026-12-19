@@ -311,7 +311,8 @@ private fun AppRoot(
     val vm = remember {
         ChatViewModel(
             AppGraph.chats, SkydiveRuntime.chatRunner, scope,
-            onDraftMoved = ConversationDrafts::move,
+            // One composer draft for the one conversation the user sees.
+            onDraftMoved = { _, _ -> },
             onDeleted = { ConversationDrafts.forget(it) },
         )
     }
@@ -476,7 +477,7 @@ private fun AppRoot(
 
     // Read inside the movable chat pane, which keeps the first lambda it was given.
     val setupState = rememberUpdatedState(setup)
-    val draftState = rememberConversationDraft(current)
+    val draftState = rememberConversationDraft(null)
     // The picker and import scope survive even when a fold layout temporarily has no chat pane.
     val attach = rememberAttachActions(vm, chatPaneState)
     val chatPane = remember(vm, attach) {

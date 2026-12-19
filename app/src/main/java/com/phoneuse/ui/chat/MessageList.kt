@@ -139,7 +139,7 @@ fun MessageList(
     val context = LocalContext.current
     val onCardAction = key(current) { rememberCardActionRunner(onCardPrompt) }
     val inactive: (CardAction) -> Unit = {
-        Toast.makeText(context, tr("This card is from earlier work. Ask again to use it", "지난 작업의 카드예요. 다시 요청하면 쓸 수 있어요"), Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, tr("This card has expired. Ask again to use it", "시간이 지난 카드예요. 다시 요청하면 쓸 수 있어요"), Toast.LENGTH_SHORT).show()
     }
     // Prompt buttons work only on the newest card of their kind (CardStaleness).
     val superseded = remember(messages, current) {
@@ -159,7 +159,7 @@ fun MessageList(
             val older = rows.getOrNull(index + 1)?.message
             Column(Modifier.fillMaxWidth()) {
                 // One conversation for the user: a quiet time line where a new piece of work began, no topic titles.
-                if (m != null && older != null && m.conversationId != older.conversationId) {
+                if (m != null && older != null && m.createdAt - older.createdAt >= 30 * 60_000L) {
                     Text(
                         android.text.format.DateUtils.formatDateTime(context, m.createdAt, android.text.format.DateUtils.FORMAT_SHOW_DATE or android.text.format.DateUtils.FORMAT_SHOW_TIME or android.text.format.DateUtils.FORMAT_ABBREV_ALL),
                         Modifier.fillMaxWidth().padding(vertical = 6.dp),
@@ -184,7 +184,7 @@ fun MessageList(
         }
         if (onOlder != null) item(key = "older") {
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Text(tr("Earlier messages", "이전 대화 더 보기"), color = pu.textSub, fontSize = 14.sp,
+                Text(tr("Earlier messages", "이전 메시지 더 보기"), color = pu.textSub, fontSize = 14.sp,
                     modifier = Modifier.clickable(role = Role.Button, onClick = onOlder).padding(14.dp))
             }
         }
