@@ -464,7 +464,10 @@ private fun TopBar(
                 .heightIn(min = 44.dp)
                 .clip(RoundedCornerShape(22.dp))
                 .clickable(role = Role.Button, onClick = onModelChip)
-                .semantics { contentDescription = tr("Model: ${modelDisplayName(model)}${if (fast) ", fast mode" else ""}. Change", "모델: ${modelDisplayName(model)}${if (fast) ", 빠른 모드" else ""}. 바꾸기") }
+                .semantics {
+                    contentDescription = if (model.isBlank()) tr("No AI connected. Connect one", "연결된 AI 없음. 연결하기")
+                    else tr("Model: ${modelDisplayName(model)}${if (fast) ", fast mode" else ""}. Change", "모델: ${modelDisplayName(model)}${if (fast) ", 빠른 모드" else ""}. 바꾸기")
+                }
                 .padding(horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(7.dp),
@@ -472,7 +475,8 @@ private fun TopBar(
             if (face > 0f) Box(Modifier.graphicsLayer { alpha = face }) { Buddy(28.dp, mood = mood) }
             if (fast) Icon(PuIcons.Bolt, null, tint = c.accentText, modifier = Modifier.size(13.dp))
             Text(
-                modelChipName(model),
+                // Blank: nothing is connected yet, and the sheet it opens is the connect flow.
+                if (model.isBlank()) tr("Connect an AI", "AI 연결하기") else modelChipName(model),
                 fontSize = 17.sp,
                 lineHeight = 22.sp,
                 fontWeight = FontWeight.Bold,

@@ -52,7 +52,6 @@ import com.phoneuse.agent.Personalization
 import com.phoneuse.app.AuthMode
 import com.phoneuse.app.ModelProviders
 import com.phoneuse.app.QuietHours
-import com.phoneuse.app.ReasoningEffort
 import com.phoneuse.app.SettingsStore
 import com.phoneuse.app.ThemeMode
 import com.phoneuse.i18n.tr
@@ -140,14 +139,11 @@ fun SettingsScreen(
     http: OkHttpClient,
     account: AccountInfo,
     model: String,
-    fast: Boolean,
-    effort: ReasoningEffort,
     theme: ThemeMode,
     resumeTick: Int,
     webSearch: Boolean,
     memory: MemorySettings,
     onAccountChanged: () -> Unit,
-    onOpenModelSheet: () -> Unit,
     onOpenUsage: () -> Unit,
     onOpenMemory: () -> Unit,
     /** Wipes everything; returns the line to show (what failed, if anything). */
@@ -188,10 +184,12 @@ fun SettingsScreen(
         when (page) {
             SettingsDest.MAIN -> MainPage(settings, account, model, theme, resumeTick, memory, connectorsSummary, go, onBack, modifier)
             SettingsDest.MODELS -> ModelsPage(
-                settings, account, model, fast, effort, webSearch, onOpenModelSheet,
-                onOpenProvider = { provider = it; go(SettingsDest.PROVIDER, null) }, onAccountChanged, back, modifier,
+                settings, account, model, webSearch,
+                onOpenProvider = { provider = it; go(SettingsDest.PROVIDER, null) },
+                onConnect = { provider = null; go(SettingsDest.PROVIDER, null) }, back, modifier,
             )
-            SettingsDest.PROVIDER -> ProviderPage(provider ?: account.mode, settings, http, account, onOpenModelSheet, onAccountChanged, back, modifier)
+            // No provider: "AI 연결하기", the connect flow from its first step.
+            SettingsDest.PROVIDER -> ProviderPage(provider, settings, http, account, onAccountChanged, back, modifier)
             SettingsDest.PERMISSIONS -> PermissionsPage(settings, http, resumeTick, onAccountChanged, back, modifier)
             SettingsDest.PRIVACY -> PrivacyPage(
                 settings, onOpenExport = { go(SettingsDest.EXPORT, null) }, onOpenPermissions = { go(SettingsDest.PERMISSIONS, null) },

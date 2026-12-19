@@ -467,10 +467,10 @@ class AgentRunner(
                 null
             }
             val options = ModelOptions(
-                // Routines use the light model when "루틴은 가벼운 모델로" is on.
-                if (source == Source.ROUTINE && settings.routineLightModel.first()) backend.selection.quick else backend.selection.main,
+                // Routines run on the chosen model too: a scheduled run has nobody to rescue it from a weaker one.
+                backend.selection.main,
                 settings.fastMode.first(),
-                settings.reasoningEffort.first().name.lowercase(),
+                SettingsStore.REASONING_EFFORT,
                 webSearch = webSearch,
                 promptCacheKey = "phoneuse-conversation-$id",
                 verbosity = personalization.length.verbosity,
@@ -491,7 +491,7 @@ class AgentRunner(
             // The fast helper (delegate): the provider's light model at low effort, unless the run already uses it
             // (a provider without a light model has no helper).
             val light = backend.lightModel
-            val helperModel = if (settings.helperModel.first() && light != null && options.model != light) {
+            val helperModel = if (light != null && options.model != light) {
                 backend.client(
                     options.copy(
                         model = light, effort = "low", webSearch = false,

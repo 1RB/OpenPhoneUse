@@ -41,24 +41,43 @@ fun providerName(mode: AuthMode): String = when (mode) {
     AuthMode.COMPATIBLE -> tr("Other server (OpenAI-compatible)", "다른 서버 (OpenAI 호환)")
 }
 
-/** Who makes it and how it connects, one short line. */
+/** What it is, one short line (how it connects is [ConnectMethod]). */
 fun providerBlurb(mode: AuthMode): String = when (mode) {
-    AuthMode.CHATGPT -> tr("Sign in with your ChatGPT plan. No API key needed.", "ChatGPT 요금제로 로그인해요. API 키가 필요 없어요.")
-    AuthMode.API_KEY -> tr("OpenAI's GPT models, billed to your API key.", "OpenAI GPT 모델, API 키로 요금이 나가요.")
-    AuthMode.CLAUDE -> tr("Anthropic's Claude, with an API key.", "Anthropic의 Claude, API 키로 연결해요.")
-    AuthMode.GROK -> tr("xAI's Grok, with an API key.", "xAI의 Grok, API 키로 연결해요.")
-    AuthMode.GEMINI -> tr("Google's Gemini, with an API key. Also used by Gemini Live.", "Google의 Gemini, API 키로 연결해요. Gemini Live도 이 키를 써요.")
+    AuthMode.CHATGPT -> tr("Your ChatGPT plan's GPT models. No API key.", "ChatGPT 요금제의 GPT 모델. API 키 없이 써요.")
+    AuthMode.API_KEY -> tr("OpenAI's GPT models, billed per use.", "OpenAI GPT 모델, 쓴 만큼 요금이 나가요.")
+    AuthMode.CLAUDE -> tr("Anthropic's Claude models.", "Anthropic의 Claude 모델.")
+    AuthMode.GROK -> tr("xAI's Grok models.", "xAI의 Grok 모델.")
+    AuthMode.GEMINI -> tr("Google's Gemini models.", "Google의 Gemini 모델.")
     AuthMode.COMPATIBLE -> tr("OpenRouter, a local server or any OpenAI-style API.", "OpenRouter, 폰 안의 로컬 서버 등 OpenAI 방식 API.")
 }
 
-/** Where to get a key, said on the connect page (only the provider's own console, no other site). */
-fun keyWhere(mode: AuthMode): String? = when (mode) {
-    AuthMode.API_KEY -> tr("Create one at platform.openai.com › API keys.", "platform.openai.com › API keys에서 만들 수 있어요.")
-    AuthMode.CLAUDE -> tr("Create one at console.anthropic.com › API keys.", "console.anthropic.com › API keys에서 만들 수 있어요.")
-    AuthMode.GROK -> tr("Create one at console.x.ai.", "console.x.ai에서 만들 수 있어요.")
-    AuthMode.GEMINI -> tr("Create one at aistudio.google.com › Get API key.", "aistudio.google.com › Get API key에서 만들 수 있어요.")
+/** How a provider is connected: a sign-in, a pasted API key, or a server address (with an optional key). */
+enum class ConnectMethod { SIGN_IN, API_KEY, SERVER }
+
+fun connectMethod(mode: AuthMode): ConnectMethod = when (mode) {
+    AuthMode.CHATGPT -> ConnectMethod.SIGN_IN
+    AuthMode.COMPATIBLE -> ConnectMethod.SERVER
+    else -> ConnectMethod.API_KEY
+}
+
+/** The connect list's small tag: 로그인, API 키 or 서버 주소. */
+fun ConnectMethod.label(): String = when (this) {
+    ConnectMethod.SIGN_IN -> tr("Sign in", "로그인")
+    ConnectMethod.API_KEY -> tr("API key", "API 키")
+    ConnectMethod.SERVER -> tr("Server address", "서버 주소")
+}
+
+/** The provider's own page that creates API keys; null for the sign-in and a server. */
+fun keyPageUrl(mode: AuthMode): String? = when (mode) {
+    AuthMode.API_KEY -> "https://platform.openai.com/api-keys"
+    AuthMode.CLAUDE -> "https://console.anthropic.com/settings/keys"
+    AuthMode.GROK -> "https://console.x.ai"
+    AuthMode.GEMINI -> "https://aistudio.google.com/apikey"
     else -> null
 }
+
+/** The host [keyPageUrl] shows as the link text ("console.anthropic.com"). */
+fun keyPageHost(mode: AuthMode): String? = keyPageUrl(mode)?.removePrefix("https://")?.substringBefore('/')
 
 /** "sk-…a1b2": enough to tell keys apart, never the key. */
 fun maskKey(key: String): String {

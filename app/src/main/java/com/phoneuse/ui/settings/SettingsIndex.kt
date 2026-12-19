@@ -41,14 +41,10 @@ data class SettingEntry(val id: String, val dest: SettingsDest, val en: String, 
 object SettingsIndex {
     val entries: List<SettingEntry> = listOf(
         // AI models
-        SettingEntry("models", SettingsDest.MODELS, "AI models", "AI 모델", listOf("provider", "프로바이더", "공급자", "gpt", "claude", "gemini", "grok", "chatgpt", "openai")),
-        SettingEntry("model.default", SettingsDest.MODELS, "Default AI", "기본 AI", listOf("default model", "기본 모델", "모델 변경")),
-        SettingEntry("model.add", SettingsDest.MODELS, "Add an AI provider", "AI 추가", listOf("api key", "api 키", "connect", "연결", "로그인", "sign in")),
-        SettingEntry("model.fast", SettingsDest.MODELS, "Fast mode", "빠른 모드", listOf("priority", "speed")),
-        SettingEntry("model.effort", SettingsDest.MODELS, "Reasoning effort", "추론 강도", listOf("thinking", "생각")),
+        SettingEntry("models", SettingsDest.MODELS, "AI models", "AI 모델", listOf("provider", "프로바이더", "공급자", "gpt", "claude", "gemini", "grok", "chatgpt", "openai", "모델 선택", "model")),
+        SettingEntry("model.default", SettingsDest.MODELS, "Connected AIs", "연결된 AI", listOf("default ai", "기본 AI", "default model", "기본 모델", "모델 변경", "disconnect", "연결 해제", "키 바꾸기")),
+        SettingEntry("model.add", SettingsDest.MODELS, "Connect an AI", "AI 연결하기", listOf("add", "추가", "api key", "api 키", "connect", "연결", "로그인", "sign in", "openrouter", "ollama", "server", "서버")),
         SettingEntry("model.web", SettingsDest.MODELS, "Web search", "웹 검색", listOf("internet", "인터넷", "sources", "출처")),
-        SettingEntry("model.helper", SettingsDest.MODELS, "Fast helper", "빠른 도우미", listOf("light model", "가벼운 모델", "delegate")),
-        SettingEntry("model.routineLight", SettingsDest.MODELS, "Routines use the light model", "루틴은 가벼운 모델로", listOf("routine", "루틴")),
         SettingEntry("usage", SettingsDest.USAGE_BOARD, "Usage", "사용량", listOf("tokens", "토큰", "cost", "비용", "limit", "한도")),
         // Personalization
         SettingEntry("personal.style", SettingsDest.PERSONAL, "Tone and name", "말투와 호칭", listOf("formal", "존댓말", "반말", "name", "이름", "answer length", "답 길이")),

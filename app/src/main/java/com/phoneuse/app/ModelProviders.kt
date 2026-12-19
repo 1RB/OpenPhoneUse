@@ -71,7 +71,7 @@ object ModelProviders {
         }
     }
 
-    /** The quick model for the helper, routines and side calls; null = the chosen model (no reliable light id). */
+    /** The quick model for the fast helper and side calls; null = the chosen model (no reliable light id). */
     fun lightModel(mode: AuthMode): String? = when (mode) {
         AuthMode.CHATGPT, AuthMode.API_KEY -> SettingsStore.ROUTINE_LIGHT_MODEL
         AuthMode.CLAUDE -> ClaudeClient.LIGHT_MODEL
@@ -123,9 +123,6 @@ object ModelProviders {
 
     fun chosenModel(prefs: Preferences, mode: AuthMode): String =
         pin(prefs, mode) ?: defaultModel(prefs, mode)
-
-    fun routineModel(prefs: Preferences, mode: AuthMode, light: Boolean): String =
-        if (light) lightModel(prefs, mode) ?: chosenModel(prefs, mode) else chosenModel(prefs, mode)
 
     /** What the key field shows while empty: the start every key of that provider has. */
     fun keyHint(mode: AuthMode): String = when (mode) {
