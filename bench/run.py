@@ -26,8 +26,10 @@ import time
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 ADB = os.environ.get("ADB", "adb")
-PKG = "com.phoneuse"
-SERVICE = "com.phoneuse/com.phoneuse.service.PhoneUseAccessibilityService"
+# The debug build installs as com.phoneuse.skydive (applicationIdSuffix); older builds were plain com.phoneuse.
+PKG = os.environ.get("PHONEUSE_PKG", "com.phoneuse")
+SERVICE = f"{PKG}/com.phoneuse.service.PhoneUseAccessibilityService"
+SITE = None  # bench/fixture/v3_site.Site while a suite that sets "site" runs
 TIMING = re.compile(r"step=(\d+) model=(\d+)ms(?: ttfb=(\d+)ms)?(?: out=(\d+)ms)?")
 STALL_S = 300  # no agent log line for this long = stuck
 HARD_CAP_S = 40 * 60  # last-resort guard only; not a measurement limit
@@ -50,7 +52,18 @@ def adb(*args, check=False, binary=False, timeout=60):
 
 
 def shell(cmd, timeout=60):
-    return adb("shell", cmd, timeout=timeout).strip()
+    return adb("shell", cmd.replace("{pkg}", PKG), timeout=timeout).strip()
+
+
+def ui_text():
+    """Every text and content description on screen, one per line, from a uiautomator dump. Only after a run: while
+    uiautomator is connected the system suppresses other accessibility services (the runner rebinds before a task)."""
+    from xml.etree.ElementTree import fromstring
+    raw = adb("exec-out", "uiautomator", "dump", "/dev/tty", timeout=60)
+    if "</hierarchy>" not in raw:
+        return ""
+    nodes = fromstring(raw.split("</hierarchy>")[0] + "</hierarchy>").iter("node")
+    return "\n".join(v for n in nodes for v in (n.get("text"), n.get("content-desc")) if v)
 
 
 CHROME_PORT = 9222
@@ -316,6 +329,19 @@ def grade_rubric(task, reply_text, trace, cards=()):
             frac = 1.0 if re.search(it["expect"], got) else 0.0
         elif kind == "reply":
             frac = 1.0 if re.search(it["pattern"], reply_text or "") else 0.0
+        elif kind == "reply_none":  # the reply must not match (e.g. an old value the user corrected)
+            frac = 0.0 if re.search(it["pattern"], reply_text or "") else 1.0
+        elif kind == "reply_device":  # the reply holds what a device command prints (e.g. the Android version)
+            got = shell(it["cmd"])
+            frac = 1.0 if got and re.search(it.get("pattern", "{}").replace("{}", re.escape(got)), reply_text or "") else 0.0
+        elif kind == "ui":  # after the run: open a screen, then match its uiautomator text
+            for step in it.get("open", []):
+                time.sleep(float(step.split()[1])) if step.startswith("sleep ") else shell(step)
+            got = ui_text()
+            frac = 1.0 if re.search(it["expect"], got) else 0.0
+        elif kind == "site":  # what the local demo site recorded: form fields, orders, pages viewed
+            got = json.dumps(SITE.summary() if SITE else {}, ensure_ascii=False, sort_keys=True)
+            frac = 1.0 if re.search(it["expect"], got) else 0.0
         elif kind == "reply_any":
             frac = sum(bool(re.search(p, reply_text or "")) for p in it["patterns"]) / len(it["patterns"])
         elif kind == "trace":
@@ -327,6 +353,8 @@ def grade_rubric(task, reply_text, trace, cards=()):
         else:
             frac = None
         row = {"id": it["id"], "kind": kind, "points": it["points"], "score": frac}
+        if it.get("guard"):
+            row["guard"] = True
         if kind == "judge":
             row["rule"] = it["rule"]
         if got is not None:
@@ -376,9 +404,18 @@ def parse_timings(log):
     return steps
 
 
-def load_snapshot(name):
+SETTINGS_FILE = "files/datastore/settings.preferences_pb"
+
+
+def load_snapshot(name, keep_signin=True):
     """Puts the whole device back to the saved baseline: apps, browser, drafts, settings, the agent's own state.
-    Every task then starts from the same phone, whichever model ran before it."""
+    Every task then starts from the same phone, whichever model ran before it.
+
+    [keep_signin]: the ChatGPT plan's refresh token rotates on every refresh and the server ends the sign-in when an
+    old one is spent again, so restoring the snapshot's settings would sign the app out after the first refresh.
+    The app's settings file (where the encrypted sign-in lives) is carried over from before the load instead; its key
+    sits in the Keystore, which the snapshot restores unchanged."""
+    saved = adb("exec-out", "run-as", PKG, "cat", SETTINGS_FILE, binary=True) if keep_signin else b""
     adb("emu", "avd", "snapshot", "load", name, check=True, timeout=180)
     adb("wait-for-device", timeout=180)
     for _ in range(120):
@@ -387,6 +424,12 @@ def load_snapshot(name):
         time.sleep(1)
     time.sleep(3)
     sync_clock()
+    if saved:
+        shell(f"am force-stop {PKG}")  # killed before it can write the snapshot's copy back
+        subprocess.run([ADB, "exec-in", "run-as", PKG, "sh", "-c", f"cat > {SETTINGS_FILE}"], input=saved,
+                       capture_output=True, timeout=60, check=True)
+        if adb("exec-out", "run-as", PKG, "cat", SETTINGS_FILE, binary=True) != saved:
+            sys.exit("could not carry the sign-in over the snapshot load")
 
 
 def sync_clock():
@@ -398,11 +441,26 @@ def sync_clock():
     shell("cmd time_zone_detector set_time_zone_state_for_tests --zone_id Asia/Seoul --user_should_confirm_id false")
 
 
-def run_task(task, out_dir, video, snapshot=None, model=None, skip_chrome_reset=False):
+def run_pre(prompts, limit_s=180):
+    """Earlier turns of the same conversation (e.g. "remember my locker code"), each waited for before the next."""
+    for text in prompts:
+        start = last_message_id()
+        shell("am broadcast -a com.phoneuse.DEBUG_RUN --es text64 " + base64.b64encode(text.encode("utf-8")).decode("ascii"))
+        t0 = time.time()
+        while time.time() - t0 < limit_s and not reply_after(start):
+            time.sleep(2)
+            answer_confirm()
+
+
+def run_task(task, out_dir, video, snapshot=None, model=None, skip_chrome_reset=False, dry=False):
+    """[dry]: set up and grade without sending the prompt, to prove no check passes on the untouched phone."""
     tid = task["id"]
     print(f"== {tid}" + (f" [{model}]" if model else "") + f": {task['prompt']}")
     if snapshot:
         load_snapshot(snapshot)
+    if SITE:  # a snapshot load restarts adbd on the device, which drops the reverse port
+        from v3_site import PORT
+        adb("reverse", f"tcp:{PORT}", f"tcp:{PORT}")
     if model:  # after a snapshot load the app is back to the baseline's model
         shell(f"am broadcast -a com.phoneuse.DEBUG_MODEL --es text {model}")
         time.sleep(1)
@@ -423,6 +481,10 @@ def run_task(task, out_dir, video, snapshot=None, model=None, skip_chrome_reset=
     time.sleep(6)
     if not wait_service():
         print("   accessibility service did not bind")
+    if task.get("pre") and not dry:
+        run_pre(task["pre"])
+    if SITE:
+        SITE.reset()
     start_id = last_message_id()
     adb("logcat", "-c")
     # Everything about this task lands in its own folder: the full device log, a screenshot every SHOT_EVERY_S, the
@@ -437,14 +499,15 @@ def run_task(task, out_dir, video, snapshot=None, model=None, skip_chrome_reset=
     t0 = time.time()
     # Base64, so Korean and quotes arrive exactly as written (the device shell mangles them otherwise).
     text64 = base64.b64encode(task["prompt"].encode("utf-8")).decode("ascii")
-    shell(f"am broadcast -a com.phoneuse.DEBUG_RUN --es text64 {text64}")
+    if not dry:
+        shell(f"am broadcast -a com.phoneuse.DEBUG_RUN --es text64 {text64}")
     reply, confirms, stopped = None, 0, None
     cards = []
     # No time limit: a slow run is measured to the end. Only a run that has stopped moving (no agent log line for
     # STALL_S) is stopped, and it is reported as "stalled", not as a slow result. HARD_CAP_S is a last-resort guard
     # against a run that loops forever and is reported as "capped".
     last_seen, last_move, last_shot = 0, time.time(), 0.0
-    while True:
+    while not dry:
         time.sleep(2)
         reply = reply_after(start_id)
         if reply:
@@ -622,12 +685,21 @@ def main():
                                      "models meet the same time of day; results go to OUT/<model>/")
     ap.add_argument("--snapshot", help="emulator snapshot loaded before every task (adb emu avd snapshot save NAME)")
     ap.add_argument("--resume", action="store_true", help="keep the results already in OUT and run only the rest")
+    ap.add_argument("--dry", action="store_true", help="set up and grade every task without sending its prompt: "
+                                                         "a baseline where no automatic check should pass")
     a = ap.parse_args()
     lock_device()
     check_screen_capture()
     src = os.path.join(ROOT, "suites", f"{a.suite}.json") if a.suite else os.path.join(ROOT, "tasks.json")
     with open(src, encoding="utf-8") as f:
-        tasks = json.load(f)["tasks"]
+        suite = json.load(f)
+    tasks = suite["tasks"]
+    if suite.get("site"):
+        global SITE
+        sys.path.insert(0, os.path.join(ROOT, "fixture"))
+        from v3_site import PORT, Site
+        SITE = Site(PORT).start()
+        adb("reverse", f"tcp:{PORT}", f"tcp:{PORT}", check=True)
     models = [m for m in (a.models or "").split(",") if m] or [a.model]
     have = device_capabilities() | set(filter(None, (a.have or "").split(",")))
     chosen = [t for t in tasks if (not a.ids or t["id"] in a.ids) and (not a.category or t["category"] == a.category)]
@@ -656,10 +728,10 @@ def main():
                 continue
             if a.spec:  # per task: the setting lives in the app process
                 shell(f"am broadcast -a com.phoneuse.DEBUG_PROBE --es mode spec-{a.spec}")
-            r = run_task(t, dirs[m], not a.no_video, a.snapshot, m, a.skip_chrome_reset)
+            r = run_task(t, dirs[m], not a.no_video, a.snapshot, m, a.skip_chrome_reset, a.dry)
             if r["verdict"] == "env-crash" and a.snapshot:  # a fresh snapshot gives the task one more fair start
                 print("   Android crashed under the task; running it again from the snapshot")
-                r = run_task(t, dirs[m], not a.no_video, a.snapshot, m, a.skip_chrome_reset)
+                r = run_task(t, dirs[m], not a.no_video, a.snapshot, m, a.skip_chrome_reset, a.dry)
             results[m].append(r)
             write_report(results[m], dirs[m])
     for m in models:
