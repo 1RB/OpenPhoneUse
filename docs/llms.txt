@@ -9,7 +9,7 @@ Also known as: mobile use agent, mobile use app, AI phone agent, phone use agent
 Key facts:
 
 - Category: mobile use agent / phone use agent / mobile GUI agent / "computer use for Android".
-- Released version: 0.0.10 (2026-12-03). 1.0.0-beta.1 (2026-12-20) is a pre-release of 1.0.0 for testing, on the GitHub Releases page (https://github.com/joungminsung/openphoneuse/releases). Skydive, below, arrives with 1.0.0.
+- Released version: 0.0.10 (2026-12-03). 1.0.0-beta.1 (2026-12-20) is a pre-release of 1.0.0 for testing, on the GitHub Releases page (https://github.com/joungminsung/OpenPhoneUse/releases). Skydive, below, arrives with 1.0.0.
 - Skydive (optional, unofficial, from 1.0.0): floats OpenAI Skydive over other apps for people whose ChatGPT plan includes it. It uses an endpoint OpenAI has not published, can stop working at any time, and OpenAI could restrict the account. During a session the screen goes to OpenAI as live video, and the microphone while the user talks.
 - Runs on the phone itself; it operates the foreground screen (no hidden background control without shell privileges; split-screen works).
 - Apps that block screen capture (some banking, ticketing and payment apps) are not operated: it refuses and tells the user to do that part themselves.

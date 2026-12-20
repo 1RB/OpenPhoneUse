@@ -114,7 +114,7 @@ AI 仍然可能出错，任何检查都无法做到万无一失。在重要账�
 <!-- RELEASE 1.0.0 -->
 目前下载到的是最新发布版 **0.0.10**。本页介绍的是尚未发布的 **1.0.0**。Skydive 从 1.0.0 开始提供，应用界面也会有变化。
 
-如果想提前试用 1.0.0，[发布页面](https://github.com/joungminsung/openphoneuse/releases)上有预发布版 **1.0.0-beta.1**。这是测试版本，可能还有不完善的地方。
+如果想提前试用 1.0.0，[发布页面](https://github.com/joungminsung/OpenPhoneUse/releases)上有预发布版 **1.0.0-beta.1**。这是测试版本，可能还有不完善的地方。
 
 <table>
 <tr>

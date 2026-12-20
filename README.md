@@ -114,7 +114,7 @@ It is optional, and nothing connects until you sign in and give it an instructio
 <!-- RELEASE 1.0.0 -->
 The download is version **0.0.10**, the latest release. This page describes **1.0.0**, which is not out yet. Skydive arrives with 1.0.0, and the app will look different.
 
-To try 1.0.0 early, **1.0.0-beta.1** is on the [Releases page](https://github.com/joungminsung/openphoneuse/releases) as a pre-release. It is a test version, so expect rough edges.
+To try 1.0.0 early, **1.0.0-beta.1** is on the [Releases page](https://github.com/joungminsung/OpenPhoneUse/releases) as a pre-release. It is a test version, so expect rough edges.
 
 <table>
 <tr>

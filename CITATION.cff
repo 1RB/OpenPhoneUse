@@ -15,8 +15,8 @@ version: "0.0.10"
 date-released: "2026-12-03"
 authors:
   - alias: joungminsung
-repository-code: "https://github.com/joungminsung/openphoneuse"
-url: "https://github.com/joungminsung/openphoneuse"
+repository-code: "https://github.com/joungminsung/OpenPhoneUse"
+url: "https://github.com/joungminsung/OpenPhoneUse"
 license: MIT
 keywords:
   - AI phone agent
