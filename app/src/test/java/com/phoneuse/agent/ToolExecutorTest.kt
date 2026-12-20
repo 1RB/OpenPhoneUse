@@ -309,6 +309,50 @@ class ToolExecutorTest {
         assertTrue(dev.setTextNodes.isEmpty())
     }
 
+    @Test fun replayStopsWhenTwoFilledFieldsSwapValues() = runTest {
+        // The saved target used to be in the second row. Neither field displays its hint now.
+        for (view in listOf(null, "row")) {
+            val form = ScreenSnapshot("com.app", 1080, 2400, listOf(
+                editable("Paris", 100, "City").copy(viewId = view),
+                editable("Rome", 200, "C IT Y").copy(viewId = view),
+            ))
+            val (dev, _, ex) = setup(form)
+            val viewArg = if (view == null) "" else ",\"view\":\"$view\""
+            val actions = declaredActions("""[{"tool":"type_text","args":{"app":"com.app","target":"Paris","text":"London"$viewArg}}]""")
+            val r = ex.replayRoute(actions, screenOf(form))
+            assertTrue(r.output, r.output.contains("STOPPED"))
+            assertTrue(dev.setTextNodes.isEmpty())
+        }
+    }
+
+    @Test fun replayStopsWhenAValueMatchesAnotherFieldsHint() = runTest {
+        val form = ScreenSnapshot("com.app", 1080, 2400, listOf(
+            editable("City", 100, "Country"), editable("Paris", 200, "City"),
+        ))
+        val (dev, _, ex) = setup(form)
+        val actions = declaredActions("""[{"tool":"type_text","args":{"app":"com.app","target":"City","text":"London"}}]""")
+        val r = ex.replayRoute(actions, screenOf(form))
+        assertTrue(r.output, r.output.contains("STOPPED"))
+        assertTrue(dev.setTextNodes.isEmpty())
+    }
+
+    @Test fun aNamedBatchCanTypeButDoesNotTeachAnAmbiguousRoute() = runTest {
+        // The tap opens the form. The recorder only has the starting screen and the resolved controls.
+        for ((firstHint, value) in listOf("City" to "", "City" to "Paris", "Country" to "")) {
+            val field = editable(value, 200, "City")
+            val form = ScreenSnapshot("com.app", 1080, 2400, listOf(editable("Rome", 100, firstHint), field))
+            val (dev, _, ex) = setup(base, form)
+            val target = value.ifEmpty { "City" }
+            val batch = call("batch", """{"actions":[{"tool":"tap","args":{"target":"A"}},
+                {"tool":"type_text","args":{"target":"$target","text":"London"}}]}""")
+            val result = ex.execute(batch, screenOf(base))
+            assertEquals(result.output, listOf(field), dev.setTextNodes)
+            val recorder = RouteRecorder()
+            recorder.step(batch, screenOf(base), result.output, ex.namedControls)
+            if (firstHint == "City") assertNull(recorder.route()) else assertNotNull(recorder.route())
+        }
+    }
+
     @Test fun replayAllowsTheCityCaptionAboveASingleCityField() = runTest {
         val field = button("", 200, editable = true).copy(hint = "City", viewId = "com.app:id/city")
         val s = ScreenSnapshot("com.app", 1080, 2400, listOf(button("City", 100), field))

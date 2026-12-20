@@ -1388,8 +1388,9 @@ class ToolExecutor(
                         lines += "$n. $tool: STOPPED: $reason"
                         return batchResult(result.copy(output = lines.joinToString("\n") + "\n\n" + result.output))
                     }
-                    if (replaying && !sameControl(stepArgs, seen, found)) throw StaleTarget(seen)
-                    namedControls[n] = RouteRecorder.Control.of(seen, found)
+                    val control = RouteRecorder.Control.of(seen, found)
+                    if (replaying && !sameControl(stepArgs, control)) throw StaleTarget(seen)
+                    namedControls[n] = control
                     stepArgs = JsonObject(stepArgs + ("index" to JsonPrimitive(found)))
                 } else if (n >= 2) {
                     val next = refresh(afterTool = acted, baseline = working)
@@ -1481,12 +1482,9 @@ class ToolExecutor(
         return batchResult(screenResult(lines.joinToString("\n"), finalScreen ?: refresh(afterTool = acted, baseline = working)))
     }
 
-    /** Whether element [index] of [screen] is the control a route's step was recorded on (see RouteRecorder). */
-    private fun sameControl(step: JsonObject, screen: CompressedScreen, index: Int): Boolean {
-        if (ambiguousHint(step.requireStr("target"), screen, index)) return false
-        val live = RouteRecorder.Control.of(screen, index)
-        return !live.inDialog && live.app == step.str(RouteRecorder.APP) && live.view == step.str(RouteRecorder.VIEW)
-    }
+    /** A replay needs an unambiguous control in the recorded app and view. */
+    private fun sameControl(step: JsonObject, live: RouteRecorder.Control): Boolean =
+        live.canReplay && live.app == step.str(RouteRecorder.APP) && live.view == step.str(RouteRecorder.VIEW)
 
     /**
      * The screen on which an element labelled [label] shows, and its index there: [first], else screens re-read
@@ -1937,13 +1935,6 @@ class ToolExecutor(
                     { screen.elements[it.key]?.isActionable != true },
                 ),
             ).firstOrNull()?.key
-        }
-
-        // Only for routes. Another editor may have this hint but display its text instead (#72).
-        internal fun ambiguousHint(label: String, screen: CompressedScreen, index: Int): Boolean {
-            if (screen.elements[index]?.editable != true) return false
-            val key = labelKey(label)
-            return screen.elements.any { (i, n) -> i != index && n.editable && labelKey(n.hint.orEmpty()) == key }
         }
 
         /** How labels are compared when a step finds one by name: case and spaces ignored. A route's labels use it too. */
