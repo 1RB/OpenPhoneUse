@@ -169,7 +169,7 @@ export function home(lang) {
     ],
   }[lang]
 
-  const langMenu = `<details class="langs"><summary aria-label="${t('언어', 'Language', '言語', '语言')}">${icon('globe')}${L.name}</summary><ul>${Object.entries(LANGS).map(([k, l]) => `<li><a href="${base}${l.path}" lang="${l.html}" hreflang="${l.html}"${k === lang ? ' aria-current="page"' : ''}>${l.name}</a></li>`).join('')}</ul></details>`
+  const langMenu = `<details class="langs"><summary aria-label="${t('언어', 'Language', '言語', '语言')}">${icon('globe')}<span>${L.name}</span></summary><ul>${Object.entries(LANGS).map(([k, l]) => `<li><a href="${base}${l.path}" lang="${l.html}" hreflang="${l.html}"${k === lang ? ' aria-current="page"' : ''}>${l.name}</a></li>`).join('')}</ul></details>`
 
   return `${head({
     lang, title, description, path: L.path, base, alternates: true, og: `site/og-${media}.png`,
