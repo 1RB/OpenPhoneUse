@@ -50,7 +50,7 @@ jobs:
           # The landing pages load site/site.css, site.js, fonts and images from here.
           cp -r docs/site site/
           cp -r docs/media/brand site/media/
-          cp docs/media/icon.png site/media/
+          cp docs/media/icon.png docs/media/download-qr.png docs/media/download-qr-beta.png site/media/
           cp docs/media/en/hero.png site/media/en/
           cp docs/media/ko/hero.png site/media/ko/
           touch site/.nojekyll
