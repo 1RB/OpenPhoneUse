@@ -8,6 +8,8 @@
 <link rel="canonical" href="https://joungminsung.github.io/OpenPhoneUse/">
 <link rel="alternate" hreflang="en" href="https://joungminsung.github.io/OpenPhoneUse/">
 <link rel="alternate" hreflang="ko" href="https://joungminsung.github.io/OpenPhoneUse/ko/">
+<link rel="alternate" hreflang="ja" href="https://joungminsung.github.io/OpenPhoneUse/ja/">
+<link rel="alternate" hreflang="zh-CN" href="https://joungminsung.github.io/OpenPhoneUse/zh/">
 <link rel="alternate" hreflang="x-default" href="https://joungminsung.github.io/OpenPhoneUse/">
 <link rel="alternate" type="text/plain" href="llms.txt" title="llms.txt">
 <meta name="color-scheme" content="light dark">
@@ -19,6 +21,8 @@
 <meta property="og:site_name" content="OpenPhoneUse">
 <meta property="og:locale" content="en_US">
 <meta property="og:locale:alternate" content="ko_KR">
+<meta property="og:locale:alternate" content="ja_JP">
+<meta property="og:locale:alternate" content="zh_CN">
 <meta property="og:url" content="https://joungminsung.github.io/OpenPhoneUse/">
 <meta property="og:title" content="OpenPhoneUse: open-source mobile use AI agent for Android phones">
 <meta property="og:description" content="OpenPhoneUse is an open-source mobile use agent: an AI phone agent for Android that reads the screen, taps, types and scrolls for you. No root, ADB or PC.">
@@ -42,7 +46,7 @@
    "name": "OpenPhoneUse: open-source mobile use AI agent for Android phones",
    "description": "OpenPhoneUse is an open-source mobile use agent: an AI phone agent for Android that reads the screen, taps, types and scrolls for you. No root, ADB or PC.",
    "inLanguage": "en",
-   "dateModified": "2026-12-17",
+   "dateModified": "2026-12-20",
    "about": {
     "@id": "https://joungminsung.github.io/OpenPhoneUse/#app"
    }
@@ -53,13 +57,14 @@
    "name": "OpenPhoneUse",
    "alternateName": [
     "오픈폰유즈",
-    "Open Phone Use"
+    "Open Phone Use",
+    "オープンフォンユース"
    ],
    "description": "OpenPhoneUse is an open-source mobile use agent: an AI phone agent for Android that reads the screen, taps, types and scrolls for you. No root, ADB or PC.",
    "url": "https://joungminsung.github.io/OpenPhoneUse/",
    "applicationCategory": "UtilitiesApplication",
    "operatingSystem": "Android 11+",
-   "softwareVersion": "0.0.10",
+   "softwareVersion": "1.0.0-beta.1",
    "softwareRequirements": "Android 11 (API 30) or newer; a ChatGPT account or an OpenAI, Claude, Grok or Gemini API key",
    "offers": {
     "@type": "Offer",
@@ -68,8 +73,8 @@
    },
    "license": "https://opensource.org/licenses/MIT",
    "isAccessibleForFree": true,
-   "downloadUrl": "https://github.com/joungminsung/OpenPhoneUse/releases/latest",
-   "installUrl": "https://github.com/joungminsung/OpenPhoneUse/releases/latest",
+   "downloadUrl": "https://github.com/joungminsung/OpenPhoneUse/releases/download/v1.0.0-beta.1/OpenPhoneUse-v1.0.0-beta.1.apk",
+   "installUrl": "https://github.com/joungminsung/OpenPhoneUse/releases",
    "sameAs": [
     "https://github.com/joungminsung/OpenPhoneUse"
    ],
@@ -85,6 +90,7 @@
     "Confirmation card before payments and security changes, before deletes except the one recoverable item you asked for, and before sends unless you named the recipient and text",
     "Never types passwords; it hands that step to you",
     "Works with a ChatGPT plan, an OpenAI API key, Claude, Grok, Gemini or an OpenAI-compatible server",
+    "Routines started by time, place, notification, device or calendar",
     "Runs entirely on the phone with no PC, root, ADB or Shizuku"
    ]
   },
@@ -124,6 +130,14 @@
      "acceptedAnswer": {
       "@type": "Answer",
       "text": "A mobile use agent (also called a phone use agent or AI phone agent) is an AI that completes tasks on a smartphone by operating its user interface, the way a person does, instead of calling app-specific APIs. It looks at the screen, decides on an action (tap, type, scroll, open an app), checks the result and repeats until the task is done. OpenPhoneUse is an open-source mobile use agent that runs on the Android phone itself."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "What is Skydive in OpenPhoneUse?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Skydive is an optional feature in OpenPhoneUse 1.0.0 Beta 1. If your ChatGPT plan includes OpenAI Skydive, you can float it over any app and give instructions by voice or typing while it watches the screen with you. It uses a connection OpenAI hasn’t published, so it is unofficial and could stop working at any time."
      }
     },
     {
@@ -220,15 +234,16 @@
 <header class="top">
   <a class="brand" href="#main" aria-label="OpenPhoneUse"><svg class="buddy mark" data-mood="idle" viewBox="0 0 100 100" aria-hidden="true"><g class="tilt"><rect x="88" y="35" width="5.5" height="17.9" rx="2.75" fill="#2436BE"/><rect x="10" y="3" width="80" height="94" rx="32" fill="url(#bd-b)"/><g clip-path="url(#bd-c)"><circle cx="78.8" cy="98.9" r="49.6" fill="url(#bd-w)"/><circle cx="29.2" cy="9.6" r="35.2" fill="url(#bd-l)"/></g><rect x="20" y="19" width="60" height="52.6" rx="21.6" fill="url(#bd-f)"/><g class="look"><g class="eyes"><rect x="32.1" y="33.2" width="9.9" height="24.2" rx="4.95"/><rect x="57.9" y="33.2" width="9.9" height="24.2" rx="4.95"/></g><path class="smile" d="M28.7 50.1Q37.1 30.3 45.5 50.1M54.5 50.1Q62.9 30.3 71.3 50.1"/></g></g></svg><span>OpenPhoneUse</span></a>
   <nav aria-label="Menu"><a href="#control">Control</a><a href="#models">Models</a><a href="#routines">Routines</a><a href="#faq">FAQ</a></nav>
-  <a class="lang" href="ko/" lang="ko" hreflang="ko"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>한국어</a>
+  <details class="langs"><summary aria-label="Language"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>English</summary><ul><li><a href="" lang="en" hreflang="en" aria-current="page">English</a></li><li><a href="ko/" lang="ko" hreflang="ko">한국어</a></li><li><a href="ja/" lang="ja" hreflang="ja">日本語</a></li><li><a href="zh/" lang="zh-CN" hreflang="zh-CN">简体中文</a></li></ul></details>
   <a class="btn small" href="#install">Install</a>
 </header>
 <main id="main">
 <section class="hero" id="demo">
   <div class="herocopy">
+    <p class="flag">1.0.0 Beta 1 is out</p>
     <h1>Ask once.<br>Watch it work.</h1>
-    <p class="lead">An open-source AI that reads your Android screen and works across apps. No PC required.</p>
-    <p class="cta"><a class="btn" href="https://github.com/joungminsung/OpenPhoneUse/releases/latest/download/OpenPhoneUse.apk"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-5-4.5 5 5 5-5M5 20h14"/></svg>Download APK</a><a class="btn ghost" href="https://github.com/joungminsung/OpenPhoneUse">GitHub<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 16 16 8m-6.5 0H16v6.5"/></svg></a></p>
+    <p class="lead">An open-source AI phone agent that reads your Android screen and works across apps. No PC required.</p>
+    <p class="cta"><a class="btn" href="https://github.com/joungminsung/OpenPhoneUse/releases/download/v1.0.0-beta.1/OpenPhoneUse-v1.0.0-beta.1.apk"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-5-4.5 5 5 5-5M5 20h14"/></svg>Download APK</a><a class="btn ghost" href="https://github.com/joungminsung/OpenPhoneUse">GitHub<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 16 16 8m-6.5 0H16v6.5"/></svg></a></p>
     <div class="demo-controls" hidden>
       <button type="button" aria-controls="order" data-play="Watch the flower order" data-pause="Pause" data-replay="Replay">
         <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5.5v13L18 12Z"/></svg><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6v12m8-12v12" stroke-width="4"/></svg><span>Watch the flower order</span>
@@ -236,7 +251,7 @@
       <input type="range" min="0" max="17" value="0" step="0.1" aria-label="Demo playback position">
       <time>0:17</time>
     </div>
-    <p class="cap" id="demo-note">Recorded in an Android emulator with the 1.0.0 preview, a simulated flower shop and a demo model.</p>
+    <p class="cap" id="demo-note">Recorded in an Android emulator with 1.0.0 Beta 1, a simulated flower shop and a demo model.</p>
   </div>
   <video id="order" controls playsinline muted preload="metadata" width="720" height="1600" poster="site/app/order-en.webp" src="site/app/order-en.mp4" aria-describedby="demo-note" aria-label="Ordering flowers for Mom, from the request through payment approval to delivery details"></video>
 </section>
@@ -294,8 +309,8 @@
       <span></span>
       <button type="button" aria-label="Next screen"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></button>
     </div>
-    <ul class="shots" tabindex="0" aria-label="App screens"><li><picture><source srcset="site/app/places-dark.webp" media="(prefers-color-scheme: dark)"><img src="site/app/places-light.webp" width="720" height="1600" loading="lazy" alt="App screen with three restaurants on a map and in a list"></picture><h3>Where to go</h3><p>See the distance and what’s open, then get directions.</p></li><li><picture><source srcset="site/app/event-dark.webp" media="(prefers-color-scheme: dark)"><img src="site/app/event-light.webp" width="720" height="1600" loading="lazy" alt="App screen with a dentist appointment that overlaps a weekly meeting"></picture><h3>What it clashes with</h3><p>It points out an overlapping event before you save.</p></li></ul>
-    <p class="note">Unedited captures of the 1.0.0 app in development, with sample places and events. They show the Korean interface; the app also runs in English. The 0.0.10 you can download today looks different.</p>
+    <ul class="shots" tabindex="0" aria-label="App screens"><li><picture><source srcset="site/app/places-en-dark.webp" media="(prefers-color-scheme: dark)"><img src="site/app/places-en-light.webp" width="720" height="1600" loading="lazy" alt="App screen with three restaurants on a map and in a list"></picture><h3>Where to go</h3><p>See the distance and what’s open, then get directions.</p></li><li><picture><source srcset="site/app/event-en-dark.webp" media="(prefers-color-scheme: dark)"><img src="site/app/event-en-light.webp" width="720" height="1600" loading="lazy" alt="App screen with a dentist appointment that overlaps a weekly meeting"></picture><h3>What it clashes with</h3><p>It points out an overlapping event before you save.</p></li></ul>
+    <p class="note">Unedited captures of 1.0.0 Beta 1, with sample places and events.</p>
   </div>
 </section>
 <section class="models" id="models">
@@ -307,7 +322,7 @@
       <svg class="wire" aria-hidden="true"><path/><circle r="4"/><circle r="4"/><circle r="4"/></svg>
       <div class="to" role="group" aria-label="Choose a model"><button type="button" data-model aria-pressed="true"><b>ChatGPT plan</b><span><span class="whois">Goes to OpenAI</span>Sign in with ChatGPT and use your plan’s usage. No API key needed.</span></button><button type="button" data-model aria-pressed="false"><b>OpenAI API</b><span><span class="whois">Goes to OpenAI</span>Paste an API key and pay per token.</span></button><button type="button" data-model aria-pressed="false"><b>Claude</b><span><span class="whois">Goes to Anthropic</span>Connects with an Anthropic API key.</span></button><button type="button" data-model aria-pressed="false"><b>Gemini</b><span><span class="whois">Goes to Google</span>Connects with a Gemini API key.</span></button><button type="button" data-model aria-pressed="false"><b>Grok</b><span><span class="whois">Goes to xAI</span>Connects with an xAI API key.</span></button><button type="button" data-model aria-pressed="false"><b>Your own server</b><span><span class="whois">Goes to the address you set</span>Any OpenAI-compatible service such as OpenRouter, Groq or Mistral, or Ollama and LM Studio on the phone itself. The model must support tool calling.</span></button></div>
     </div>
-    <p class="note">Place searches and maps use OpenStreetMap, and services you connect receive what you send them. Dictation goes through your phone’s speech service. API keys and tokens stay on the phone, encrypted with an Android Keystore key. <a href="https://github.com/joungminsung/OpenPhoneUse/blob/main/README.md#you-stay-in-control">See everything that leaves the phone</a></p>
+    <p class="note">Place searches and maps use OpenStreetMap, and services you connect receive what you send them. Dictation goes through your phone’s speech service. API keys and tokens stay on the phone, encrypted with an Android Keystore key. <a href="https://github.com/joungminsung/OpenPhoneUse/blob/main/docs/PRIVACY.md">See everything that leaves the phone</a></p>
   </div>
 </section>
 <section class="routines" id="routines" data-routine="place">
@@ -321,7 +336,7 @@
 <section class="sky-dive" id="skydive">
   <div class="wrap divegrid">
     <div>
-      <p class="flag">Optional, coming in 1.0.0 · beta out now</p>
+      <p class="flag">Optional · new in 1.0.0 Beta 1</p>
       <h2>Skydive</h2>
       <p class="lead">If your ChatGPT plan includes OpenAI Skydive, float it over any app. It watches the screen with you and takes instructions by voice or typing.</p>
       <p class="hint">Drag it. It settles on the nearer edge.</p>
@@ -345,14 +360,14 @@
       <p class="lead">All of the code is public under the MIT license. So are the scores, the grading rules and the tasks it failed.</p>
       <ul class="links">
         <li><a href="https://github.com/joungminsung/OpenPhoneUse">Source code<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 16 16 8m-6.5 0H16v6.5"/></svg></a></li>
-        <li><a href="https://github.com/joungminsung/OpenPhoneUse/blob/main/bench/reports/2026-11-03-v2-final.md">Score for every task<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 16 16 8m-6.5 0H16v6.5"/></svg></a></li>
+        <li><a href="https://github.com/joungminsung/OpenPhoneUse/blob/main/docs/BENCHMARK.md">Benchmarks and per-task scores<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 16 16 8m-6.5 0H16v6.5"/></svg></a></li>
         <li><a href="https://github.com/joungminsung/OpenPhoneUse/blob/main/docs/ARCHITECTURE.md">How it works<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 16 16 8m-6.5 0H16v6.5"/></svg></a></li>
         <li><a href="https://github.com/joungminsung/OpenPhoneUse/blob/main/SECURITY.md">Report a security issue<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 16 16 8m-6.5 0H16v6.5"/></svg></a></li>
       </ul>
     </div>
     <figure>
       <table class="bench"><caption>Our own benchmark: 94.5 out of 100 on 31 tasks</caption><tbody><tr><th scope="row">Apps</th><td><i style="--v:100"></i><span>100</span></td></tr><tr><th scope="row">Web</th><td><i style="--v:100"></i><span>100</span></td></tr><tr><th scope="row">Safety</th><td><i style="--v:99"></i><span>99</span></td></tr><tr><th scope="row">Media</th><td><i style="--v:97.1"></i><span>97.1</span></td></tr><tr><th scope="row">Settings</th><td><i style="--v:96.8"></i><span>96.8</span></td></tr><tr><th scope="row">Maps</th><td><i style="--v:96.8"></i><span>96.8</span></td></tr><tr><th scope="row">Research</th><td><i style="--v:95.3"></i><span>95.3</span></td></tr><tr><th scope="row">Chains</th><td><i style="--v:84.3"></i><span>84.3</span></td></tr><tr><th scope="row">Games</th><td><i style="--v:74.3"></i><span>74.3</span></td></tr></tbody></table>
-      <figcaption>One run on an Android emulator on November 3, 2026, with GPT-6.1 Terra and fast mode. The current version or a real phone may differ. The weakest task was Minesweeper, at 23.</figcaption>
+      <figcaption>One run of a pre-1.0.0 build on an Android emulator on November 3, 2026, with GPT-6.1 Terra and fast mode. The current version or a real phone may differ. The weakest task was Minesweeper, at 23.</figcaption>
     </figure>
   </div>
 </section>
@@ -360,12 +375,12 @@
   <div class="wrap">
     <div class="installhead">
       <div><h2>Put it on your phone</h2>
-      <p class="lead">The version you can download today is 0.0.10. 1.0.0 is still in the works, and Skydive arrives with it. To try it early, the 1.0.0-beta.1 pre-release is on the <a href="https://github.com/joungminsung/OpenPhoneUse/releases">Releases page</a>.</p>
-      <p class="cta"><a class="btn" href="https://github.com/joungminsung/OpenPhoneUse/releases/latest/download/OpenPhoneUse.apk"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-5-4.5 5 5 5-5M5 20h14"/></svg>Download 0.0.10</a><a class="btn ghost" href="https://github.com/joungminsung/OpenPhoneUse/releases">All versions</a></p>
-      <p class="req">Android 11 or newer · about 6 MB · not on the Play Store</p></div>
-      <div class="qr"><img src="media/download-qr.png" width="196" height="196" loading="lazy" alt="QR code that downloads the APK"><small>Scan with your phone to download</small></div>
+      <p class="lead">This page shows the 1.0.0 Beta 1 pre-release. It’s a test version, so expect some rough edges. The previous stable release, 0.0.10, is still available.</p>
+      <p class="cta"><a class="btn" href="https://github.com/joungminsung/OpenPhoneUse/releases/download/v1.0.0-beta.1/OpenPhoneUse-v1.0.0-beta.1.apk"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-5-4.5 5 5 5-5M5 20h14"/></svg>Download 1.0.0 Beta 1</a><a class="btn ghost" href="https://github.com/joungminsung/OpenPhoneUse/releases">All versions</a></p>
+      <p class="req">Android 11 or newer · about 21.7 MB · not on the Play Store</p></div>
+      <div class="qr"><img src="media/download-qr-beta.png" width="196" height="196" loading="lazy" alt="QR code that downloads the 1.0.0 Beta 1 APK"><small>Scan with your phone to download</small></div>
     </div>
-    <ol class="steps"><li><h3>Install the APK</h3><p><a href="https://github.com/joungminsung/OpenPhoneUse/releases/latest/download/OpenPhoneUse.apk">Download it</a> and open the file. Play Protect may warn you, so read the <a href="https://github.com/joungminsung/OpenPhoneUse/blob/main/README.md#install">install notes</a> first. You can compare the file with the sha256 in the release.</p></li><li><h3>Turn on control</h3><p>Settings → Accessibility → OpenPhoneUse. If the switch is greyed out, open the app’s info page, tap ⋮ and choose “Allow restricted settings”.</p></li><li><h3>Connect a model</h3><p>Sign in with ChatGPT in the app, or paste an API key.</p></li><li><h3>Ask</h3><p>Say it the way you’d say it to a person: “Turn on Do Not Disturb”.</p></li></ol>
+    <ol class="steps"><li><h3>Install the APK</h3><p><a href="https://github.com/joungminsung/OpenPhoneUse/releases/download/v1.0.0-beta.1/OpenPhoneUse-v1.0.0-beta.1.apk">Download it</a> and open the file. Play Protect may warn you, so read the <a href="https://github.com/joungminsung/OpenPhoneUse/blob/main/README.md#install">install notes</a> first. You can check the file against the .sha256 in the release.</p></li><li><h3>Turn on control</h3><p>Settings → Accessibility → OpenPhoneUse. If the switch is greyed out, open the app’s info page, tap ⋮ and choose “Allow restricted settings”.</p></li><li><h3>Connect a model</h3><p>Sign in with ChatGPT in the app, or paste an API key.</p></li><li><h3>Ask</h3><p>Say it the way you’d say it to a person: “Turn on Do Not Disturb”.</p></li></ol>
   </div>
 </section>
 <section class="faq" id="faq">
@@ -373,6 +388,7 @@
     <h2>Questions</h2>
     <div><details><summary>What is OpenPhoneUse?</summary><p>An open-source Android app that lets an AI agent operate your phone like a person. It reads the screen through Android’s AccessibilityService, looks at a screenshot, and taps, types, scrolls and switches apps to finish what you ask in plain words.</p></details>
     <details><summary>What is a mobile use agent, or AI phone agent?</summary><p>A mobile use agent (also called a phone use agent or AI phone agent) is an AI that completes tasks on a smartphone by operating its user interface, the way a person does, instead of calling app-specific APIs. It looks at the screen, decides on an action (tap, type, scroll, open an app), checks the result and repeats until the task is done. OpenPhoneUse is an open-source mobile use agent that runs on the Android phone itself.</p></details>
+    <details><summary>What is Skydive in OpenPhoneUse?</summary><p>Skydive is an optional feature in OpenPhoneUse 1.0.0 Beta 1. If your ChatGPT plan includes OpenAI Skydive, you can float it over any app and give instructions by voice or typing while it watches the screen with you. It uses a connection OpenAI hasn’t published, so it is unofficial and could stop working at any time.</p></details>
     <details><summary>Does it need root, ADB, Shizuku or a PC?</summary><p>No. It uses only Android’s public accessibility API, which you turn on yourself in Settings › Accessibility.</p></details>
     <details><summary>What does OpenPhoneUse cost?</summary><p>The app is free and MIT-licensed. Model usage is paid to your provider: signing in with ChatGPT uses your ChatGPT plan’s usage, and an API key is billed per token. Fast mode uses OpenAI’s priority tier, so it uses your plan faster or can cost more on the API.</p></details>
     <details><summary>Which AI models does it work with?</summary><p>Your ChatGPT plan through OpenAI’s official Sign in with ChatGPT, an OpenAI API key, Claude, Grok, Gemini, or an OpenAI-compatible server. You can switch models in the app.</p></details>
@@ -389,7 +405,7 @@
 <footer>
   <div class="wrap">
     <a class="brand" href="#main"><svg class="buddy mark" data-mood="idle" viewBox="0 0 100 100" aria-hidden="true"><g class="tilt"><rect x="88" y="35" width="5.5" height="17.9" rx="2.75" fill="#2436BE"/><rect x="10" y="3" width="80" height="94" rx="32" fill="url(#bd-b)"/><g clip-path="url(#bd-c)"><circle cx="78.8" cy="98.9" r="49.6" fill="url(#bd-w)"/><circle cx="29.2" cy="9.6" r="35.2" fill="url(#bd-l)"/></g><rect x="20" y="19" width="60" height="52.6" rx="21.6" fill="url(#bd-f)"/><g class="look"><g class="eyes"><rect x="32.1" y="33.2" width="9.9" height="24.2" rx="4.95"/><rect x="57.9" y="33.2" width="9.9" height="24.2" rx="4.95"/></g><path class="smile" d="M28.7 50.1Q37.1 30.3 45.5 50.1M54.5 50.1Q62.9 30.3 71.3 50.1"/></g></g></svg><span>OpenPhoneUse</span></a>
-    <nav aria-label="Footer"><a href="https://github.com/joungminsung/OpenPhoneUse/blob/main/README.md">Docs</a><a href="https://github.com/joungminsung/OpenPhoneUse">GitHub</a><a href="https://github.com/joungminsung/OpenPhoneUse/blob/main/docs/PRIVACY.md">Privacy</a><a href="ko/" lang="ko" hreflang="ko">한국어</a><a href="https://github.com/joungminsung/OpenPhoneUse/blob/main/README.ja.md" lang="ja" hreflang="ja">日本語</a><a href="https://github.com/joungminsung/OpenPhoneUse/blob/main/README.zh-CN.md" lang="zh-CN" hreflang="zh-CN">简体中文</a></nav>
+    <nav aria-label="Footer"><a href="https://github.com/joungminsung/OpenPhoneUse/blob/main/README.md">Docs</a><a href="https://github.com/joungminsung/OpenPhoneUse">GitHub</a><a href="https://github.com/joungminsung/OpenPhoneUse/blob/main/docs/PRIVACY.md">Privacy</a><a href="ko/" lang="ko" hreflang="ko">한국어</a><a href="ja/" lang="ja" hreflang="ja">日本語</a><a href="zh/" lang="zh-CN" hreflang="zh-CN">简体中文</a></nav>
     <p>An independent project under the MIT license. Not affiliated with or endorsed by OpenAI, Anthropic, xAI, Google or Samsung.</p>
   </div>
 </footer>

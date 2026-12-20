@@ -1,10 +1,22 @@
 export const SITE = 'https://joungminsung.github.io/OpenPhoneUse/'
 export const REPO = 'https://github.com/joungminsung/OpenPhoneUse'
 export const APK = REPO + '/releases/latest/download/OpenPhoneUse.apk'
-/** The version releases/latest serves today. Change both lines when 1.0.0 is published. */
+/** The version releases/latest serves today. Change it when 1.0.0 is published. */
 export const RELEASED = '0.0.10'
 export const NEXT = '1.0.0'
-export const UPDATED = '2026-12-17'
+/** The pre-release the site leads with: the app it shows. Drop it once 1.0.0 is released. */
+export const BETA = '1.0.0-beta.1'
+export const BETA_APK = `${REPO}/releases/download/v${BETA}/OpenPhoneUse-v${BETA}.apk`
+export const BETA_MB = '21.7'
+export const UPDATED = '2026-12-20'
+
+/** Pages: path under the site, html lang, og locale, and the README for that language. */
+export const LANGS = {
+  en: { path: '', html: 'en', og: 'en_US', readme: 'README.md', name: 'English' },
+  ko: { path: 'ko/', html: 'ko', og: 'ko_KR', readme: 'README.ko.md', name: '한국어' },
+  ja: { path: 'ja/', html: 'ja', og: 'ja_JP', readme: 'README.ja.md', name: '日本語' },
+  zh: { path: 'zh/', html: 'zh-CN', og: 'zh_CN', readme: 'README.zh-CN.md', name: '简体中文' },
+}
 
 export const esc = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')
 export const strip = (s) => s.replace(/<[^>]+>/g, '')
@@ -45,16 +57,14 @@ export const icon = (n) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true
 export function head({ lang, title, description, path, base, alternates, og, ogAlt, graph }) {
   const url = SITE + path
   return `<!doctype html>
-<html lang="${lang}">
+<html lang="${LANGS[lang].html}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${title}</title>
 <meta name="description" content="${esc(description)}">
 <link rel="canonical" href="${url}">
-${alternates ? `<link rel="alternate" hreflang="en" href="${SITE}">
-<link rel="alternate" hreflang="ko" href="${SITE}ko/">
-<link rel="alternate" hreflang="x-default" href="${SITE}">` : ''}
+${alternates ? Object.values(LANGS).map((l) => `<link rel="alternate" hreflang="${l.html}" href="${SITE}${l.path}">`).join('\n') + `\n<link rel="alternate" hreflang="x-default" href="${SITE}">` : ''}
 <link rel="alternate" type="text/plain" href="${base}llms.txt" title="llms.txt">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#f6f7f9" media="(prefers-color-scheme: light)">
@@ -63,8 +73,8 @@ ${alternates ? `<link rel="alternate" hreflang="en" href="${SITE}">
 <link rel="apple-touch-icon" href="${base}media/icon.png">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="OpenPhoneUse">
-<meta property="og:locale" content="${lang === 'ko' ? 'ko_KR' : 'en_US'}">
-${alternates ? `<meta property="og:locale:alternate" content="${lang === 'ko' ? 'en_US' : 'ko_KR'}">` : ''}
+<meta property="og:locale" content="${LANGS[lang].og}">
+${alternates ? Object.entries(LANGS).filter(([k]) => k !== lang).map(([, l]) => `<meta property="og:locale:alternate" content="${l.og}">`).join('\n') : ''}
 <meta property="og:url" content="${url}">
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(description)}">
