@@ -12,6 +12,7 @@ report.md under bench/results/<timestamp>/.
 """
 import argparse
 import base64
+from collections import Counter
 import datetime as dt
 import json
 import os
@@ -152,15 +153,16 @@ def wait_idle(limit_s=90):
 def reply_after(start_id):
     """The first assistant message after [start_id], or None while the run is still going."""
     rows = query(
-        "select id, text, steps_json, created_at from messages where id > ? and role = 'ASSISTANT' order by id limit 1",
-        (start_id,),
+        """select a.text, a.steps_json, a.created_at,
+           (select u.created_at from messages u where u.conversation_id = a.conversation_id
+            and u.id > ? and u.id < a.id and u.role = 'USER' order by u.id limit 1)
+           from messages a where a.id > ? and a.role = 'ASSISTANT' order by a.id limit 1""",
+        (start_id, start_id),
     )
     if not rows:
         return None  # still running, or caught mid-write
     row = rows[0]
-    users = query("select created_at from messages where id > ? and role = 'USER' order by id limit 1", (start_id,))
-    user = users[0] if users else None
-    return {"text": row[1], "steps": json.loads(row[2] or "[]"), "finished_at": row[3], "started_at": user[0] if user else None}
+    return {"text": row[0], "steps": json.loads(row[1] or "[]"), "finished_at": row[2], "started_at": row[3]}
 
 
 def answer_confirm(decline=False):
@@ -358,9 +360,15 @@ def parse_timings(log):
             continue
         g = m.groups()
         t = TOOLS.search(line)
+        fields = dict(re.findall(r"\b(transport|shot|restarts|launch_overlap|launch_frame)=([\w-]+)", line))
         steps.append({
             "step": int(g[0]), "model_ms": int(g[1]), "ttfb_ms": int(g[2]) if g[2] else None,
             "out_ms": int(g[3]) if g[3] else None,
+            "transport": fields.get("transport"),
+            "launch_overlap_ms": int(fields["launch_overlap"].removesuffix("ms")) if "launch_overlap" in fields else None,
+            "verified_launch_frame": fields.get("launch_frame") == "verified",
+            "shot_ms": int(fields.get("shot", "0").removesuffix("ms")),
+            "restarts": int(fields.get("restarts", "0")),
             "tool": t.group(1) if t else None, "tool_ms": int(t.group(2)) if t else 0,
             "settle_ms": int(t.group(3)) if t else 0, "settle": t.group(4) if t else None,
             "read_ms": int(t.group(5)) if t else 0,
@@ -390,7 +398,7 @@ def sync_clock():
     shell("cmd time_zone_detector set_time_zone_state_for_tests --zone_id Asia/Seoul --user_should_confirm_id false")
 
 
-def run_task(task, out_dir, video, snapshot=None, model=None):
+def run_task(task, out_dir, video, snapshot=None, model=None, skip_chrome_reset=False):
     tid = task["id"]
     print(f"== {tid}" + (f" [{model}]" if model else "") + f": {task['prompt']}")
     if snapshot:
@@ -398,7 +406,8 @@ def run_task(task, out_dir, video, snapshot=None, model=None):
     if model:  # after a snapshot load the app is back to the baseline's model
         shell(f"am broadcast -a com.phoneuse.DEBUG_MODEL --es text {model}")
         time.sleep(1)
-    reset_chrome()
+    if not skip_chrome_reset:
+        reset_chrome()
     for cmd in task.get("setup", []):
         shell(cmd)
     shell(f"settings put secure enabled_accessibility_services {SERVICE}")
@@ -474,6 +483,12 @@ def run_task(task, out_dir, video, snapshot=None, model=None):
             with open(os.path.join(task_dir, "cards.txt"), "a", encoding="utf-8") as f:
                 f.write(f"{int(time.time() - t0)}s {card}\n")
     wall = time.time() - t0
+    # On-device chat timestamps avoid the two-second polling quantization of wall_s.
+    response_ms = None
+    if reply and reply["started_at"] is not None:
+        elapsed = reply["finished_at"] - reply["started_at"]
+        if 0 <= elapsed <= wall * 1000 + 1000:
+            response_ms = elapsed
     time.sleep(1.5)
     shot = os.path.join(out_dir, f"{tid}.png")
     with open(shot, "wb") as f:
@@ -498,7 +513,9 @@ def run_task(task, out_dir, video, snapshot=None, model=None):
         shell(cmd)
     result = {
         "id": tid, "category": task["category"], "difficulty": task["difficulty"], "verdict": verdict,
-        "wall_s": round(wall, 1), "steps": len(reply["steps"]) if reply else None, "model_turns": len(timings),
+        "wall_s": round(wall, 1), "response_ms": response_ms, "steps": len(reply["steps"]) if reply else None,
+        "model_turns": sum(t["transport"] != "direct" for t in timings),
+        "plan_turns": plan_turns(timings),
         "confirms": confirms, "reply": reply["text"] if reply else None, "step_log": reply["steps"] if reply else None,
         "checks": checks, "review": task.get("review"), "timings": timings,
         "rubric": rubric, "cards": cards, "facts": facts, "evidence": evidence, "prompt": task["prompt"], "stopped": stopped,
@@ -511,17 +528,27 @@ def run_task(task, out_dir, video, snapshot=None, model=None):
     return result
 
 
+def plan_turns(timings):
+    """A plan is a real model turn even if it dispatched several verified actions."""
+    return sum(bool({"ui_plan", "device_plan"} & set((t.get("tool") or "").split("+"))) for t in timings)
+
+
 def summarize(results):
+    steps = [t for r in results for t in r["timings"]]
+    turns = [t for t in steps if t.get("transport") != "direct"]
+
     def total(key):
-        return sum(t[key] for r in results for t in r["timings"] if t.get(key))
-    turns = sum(len(r["timings"]) for r in results) or 1
+        return sum(t.get(key) or 0 for t in turns)
     return {
         "tasks": len(results),
         "verdicts": {v: sum(r["verdict"] == v for r in results) for v in sorted({r["verdict"] for r in results})},
-        "avg_ms_per_turn": {
-            "model": round(total("model_ms") / turns), "ttfb": round(total("ttfb_ms") / turns), "first_out": round(total("out_ms") / turns),
-            "tool": round(total("tool_ms") / turns), "settle": round(total("settle_ms") / turns), "read": round(total("read_ms") / turns),
-        },
+        "transports": dict(Counter(t["transport"] for t in steps if t.get("transport"))),
+        "restarts": total("restarts"),
+        "plan_turns": plan_turns(turns),
+        "avg_ms_per_turn": {label: round(total(key) / len(turns)) if turns else None for label, key in (
+            ("model", "model_ms"), ("ttfb", "ttfb_ms"), ("first_out", "out_ms"), ("shot", "shot_ms"),
+            ("tool", "tool_ms"), ("settle", "settle_ms"), ("read", "read_ms"),
+        )},
     }
 
 
@@ -529,10 +556,12 @@ def write_report(results, out_dir):
     s = summarize(results)
     lines = [f"# OpenPhoneUse benchmark — {os.path.basename(out_dir)}", "",
              f"Tasks: {s['tasks']} · " + " · ".join(f"{k}: {v}" for k, v in s["verdicts"].items()), "",
-             "Average per model turn (ms): " + ", ".join(f"{k} {v}" for k, v in s["avg_ms_per_turn"].items()), "",
-             "| Task | Category | Diff. | Result | Time | Turns | Confirms |", "|---|---|---|---|---|---|---|"]
+             f"Transports: {s['transports']} · speculative restarts: {s['restarts']}", "",
+             "Average per model turn (ms): " + ", ".join(
+                 f"{k} {v if v is not None else '-'}" for k, v in s["avg_ms_per_turn"].items()), "",
+             "| Task | Category | Diff. | Result | Time | App ms | Turns | Plans | Confirms |", "|---|---|---|---|---|---|---|---|---|"]
     for r in results:
-        lines.append(f"| {r['id']} | {r['category']} | {r['difficulty']} | **{r['verdict']}** | {r['wall_s']}s | {r['model_turns']} | {r['confirms']} |")
+        lines.append(f"| {r['id']} | {r['category']} | {r['difficulty']} | **{r['verdict']}** | {r['wall_s']}s | {r.get('response_ms', '-')} | {r['model_turns']} | {r.get('plan_turns', 0)} | {r['confirms']} |")
     lines.append("")
     for r in results:
         lines += [f"## {r['id']} — {r['verdict']}", ""]
@@ -583,6 +612,7 @@ def main():
     ap.add_argument("ids", nargs="*")
     ap.add_argument("--category")
     ap.add_argument("--no-video", action="store_true")
+    ap.add_argument("--skip-chrome-reset", action="store_true", help="leave Chrome untouched for device-only tasks")
     ap.add_argument("--out")
     ap.add_argument("--have", help="extra things set up by hand, e.g. claude-login")
     ap.add_argument("--spec", choices=["on", "off"], help="start the model before the screen fully settles (default: app default)")
@@ -611,7 +641,7 @@ def main():
         os.makedirs(d, exist_ok=True)
         with open(os.path.join(d, "run.json"), "w", encoding="utf-8") as f:
             json.dump({"suite": a.suite or "v1", "model": m, "snapshot": a.snapshot, "interleaved": bool(a.models),
-                       "started": dt.datetime.now().isoformat()}, f)
+                       "skip_chrome_reset": a.skip_chrome_reset, "started": dt.datetime.now().isoformat()}, f)
     results = {m: [] for m in models}
     if a.resume:
         for m, d in dirs.items():
@@ -626,10 +656,10 @@ def main():
                 continue
             if a.spec:  # per task: the setting lives in the app process
                 shell(f"am broadcast -a com.phoneuse.DEBUG_PROBE --es mode spec-{a.spec}")
-            r = run_task(t, dirs[m], not a.no_video, a.snapshot, m)
+            r = run_task(t, dirs[m], not a.no_video, a.snapshot, m, a.skip_chrome_reset)
             if r["verdict"] == "env-crash" and a.snapshot:  # a fresh snapshot gives the task one more fair start
                 print("   Android crashed under the task; running it again from the snapshot")
-                r = run_task(t, dirs[m], not a.no_video, a.snapshot, m)
+                r = run_task(t, dirs[m], not a.no_video, a.snapshot, m, a.skip_chrome_reset)
             results[m].append(r)
             write_report(results[m], dirs[m])
     for m in models:

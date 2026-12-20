@@ -242,7 +242,7 @@ class PhoneUseAccessibilityService : AccessibilityService() {
                 return
             }
             ACTION_SHOT -> {
-                val bytes = controller.screenshot()
+                val bytes = controller.screenshot()?.jpeg
                 if (bytes == null) {
                     Log.w(TAG, "DEBUG_SHOT: screenshot failed")
                 } else {

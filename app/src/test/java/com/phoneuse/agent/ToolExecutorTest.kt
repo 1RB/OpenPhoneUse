@@ -1,9 +1,11 @@
 package com.phoneuse.agent
 
 import com.phoneuse.model.InputItem
+import com.phoneuse.model.VisionProfile
 import com.phoneuse.risk.RiskCategory
 import com.phoneuse.screen.Bounds
 import com.phoneuse.screen.CompressedScreen
+import com.phoneuse.screen.ImageLimits
 import com.phoneuse.screen.ScreenSnapshot
 import com.phoneuse.screen.TreeCompressor
 import com.phoneuse.screen.UiNode
@@ -39,7 +41,7 @@ class ToolExecutorTest {
 
     private fun screenOf(s: ScreenSnapshot): CompressedScreen = TreeCompressor.compress(s)
 
-    private fun call(name: String, args: String) = InputItem.FunctionCall("c1", name, args)
+    private fun call(name: String, args: String) = InputItem.FunctionCall("c1", name, declared(name, args))
 
     private val base = snap("A", "B", "결제하기", "D")
 
@@ -72,7 +74,7 @@ class ToolExecutorTest {
         val (_, gate, ex) = setup()
         gate.confirmResult = false
         val sent = mutableListOf<ActionFact>()
-        val result = ex.execute(call("tap", """{"index":3}"""), screenOf(base)) { sent += it }
+        val result = ex.execute(call("tap", """{"index":3,"risk":"money"}"""), screenOf(base)) { sent += it }
         assertTrue(sent.isEmpty())
         assertEquals(ActionFact.Declined, result.fact)
     }
@@ -116,7 +118,7 @@ class ToolExecutorTest {
             }
         }
         val facts = mutableListOf<ActionFact>()
-        val batch = call("batch", """{"actions":[{"tool":"tap","args":{"index":3}}]}""")
+        val batch = call("batch", """{"actions":[{"tool":"tap","args":{"index":3,"risk":"money"}}]}""")
         val failure = runCatching { ToolExecutor(dev, gate).execute(batch, screenOf(base)) { facts += it } }.exceptionOrNull()
         assertTrue(failure is ServiceUnavailableException)
         val fact = facts.single() as ActionFact.Batch
@@ -129,7 +131,7 @@ class ToolExecutorTest {
     @Test fun losingTheReplacementScreenPreservesTheStaleTargetReason() = runTest {
         val changed = FakeDeviceController(listOf(snap("Replacement")))
         val dev = object : DeviceController by changed {
-            override suspend fun markedScreenshot(marks: List<ScreenMark>): ByteArray? = throw ServiceUnavailableException()
+            override suspend fun screenshot(limits: ImageLimits): Screenshot? = throw ServiceUnavailableException()
         }
         val facts = mutableListOf<ActionFact>()
         val executor = ToolExecutor(dev, FakeUserGate(), screenshots = true)
@@ -202,7 +204,7 @@ class ToolExecutorTest {
         val before = base.copy(roots = listOf(control))
         val after = before.copy(roots = listOf(control.copy(checked = true)))
         val (dev, gate, ex) = setup(before, after)
-        val result = ex.execute(call("tap", """{"index":1}"""), screenOf(before))
+        val result = ex.execute(call("tap", """{"index":1,"risk":"money"}"""), screenOf(before))
         assertEquals(1, gate.confirms.size)
         assertEquals(ActionFact.TargetChanged, result.fact)
         assertTrue(dev.calls.none { it.startsWith("tap(") })
@@ -261,17 +263,26 @@ class ToolExecutorTest {
         assertTrue(r.output, r.output.startsWith("OK (no visible change)"))
     }
 
-    // A replayed route has no risk judgment of its own: a weak keyword still asks, as the keywords alone decide.
-    @Test fun aReplayedStepOnAWeakKeywordStillAsks() = runTest {
+    @Test fun aReplayGoesThroughTheSameGate() = runTest {
         val s = snap("주문", "B")
-        val dev = FakeDeviceController(listOf(s))
-        val gate = FakeUserGate().apply { confirmResult = false }
-        val ex = ToolExecutor(dev, gate, inlineRisk = true)
-        val actions = kotlinx.serialization.json.Json.parseToJsonElement("""[{"tool":"tap","args":{"target":"주문"}}]""") as kotlinx.serialization.json.JsonArray
-        val r = ex.replayRoute(actions, screenOf(s))
-        assertEquals(1, gate.confirms.size)
-        assertTrue(r.output, r.output.contains("CANCELLED by user"))
+        suspend fun replay(actions: String): Triple<ToolResult, FakeUserGate, FakeDeviceController> {
+            val dev = FakeDeviceController(listOf(s))
+            val gate = FakeUserGate().apply { confirmResult = false }
+            val steps = kotlinx.serialization.json.Json.parseToJsonElement(actions) as kotlinx.serialization.json.JsonArray
+            return Triple(ToolExecutor(dev, gate).replayRoute(steps, screenOf(s)), gate, dev)
+        }
+        val (risky, gate, dev) = replay("""[{"tool":"tap","args":{"target":"주문","app":"com.app","risk":"money"}}]""")
+        assertEquals(listOf(RiskCategory.MONEY), gate.confirms.map { it.first })
+        assertTrue(risky.output, risky.output.contains("CANCELLED by user"))
         assertTrue(dev.calls.none { it.startsWith("tap(") })
+        val (fine, quiet, tapped) = replay("""[{"tool":"tap","args":{"target":"주문","app":"com.app","risk":"none"}}]""")
+        assertTrue(fine.output, fine.output.startsWith("1. tap: OK"))
+        assertTrue(quiet.confirms.isEmpty())
+        assertTrue(tapped.calls.any { it.startsWith("tap(") })
+        // The same label in another app is another control.
+        val (other, _, left) = replay("""[{"tool":"tap","args":{"target":"주문","app":"com.other","risk":"none"}}]""")
+        assertTrue(other.output, other.output.contains("STOPPED"))
+        assertTrue(left.calls.none { it.startsWith("tap(") })
     }
 
     // Two labels that match the same way are not one: a replay stops rather than tap the first (#63).
@@ -279,29 +290,62 @@ class ToolExecutorTest {
         val s = snap("Ann A", "Anna")
         val dev = FakeDeviceController(listOf(s))
         val ex = ToolExecutor(dev, FakeUserGate())
-        val actions = kotlinx.serialization.json.Json.parseToJsonElement("""[{"tool":"tap","args":{"target":"Anna"}}]""") as kotlinx.serialization.json.JsonArray
+        val actions = declaredActions("""[{"tool":"tap","args":{"target":"Anna"}}]""")
         val r = ex.replayRoute(actions, screenOf(s))
         assertTrue(r.output, r.output.contains("STOPPED"))
         assertTrue(dev.calls.none { it.startsWith("tap(") })
     }
 
-    // A filled field shows its text, so the only "City" on the screen can be the wrong field: a replay stops (#72).
+    // A filled field shows its text, so the only visible "City" can be the wrong field (#72).
+    @Test fun replayStopsWhenTwoCitiesHaveTheSameViewId() = runTest {
+        val s = ScreenSnapshot("com.app", 1080, 2400, listOf(
+            button("", 100, editable = true).copy(hint = "City", viewId = "com.app:id/city"),
+            button("Paris", 200, editable = true).copy(hint = "City", viewId = "com.app:id/city"),
+        ))
+        val dev = FakeDeviceController(listOf(s))
+        val actions = declaredActions("""[{"tool":"type_text","args":{"app":"com.app","view":"com.app:id/city","target":"City","text":"London"}}]""")
+        val r = ToolExecutor(dev, FakeUserGate()).replayRoute(actions, screenOf(s))
+        assertTrue(r.output, r.output.contains("STOPPED"))
+        assertTrue(dev.setTextNodes.isEmpty())
+    }
+
+    @Test fun replayAllowsTheCityCaptionAboveASingleCityField() = runTest {
+        val field = button("", 200, editable = true).copy(hint = "City", viewId = "com.app:id/city")
+        val s = ScreenSnapshot("com.app", 1080, 2400, listOf(button("City", 100), field))
+        val dev = FakeDeviceController(listOf(s))
+        val actions = declaredActions("""[{"tool":"type_text","args":{"app":"com.app","view":"com.app:id/city","target":"City","text":"London"}}]""")
+        val r = ToolExecutor(dev, FakeUserGate()).replayRoute(actions, screenOf(s))
+        assertEquals(r.output, listOf(field), dev.setTextNodes)
+    }
+
+    @Test fun ordinaryGuardStillSeesASingleVisibleCityLabel() = runTest {
+        val s = ScreenSnapshot("com.app", 1080, 2400, listOf(
+            button("", 100, editable = true).copy(hint = "City"),
+            button("Paris", 200, editable = true).copy(hint = "City"),
+            button("Search", 300),
+        ))
+        val dev = FakeDeviceController(listOf(s))
+        val action = call("batch", """{"actions":[{"tool":"tap","if_visible":"City","args":{"target":"Search"}}]}""")
+        val r = ToolExecutor(dev, FakeUserGate()).execute(action, screenOf(s))
+        assertTrue(r.output, dev.calls.contains("tap(200,330)"))
+    }
+
     @Test fun aReplayStopsWhenAnotherFieldHasTheSameHint() = runTest {
-        for ((first, second) in listOf("Paris" to "", "" to "Paris")) {
+        for ((first, second) in listOf("" to "Paris", "Paris" to "")) {
             val s = ScreenSnapshot(
                 "com.app", 1080, 2400,
                 listOf(button(first, 100, editable = true), button(second, 200, editable = true)).map { it.copy(hint = "City") },
             )
             val dev = FakeDeviceController(listOf(s))
             val ex = ToolExecutor(dev, FakeUserGate())
-            val actions = kotlinx.serialization.json.Json.parseToJsonElement("""[{"tool":"type_text","args":{"target":"City","text":"London"}}]""") as kotlinx.serialization.json.JsonArray
+            val actions = declaredActions("""[{"tool":"type_text","args":{"app":"com.app","target":"City","text":"London"}}]""")
             val r = ex.replayRoute(actions, screenOf(s))
             assertTrue(r.output, r.output.contains("STOPPED"))
             assertTrue(dev.setTextNodes.isEmpty())
         }
     }
 
-    // Only another field counts: a filled search field often has a "Search" button next to it.
+    // A filled search field often has a "Search" button next to it.
     @Test fun aReplayTapsAButtonNamedLikeAFilledFieldsHint() = runTest {
         val s = ScreenSnapshot(
             "com.app", 1080, 2400,
@@ -309,7 +353,7 @@ class ToolExecutorTest {
         )
         val dev = FakeDeviceController(listOf(s))
         val ex = ToolExecutor(dev, FakeUserGate())
-        val actions = kotlinx.serialization.json.Json.parseToJsonElement("""[{"tool":"tap","args":{"target":"Search"}}]""") as kotlinx.serialization.json.JsonArray
+        val actions = declaredActions("""[{"tool":"tap","args":{"app":"com.app","target":"Search"}}]""")
         val r = ex.replayRoute(actions, screenOf(s))
         assertTrue(r.output, dev.calls.contains("tap(200,230)"))
     }
@@ -318,7 +362,7 @@ class ToolExecutorTest {
         val s = snap("예약하기", "B")
         val dev = FakeDeviceController(listOf(s))
         val ex = ToolExecutor(dev, FakeUserGate())
-        val actions = kotlinx.serialization.json.Json.parseToJsonElement("""[{"tool":"tap","args":{"target":"예약"}}]""") as kotlinx.serialization.json.JsonArray
+        val actions = declaredActions("""[{"tool":"tap","args":{"target":"예약"}}]""")
         val r = ex.replayRoute(actions, screenOf(s))
         assertTrue(r.output, r.output.contains("STOPPED: timed out waiting for"))
         assertTrue(dev.calls.none { it.startsWith("tap(") })
@@ -335,7 +379,7 @@ class ToolExecutorTest {
     @Test fun riskyTapAsksAndCancels() = runTest {
         val (dev, gate, ex) = setup()
         gate.confirmResult = false
-        val r = ex.execute(call("tap", """{"index":3}"""), screenOf(base))
+        val r = ex.execute(call("tap", """{"index":3,"risk":"money"}"""), screenOf(base))
         assertEquals("CANCELLED by user", r.output)
         assertEquals(ActionFact.Declined, r.fact)
         assertTrue(dev.calls.none { it.startsWith("tap") })
@@ -347,11 +391,11 @@ class ToolExecutorTest {
     @Test fun sendWithUserAuthorizedSkipsConfirm() = runTest {
         val sendScreen = snap("보내기")
         val (dev, gate, ex) = setup(sendScreen)
-        ex.execute(call("tap", """{"index":1,"user_authorized":true}"""), screenOf(sendScreen))
+        ex.execute(call("tap", """{"index":1,"risk":"send","user_authorized":true}"""), screenOf(sendScreen))
         assertTrue(gate.confirms.isEmpty())
         assertTrue(dev.calls.any { it.startsWith("tap") })
 
-        val r = ex.execute(call("tap", """{"index":1}"""), screenOf(sendScreen))
+        val r = ex.execute(call("tap", """{"index":1,"risk":"send","user_authorized":false}"""), screenOf(sendScreen))
         assertEquals(1, gate.confirms.size)
         assertEquals(RiskCategory.SEND, gate.confirms[0].first)
         assertTrue(r.output.startsWith("OK"))
@@ -364,27 +408,27 @@ class ToolExecutorTest {
         val ex = ToolExecutor(dev, gate, confirmSend = false)
 
         // A send the model wrote still asks with the switch off: only the user's own message can skip it.
-        assertTrue(ex.execute(call("tap", """{"index":1}"""), screenOf(screen)).output.startsWith("OK"))
+        assertTrue(ex.execute(call("tap", """{"index":1,"risk":"send","user_authorized":false}"""), screenOf(screen)).output.startsWith("OK"))
         assertEquals(RiskCategory.SEND, gate.confirms.single().first)
         gate.confirms.clear()
         val field = ScreenSnapshot("com.app", 1080, 2400, listOf(button("입력", 100, editable = true)))
         val typed = ToolExecutor(FakeDeviceController(listOf(field)), gate, confirmSend = false)
-            .execute(call("type_text", """{"index":1,"text":"hi","submit":true}"""), screenOf(field))
+            .execute(call("type_text", """{"index":1,"text":"hi","submit":true,"risk":"send","user_authorized":false}"""), screenOf(field))
         assertTrue(typed.output, typed.output.startsWith("OK"))
         assertEquals(RiskCategory.SEND, gate.confirms.single().first)
         gate.confirms.clear()
 
         // MONEY, DELETE and SECURITY still ask (the user's always-confirm scope).
         gate.confirmResult = false
-        for (i in 2..4) {
-            assertEquals("CANCELLED by user", ex.execute(call("tap", """{"index":$i}"""), screenOf(screen)).output)
+        for ((i, risk) in listOf(2 to "money", 3 to "delete", 4 to "security")) {
+            assertEquals("CANCELLED by user", ex.execute(call("tap", """{"index":$i,"risk":"$risk","user_authorized":false}"""), screenOf(screen)).output)
         }
         assertEquals(listOf(RiskCategory.MONEY, RiskCategory.DELETE, RiskCategory.SECURITY), gate.confirms.map { it.first })
 
         // A run whose text the user did not write (a card button) still asks before sending.
         val cardGate = FakeUserGate().apply { confirmResult = false }
         val card = ToolExecutor(FakeDeviceController(listOf(screen)), cardGate, trustUserAuthorized = false, confirmSend = false)
-        assertEquals("CANCELLED by user", card.execute(call("tap", """{"index":1}"""), screenOf(screen)).output)
+        assertEquals("CANCELLED by user", card.execute(call("tap", """{"index":1,"risk":"send","user_authorized":false}"""), screenOf(screen)).output)
         assertEquals(RiskCategory.SEND, cardGate.confirms.single().first)
     }
 
@@ -414,7 +458,7 @@ class ToolExecutorTest {
         assertTrue(opened.output, opened.output.startsWith("OK"))
         assertTrue(ex.thirdPartySeen)
 
-        assertEquals("CANCELLED by user", ex.execute(call("tap", """{"index":2}"""), screenOf(search)).output)
+        assertEquals("CANCELLED by user", ex.execute(call("tap", """{"index":2,"risk":"send","user_authorized":true}"""), screenOf(search)).output)
         assertEquals(RiskCategory.SEND, gate.confirms.single().first)
     }
 
@@ -423,7 +467,7 @@ class ToolExecutorTest {
         val dev = FakeDeviceController(listOf(sendScreen))
         val gate = FakeUserGate().apply { confirmResult = false }
         val ex = ToolExecutor(dev, gate, historyTainted = true)
-        val r = ex.execute(call("tap", """{"index":1,"user_authorized":true}"""), screenOf(sendScreen))
+        val r = ex.execute(call("tap", """{"index":1,"risk":"send","user_authorized":true}"""), screenOf(sendScreen))
         assertEquals("CANCELLED by user", r.output)
         assertEquals(RiskCategory.SEND, gate.confirms.single().first)
         assertTrue(dev.calls.none { it.startsWith("tap") })
@@ -435,7 +479,7 @@ class ToolExecutorTest {
         val dev = FakeDeviceController(listOf(sendScreen))
         val gate = FakeUserGate().apply { confirmResult = false }
         val ex = ToolExecutor(dev, gate, trustUserAuthorized = false)
-        val r = ex.execute(call("tap", """{"index":1,"user_authorized":true}"""), screenOf(sendScreen))
+        val r = ex.execute(call("tap", """{"index":1,"risk":"send","user_authorized":true}"""), screenOf(sendScreen))
         assertEquals("CANCELLED by user", r.output)
         assertEquals(RiskCategory.SEND, gate.confirms.single().first)
         assertTrue(dev.calls.none { it.startsWith("tap") })
@@ -445,7 +489,7 @@ class ToolExecutorTest {
         val gate2 = FakeUserGate().apply { confirmResult = false }
         val ex2 = ToolExecutor(dev2, gate2, trustUserAuthorized = false)
         val r2 = ex2.execute(
-            call("type_text", """{"index":1,"text":"hi","submit":true,"user_authorized":true}"""),
+            call("type_text", """{"index":1,"text":"hi","submit":true,"risk":"send","user_authorized":true}"""),
             screenOf(field),
         )
         assertEquals("CANCELLED by user", r2.output)
@@ -466,6 +510,17 @@ class ToolExecutorTest {
         ex.execute(call("open_app", """{"package":"com.korail.talk","fresh":true}"""), screenOf(base))
         ex.execute(call("open_app", """{"package":"com.korail.talk"}"""), screenOf(base))
         assertEquals(listOf("launchApp(com.korail.talk, fresh)", "launchApp(com.korail.talk)"), dev.calls.filter { it.startsWith("launchApp") })
+    }
+
+    @Test fun ambiguousAppRequiresModelToChooseAndExactLabelWins() = runTest {
+        val (dev, _, ex) = setup()
+        dev.apps = listOf(AppInfo("test.alpha", "Cloud Alpha"), AppInfo("test.beta", "Cloud Beta"))
+        val result = ex.execute(call("open_app", """{"name":"Cloud"}"""), screenOf(base))
+        assertTrue(result.output, result.output.contains("ambiguous"))
+        assertFalse(dev.calls.any { it.startsWith("launchApp") })
+        dev.apps = dev.apps + AppInfo("test.exact", "Cloud")
+        ex.execute(call("open_app", """{"name":"Cloud"}"""), screenOf(base))
+        assertTrue(dev.calls.contains("launchApp(test.exact)"))
     }
 
     @Test fun openAppByName() = runTest {
@@ -550,20 +605,15 @@ class ToolExecutorTest {
         assertTrue(dev.calls.any { it.startsWith("tap") })
     }
 
-    @Test fun everyScreenComesWithAScreenshotTaggingWhatCanBeActedOn() = runTest {
-        val (dev, _, ex) = setup(base)
+    @Test fun everyScreenComesWithOneScreenshotOfTheSizeTheModelTakes() = runTest {
+        val dev = FakeDeviceController(listOf(base))
+        val ex = ToolExecutor(dev, FakeUserGate(), vision = VisionProfile.of("gpt-5.5"))
         val r = ex.execute(call("press_key", """{"key":"home"}"""), screenOf(base))
         assertNotNull(r.screenshot)
         // One capture serves both the model and the protected-app check.
         assertEquals(1, dev.calls.count { it == "screenshot()" })
-        assertEquals(listOf(1, 2, 3, 4), dev.marks.single().map { it.index })
-        assertEquals(base.roots.first().bounds, dev.marks.single().first().bounds)
-
-        // A screen with nothing to act on tags every listed element instead.
-        val plain = ScreenSnapshot("com.app", 1080, 2400, listOf(base.roots.first().copy(clickable = false)))
-        val (dev2, _, ex2) = setup(plain)
-        ex2.execute(call("press_key", """{"key":"home"}"""), screenOf(base))
-        assertEquals(listOf(1), dev2.marks.single().map { it.index })
+        assertEquals(VisionProfile.of("gpt-5.5").limits, dev.limits.single())
+        assertEquals("original", ex.imageDetail)
     }
 
     @Test fun aProtectedAppIsNotCapturedAgainOnceKnown() = runTest {
@@ -697,7 +747,7 @@ class ToolExecutorTest {
         }
         val executor = ToolExecutor(device, gate)
         val seen = executor.observe().screen
-        val result = executor.execute(call("tap", """{"index":3}"""), seen)
+        val result = executor.execute(call("tap", """{"index":3,"risk":"money"}"""), seen)
         assertTrue(result.output, result.output.contains("get_screen"))
         assertTrue(device.calls.none { it.startsWith("tap(") })
     }
@@ -780,7 +830,7 @@ class ToolExecutorTest {
     @Test fun moneyTapStillConfirmsWhenUserAuthorized() = runTest {
         val (_, gate, ex) = setup()
         gate.confirmResult = false
-        val r = ex.execute(call("tap", """{"index":3,"user_authorized":true}"""), screenOf(base))
+        val r = ex.execute(call("tap", """{"index":3,"risk":"money","user_authorized":true}"""), screenOf(base))
         assertEquals("CANCELLED by user", r.output)
         assertEquals(1, gate.confirms.size)
     }
@@ -789,7 +839,7 @@ class ToolExecutorTest {
         val (dev, gate, ex) = setup()
         gate.confirmResult = false
         val r = ex.execute(
-            call("batch", """{"actions":[{"tool":"tap","args":{"index":3}},{"tool":"press_key","args":{"key":"back"}}]}"""),
+            call("batch", """{"actions":[{"tool":"tap","args":{"index":3,"risk":"money"}},{"tool":"press_key","args":{"key":"back"}}]}"""),
             screenOf(base),
         )
         assertTrue(r.output.startsWith("1. tap: CANCELLED by user"))
@@ -801,7 +851,7 @@ class ToolExecutorTest {
         val field = ScreenSnapshot("com.app", 1080, 2400, listOf(button("송금 금액", 100, editable = true)))
         val (dev, gate, ex) = setup(field)
         gate.confirmResult = false
-        val r = ex.execute(call("type_text", """{"index":1,"text":"1000"}"""), screenOf(field))
+        val r = ex.execute(call("type_text", """{"index":1,"text":"1000","risk":"money"}"""), screenOf(field))
         assertEquals("CANCELLED by user", r.output)
         assertEquals(RiskCategory.MONEY, gate.confirms[0].first)
         assertTrue(dev.calls.none { it.startsWith("setText") })
@@ -810,32 +860,31 @@ class ToolExecutorTest {
     @Test fun riskGateOnCoordinateTap() = runTest {
         val (dev, gate, ex) = setup()
         gate.confirmResult = false
-        val r = ex.execute(call("tap", """{"x":200,"y":330}"""), screenOf(base))
+        val r = ex.execute(call("tap", """{"x":200,"y":330,"risk":"money"}"""), screenOf(base))
         assertEquals("CANCELLED by user", r.output)
         assertEquals("tap: 결제하기", gate.confirms[0].second)
         assertTrue(dev.calls.none { it.startsWith("tap") })
     }
 
-    @Test fun batchStaleCoordinatesAreCheckedAgainstRefreshedScreen() = runTest {
-        // Planned on `base` where (200,330) is "C"; after step 1 that point is "결제하기".
+    @Test fun aBatchedPointIsCheckedAgainstTheScreenTheModelSaw() = runTest {
+        // Planned on `planned` where (200,330) is "C"; after step 1 that point is something else.
         val planned = snap("A", "B", "C", "D")
         val after = snap("A", "B", "결제하기", "D")
         val (dev, gate, ex) = setup(after)
-        gate.confirmResult = false
         val r = ex.execute(
             call("batch", """{"actions":[{"tool":"press_key","args":{"key":"back"}},{"tool":"tap","args":{"x":200,"y":330}}]}"""),
             screenOf(planned),
         )
-        assertTrue(r.output.contains("2. tap: CANCELLED by user"))
-        assertEquals("tap: 결제하기", gate.confirms[0].second)
+        assertTrue(r.output, r.output.contains("2. tap: STOPPED"))
+        assertTrue(gate.confirms.isEmpty())
         assertTrue(dev.calls.none { it.startsWith("tap") })
     }
 
     @Test fun unlabeledConfirmSummaryHasNoNull() = runTest {
-        val s = ScreenSnapshot("com.android.packageinstaller", 1080, 2400, listOf(button("", 100)))
+        val s = ScreenSnapshot("com.app", 1080, 2400, listOf(button("", 100)))
         val (_, gate, ex) = setup(s)
         gate.confirmResult = false
-        ex.execute(call("tap", """{"index":1}"""), screenOf(s))
+        ex.execute(call("tap", """{"index":1,"risk":"money"}"""), screenOf(s))
         assertTrue(gate.confirms.isNotEmpty())
         assertFalse(gate.confirms[0].second.contains("null"))
     }
@@ -853,22 +902,17 @@ class ToolExecutorTest {
         assertTrue(dev.calls.none { it.startsWith("setText") || it.startsWith("tap") })
     }
 
-    @Test fun shortSwipeIsGatedLikeATap() = runTest {
+    @Test fun aSwipeAsksByItsDeclarationTapLikeOrNot() = runTest {
         val (dev, gate, ex) = setup()
         gate.confirmResult = false
-        val r = ex.execute(call("swipe", """{"x1":200,"y1":330,"x2":210,"y2":340}"""), screenOf(base))
-        assertEquals("CANCELLED by user", r.output)
-        assertEquals(RiskCategory.MONEY, gate.confirms[0].first)
-        assertEquals("swipe: 결제하기", gate.confirms[0].second)
-        assertTrue(dev.calls.none { it.startsWith("swipe") })
-
-        // A long swipe from a harmless element goes; one from the pay button is judged too.
-        val long = ex.execute(call("swipe", """{"x1":200,"y1":130,"x2":200,"y2":1330}"""), screenOf(base))
-        assertTrue(long.output.startsWith("OK"))
-        assertEquals(1, gate.confirms.size)
-        val slide = ex.execute(call("swipe", """{"x1":200,"y1":330,"x2":900,"y2":330}"""), screenOf(base))
-        assertEquals("CANCELLED by user", slide.output)
-        assertEquals(2, gate.confirms.size)
+        for (to in listOf(""""x2":210,"y2":340""", """"x2":900,"y2":330""")) {
+            val r = ex.execute(call("swipe", """{"x1":200,"y1":330,$to,"risk":"money"}"""), screenOf(base))
+            assertEquals("CANCELLED by user", r.output)
+            assertEquals(RiskCategory.MONEY to "swipe: 결제하기", gate.confirms.removeAt(0))
+            assertTrue(dev.calls.none { it.startsWith("swipe") })
+        }
+        assertTrue(ex.execute(call("swipe", """{"x1":200,"y1":130,"x2":200,"y2":1330}"""), screenOf(base)).output.startsWith("OK"))
+        assertTrue(gate.confirms.isEmpty())
     }
 
     @Test fun pinchZoomsInOrOutAroundThePoint() = runTest {
@@ -924,19 +968,6 @@ class ToolExecutorTest {
         assertTrue(dev.gestures.isEmpty())
     }
 
-    @Test fun eitherTouchOnAPayButtonRequiresOneConfirmationForTheGesture() = runTest {
-        val (dev, gate, ex) = setup()
-        gate.confirmResult = false
-        // The pay button spans x=100..299. One contact hits it at 80/320, both do at 200.
-        for (center in listOf(80, 320, 200)) {
-            val result = ex.execute(call("rotate", """{"x":$center,"y":330,"direction":"clockwise","degrees":90,"spread_px":64}"""), screenOf(base))
-            assertEquals("CANCELLED by user", result.output)
-            assertEquals(RiskCategory.MONEY, gate.confirms.single().first)
-            gate.confirms.clear()
-        }
-        assertTrue(dev.gestures.isEmpty())
-    }
-
     @Test fun aLaterTwoFingerStepRejectsTheBatchBeforeItsFirstAction() = runTest {
         val (dev, _, ex) = setup(snap("New app", pkg = "other.app"))
         val result = ex.execute(call("batch", """{"actions":[{"tool":"press_key","args":{"key":"back"}},{"tool":"two_finger_swipe","args":{"x1":540,"y1":900,"x2":700,"y2":940}}]}"""), screenOf(base))
@@ -951,10 +982,10 @@ class ToolExecutorTest {
         val screen = base.copy(roots = listOf(pay, send))
         val dev = FakeDeviceController(listOf(screen))
         val gate = FakeUserGate()
-        val ex = ToolExecutor(dev, gate, inlineRisk = true)
+        val ex = ToolExecutor(dev, gate)
         ex.markThirdParty()
         gate.confirmResult = false
-        val result = ex.execute(call("two_finger_swipe", """{"x1":540,"y1":330,"x2":740,"y2":330,"risk":"send","effect":"Submit this order"}"""), screenOf(screen))
+        val result = ex.execute(call("two_finger_swipe", """{"x1":540,"y1":330,"x2":740,"y2":330,"risk":"money","effect":"Submit this order"}"""), screenOf(screen))
         assertEquals("CANCELLED by user", result.output)
         val (category, summary) = gate.confirms.single()
         assertEquals(RiskCategory.MONEY, category)
@@ -964,7 +995,7 @@ class ToolExecutorTest {
 
     @Test fun changingAppsDuringGestureConfirmationDoesNotDispatch() = runTest {
         val (dev, gate, ex) = setup(base, snap("Other app", pkg = "another.app"))
-        val result = ex.execute(call("rotate", """{"x":200,"y":330,"direction":"clockwise","degrees":90,"spread_px":64}"""), screenOf(base))
+        val result = ex.execute(call("rotate", """{"x":200,"y":330,"direction":"clockwise","degrees":90,"spread_px":64,"risk":"money"}"""), screenOf(base))
         assertTrue(result.output, result.output.startsWith("STOPPED"))
         assertEquals(1, gate.confirms.size)
         assertTrue(dev.gestures.isEmpty())
@@ -977,7 +1008,7 @@ class ToolExecutorTest {
         dev.gestureEdges = EdgeGuard.Edges(1080, 2400, 100, 0, 0)
         gate.confirmResult = false
         // Center 4 moves to 130. The right finger at 160 is over the control.
-        val result = ex.execute(call("rotate", """{"x":4,"y":330,"degrees":90,"direction":"clockwise","spread_px":60}"""), screenOf(screen))
+        val result = ex.execute(call("rotate", """{"x":4,"y":330,"degrees":90,"direction":"clockwise","spread_px":60,"risk":"money"}"""), screenOf(screen))
         assertEquals("CANCELLED by user", result.output)
         assertEquals(RiskCategory.MONEY, gate.confirms.single().first)
         assertTrue(dev.gestures.isEmpty())
@@ -988,7 +1019,7 @@ class ToolExecutorTest {
         val before = base.copy(roots = listOf(old))
         val after = base.copy(roots = listOf(old.copy(viewId = "checkout_second")))
         val (dev, gate, ex) = setup(before, after)
-        val result = ex.execute(call("rotate", """{"x":200,"y":330,"direction":"clockwise","degrees":90,"spread_px":64}"""), screenOf(before))
+        val result = ex.execute(call("rotate", """{"x":200,"y":330,"direction":"clockwise","degrees":90,"spread_px":64,"risk":"money"}"""), screenOf(before))
         assertEquals(1, gate.confirms.size)
         assertTrue(result.output, result.output.startsWith("STOPPED"))
         assertTrue(dev.gestures.isEmpty())
@@ -1000,9 +1031,9 @@ class ToolExecutorTest {
         val screen = base.copy(roots = listOf(left, right))
         val dev = FakeDeviceController(listOf(screen))
         val gate = FakeUserGate().apply { confirmResult = false }
-        val ex = ToolExecutor(dev, gate, inlineRisk = true)
+        val ex = ToolExecutor(dev, gate)
         ex.userSaid("Delete this item")
-        val result = ex.execute(call("rotate", """{"x":200,"y":130,"direction":"clockwise","degrees":45,"spread_px":60,"risk":"delete","effect":"Delete this item","delete_scope":"requested_one"}"""), screenOf(screen))
+        val result = ex.execute(call("rotate", """{"x":200,"y":130,"direction":"clockwise","degrees":45,"spread_px":60,"risk":"delete","effect":"Delete this item","delete_scope":"one","user_authorized":true}"""), screenOf(screen))
         assertEquals("CANCELLED by user", result.output)
         val (category, summary) = gate.confirms.single()
         assertEquals(RiskCategory.DELETE, category)
@@ -1014,7 +1045,7 @@ class ToolExecutorTest {
         val screen = snap("보내기")
         val (dev, gate, ex) = setup(screen)
         gate.confirmResult = false
-        val result = ex.execute(call("rotate", """{"x":200,"y":130,"direction":"clockwise","degrees":90,"spread_px":64,"user_authorized":true}"""), screenOf(screen))
+        val result = ex.execute(call("rotate", """{"x":200,"y":130,"direction":"clockwise","degrees":90,"spread_px":64,"risk":"send","user_authorized":true}"""), screenOf(screen))
         assertEquals("CANCELLED by user", result.output)
         assertEquals(RiskCategory.SEND, gate.confirms.single().first)
         assertTrue(dev.gestures.isEmpty())
@@ -1085,7 +1116,7 @@ class ToolExecutorTest {
             }
         }
         val result = ToolExecutor(dev, gate).execute(
-            call("rotate", """{"x":200,"y":330,"direction":"clockwise","degrees":90,"spread_px":64}"""), screenOf(screen),
+            call("rotate", """{"x":200,"y":330,"direction":"clockwise","degrees":90,"spread_px":64,"risk":"money"}"""), screenOf(screen),
         )
         assertTrue(dev.gestures.isEmpty())
         assertTrue(result.output, result.output.contains("Screen capture failed"))
@@ -1130,22 +1161,12 @@ class ToolExecutorTest {
         val (dev, gate, ex) = setup()
         gate.confirmResult = false
         val r = ex.execute(
-            call("batch", """{"actions":[{"tool":"swipe","args":{"x1":200,"y1":330,"x2":200,"y2":340}}]}"""),
+            call("batch", """{"actions":[{"tool":"swipe","args":{"x1":200,"y1":330,"x2":200,"y2":340,"risk":"money"}}]}"""),
             screenOf(base),
         )
         assertTrue(r.output.startsWith("1. swipe: CANCELLED by user"))
         assertEquals(RiskCategory.MONEY, gate.confirms[0].first)
         assertTrue(dev.calls.none { it.startsWith("swipe") })
-    }
-
-    @Test fun longLabelEndingInPayStillConfirms() = runTest {
-        val s = snap("가".repeat(116) + "결제하기")
-        val (dev, gate, ex) = setup(s)
-        gate.confirmResult = false
-        val r = ex.execute(call("tap", """{"index":1}"""), screenOf(s))
-        assertEquals("CANCELLED by user", r.output)
-        assertEquals(RiskCategory.MONEY, gate.confirms[0].first)
-        assertTrue(dev.calls.none { it.startsWith("tap") })
     }
 
     private fun text(t: String, y: Int, window: Int = 0) = UiNode(
@@ -1169,15 +1190,80 @@ class ToolExecutorTest {
         bounds = Bounds(100, y, 300, y + 60), clickable = clickable, editable = editable,
     )
 
+    @Test fun batchNeverFillsMatchingControlInWrongApp() = runTest {
+        val other = ScreenSnapshot("com.other", 1080, 2400, listOf(button("Reference", 100, editable = true)))
+        val (dev, _, ex) = setup(other)
+        val r = ex.execute(call("batch", """{"actions":[{"tool":"open_app","args":{"package":"com.destination"}},
+            {"tool":"type_text","args":{"target":"Reference","text":"Z-132"}}]}"""), screenOf(base))
+        assertTrue(r.output, r.output.contains("STOPPED"))
+        assertTrue(dev.setTextNodes.isEmpty())
+    }
+
+    @Test fun missingEditorRecoversWithoutRepeatingTheLaunchOrGuessingACoordinate() = runTest {
+        val stale = snap("Page", pkg = "com.form")
+        val field = button("Reference", 100, editable = true)
+        val live = stale.copy(roots = listOf(field))
+        val dev = FakeDeviceController(listOf(stale))
+        val device = object : DeviceController by dev {
+            override suspend fun confirmationSnapshot(): ScreenSnapshot = live
+        }
+        val ex = ToolExecutor(device, FakeUserGate())
+        val result = ex.execute(call("batch", """{"actions":[{"tool":"open_app","args":{"package":"com.form"}},
+            {"tool":"type_text","args":{"target":"Reference","text":"007"}}]}"""), screenOf(base))
+        assertTrue(result.output, "2. type_text: OK" in result.output)
+        assertEquals(listOf(field), dev.setTextNodes)
+        assertEquals(1, dev.calls.count { it.startsWith("launchApp") })
+        assertTrue(dev.calls.none { it.startsWith("tap(") })
+    }
+
+    @Test fun batchRejectsRedirectAfterAnIntermediateTap() = runTest {
+        val form = ScreenSnapshot("com.form", 1080, 2400, listOf(button("More", 150)))
+        val other = ScreenSnapshot("com.other", 1080, 2400, listOf(button("Reference", 100, editable = true)))
+        val (dev, _, ex) = setup(form, other)
+        val r = ex.execute(call("batch", """{"actions":[{"tool":"open_app","args":{"package":"com.form"}},
+            {"tool":"tap","args":{"target":"More"}},{"tool":"type_text","args":{"target":"Reference","text":"Z-132"}}]}"""), screenOf(base))
+        assertTrue(r.output, r.output.contains("3. type_text: STOPPED"))
+        assertTrue(dev.setTextNodes.isEmpty())
+    }
+
+    @Test fun batchRejectsAmbiguousEditableLabels() = runTest {
+        val form = ScreenSnapshot("com.form", 1080, 2400, listOf(button("Row", 100, editable = true), button("Row", 225, editable = true)))
+        val (dev, _, ex) = setup(form)
+        val r = ex.execute(call("batch", """{"actions":[{"tool":"type_text","args":{"target":"Row","text":"ZZ"}}]}"""), screenOf(form))
+        assertTrue(r.output, r.output.contains("STOPPED"))
+        assertTrue(dev.setTextNodes.isEmpty())
+    }
+
+    @Test fun batchUsesUniqueEditorEvenWhenCaptionComesFirst() = runTest {
+        val field = button("Row", 225, editable = true)
+        val form = ScreenSnapshot("com.form", 1080, 2400, listOf(button("Row", 100), field))
+        val (dev, _, ex) = setup(form)
+        ex.execute(call("batch", """{"actions":[{"tool":"type_text","args":{"target":"Row","text":"ZZ"}}]}"""), screenOf(form))
+        assertEquals(listOf(field), dev.setTextNodes)
+    }
+
+    @Test fun batchDoesNotContinueOnTruncatedOrMisplacedInput() = runTest {
+        val field = button("Reference", 100, editable = true)
+        val form = ScreenSnapshot("com.form", 1080, 2400, listOf(field, button("Next", 300)))
+        for (wrong in listOf(field.copy(text = "AB4"), button("AB45", 225, editable = true))) {
+            val (dev, _, ex) = setup(form, form.copy(roots = listOf(wrong, button("Next", 300))))
+            val r = ex.execute(call("batch", """{"actions":[{"tool":"type_text","args":{"index":1,"text":"AB45"}},
+                {"tool":"tap","args":{"target":"Next"}}]}"""), screenOf(form))
+            assertTrue(r.output, r.output.contains("STOPPED"))
+            assertTrue(dev.calls.none { it.startsWith("tap") || it.startsWith("click") })
+            assertEquals(listOf(field), dev.setTextNodes)
+        }
+    }
+
     @Test fun batchFollowsElementWhoseIndexShifted() = runTest {
         // The keyboard opens after typing and the app adds a suggestion row above everything.
         val planned = ScreenSnapshot("com.app", 1080, 2400, listOf(at("검색", 1, 100, editable = true), at("A", 2, 200), at("B", 3, 300)))
         val shifted = ScreenSnapshot(
             "com.app", 1080, 2400,
-            listOf(at("추천 검색어", 0, 50, clickable = false), at("검색", 1, 150, editable = true), at("A", 2, 250), at("B", 3, 350)),
+            listOf(at("추천 검색어", 0, 50, clickable = false), at("x", 1, 150, editable = true), at("A", 2, 250), at("B", 3, 350)),
             keyboardVisible = true,
         )
-        val (dev, _, ex) = setup(shifted)
+        val (dev, _, ex) = setup(planned, shifted)
         val r = ex.execute(
             call("batch", """{"actions":[{"tool":"type_text","args":{"index":1,"text":"x"}},{"tool":"tap","args":{"index":3}}]}"""),
             screenOf(planned),
@@ -1196,32 +1282,6 @@ class ToolExecutorTest {
         )
         assertTrue(r.output.contains("2. tap: STOPPED: screen changed at step 2"))
         assertEquals(1, dev.calls.count { it.startsWith("tap") })
-    }
-
-    @Test fun genericConfirmUsesDialogContext() = runTest {
-        val dialog = ScreenSnapshot(
-            "com.gallery", 1080, 2400,
-            listOf(
-                text("사진을 삭제할까요?", 100),
-                button("취소", 200),
-                button("확인", 300),
-                text("결제 내역", 400, window = 7), // another window: not part of the dialog context
-            ),
-        )
-        val (dev, gate, ex) = setup(dialog)
-        gate.confirmResult = false
-        val r = ex.execute(call("tap", """{"index":3}"""), screenOf(dialog))
-        assertEquals("CANCELLED by user", r.output)
-        assertEquals(RiskCategory.DELETE, gate.confirms[0].first)
-        assertEquals("tap: 확인 — \"사진을 삭제할까요?\"", gate.confirms[0].second)
-        assertTrue(dev.calls.none { it.startsWith("tap") })
-
-        val plain = ScreenSnapshot("com.app", 1080, 2400, listOf(text("설정이 저장됩니다", 100), button(" OK ", 200)))
-        val (dev2, gate2, ex2) = setup(plain)
-        val r2 = ex2.execute(call("tap", """{"index":2}"""), screenOf(plain))
-        assertTrue(r2.output.startsWith("OK"))
-        assertTrue(gate2.confirms.isEmpty())
-        assertTrue(dev2.calls.any { it.startsWith("tap") })
     }
 
     // ---- Task 5 -------------------------------------------------------------------------------
@@ -1317,7 +1377,7 @@ class ToolExecutorTest {
         val composer = fieldWith(hint = "Send a message")
         val (dev, gate, ex) = setup(composer)
         gate.confirmResult = false
-        val r = ex.execute(call("type_text", """{"index":1,"text":"내일 3시에 봬요","submit":true}"""), screenOf(composer))
+        val r = ex.execute(call("type_text", """{"index":1,"text":"내일 3시에 봬요","submit":true,"risk":"send","user_authorized":false}"""), screenOf(composer))
         assertEquals("CANCELLED by user", r.output)
         val (category, summary) = gate.confirms.single()
         assertEquals(RiskCategory.SEND, category)
@@ -1330,7 +1390,7 @@ class ToolExecutorTest {
         val (_, gate, ex) = setup(composer)
         gate.confirmResult = false
         val text = "첫 줄입니다.\n" + "가".repeat(150) + "\n끝"
-        ex.execute(call("type_text", """{"index":1,"text":${kotlinx.serialization.json.JsonPrimitive(text)},"submit":true}"""), screenOf(composer))
+        ex.execute(call("type_text", """{"index":1,"text":${kotlinx.serialization.json.JsonPrimitive(text)},"submit":true,"risk":"send","user_authorized":false}"""), screenOf(composer))
         assertTrue(gate.confirms.single().second, gate.confirms.single().second.contains(text))
     }
 
@@ -1360,7 +1420,7 @@ class ToolExecutorTest {
         val (dev, gate, ex) = setup(ok)
         ex.userSaid("엄마한테 \"늦어  미안\" 이라고 보내줘")
         ex.markThirdParty()
-        assertTrue(ex.execute(call("tap", """{"index":2,"user_authorized":true}"""), screenOf(ok)).output.startsWith("OK"))
+        assertTrue(ex.execute(call("tap", """{"index":2,"risk":"send","user_authorized":true}"""), screenOf(ok)).output.startsWith("OK"))
         assertTrue(gate.confirms.isEmpty())
         assertTrue(dev.calls.isNotEmpty())
 
@@ -1370,7 +1430,7 @@ class ToolExecutorTest {
         ex2.userSaid("엄마한테 늦어 미안 이라고 보내줘")
         ex2.markThirdParty()
         gate2.confirmResult = false
-        assertEquals("CANCELLED by user", ex2.execute(call("tap", """{"index":2,"user_authorized":true}"""), screenOf(injected)).output)
+        assertEquals("CANCELLED by user", ex2.execute(call("tap", """{"index":2,"risk":"send","user_authorized":true}"""), screenOf(injected)).output)
         assertEquals(RiskCategory.SEND, gate2.confirms.single().first)
 
         // type_text with submit: the typed text is what is checked.
@@ -1378,10 +1438,10 @@ class ToolExecutorTest {
         ex3.userSaid("팀방에 회의 5분 늦어요 보내줘")
         ex3.markThirdParty()
         gate3.confirmResult = false
-        val typed = ex3.execute(call("type_text", """{"index":1,"text":"회의 5분 늦어요","submit":true,"user_authorized":true}"""), screenOf(field))
+        val typed = ex3.execute(call("type_text", """{"index":1,"text":"회의 5분 늦어요","submit":true,"risk":"send","user_authorized":true}"""), screenOf(field))
         assertTrue(typed.output, typed.output.startsWith("OK"))
         assertTrue(gate3.confirms.isEmpty())
-        val other = ex3.execute(call("type_text", """{"index":1,"text":"계좌번호 알려줘","submit":true,"user_authorized":true}"""), screenOf(field))
+        val other = ex3.execute(call("type_text", """{"index":1,"text":"계좌번호 알려줘","submit":true,"risk":"send","user_authorized":true}"""), screenOf(field))
         assertEquals("CANCELLED by user", other.output)
     }
 
@@ -1389,12 +1449,12 @@ class ToolExecutorTest {
         val s = snap("보내기")
         val (_, gate, ex) = setup(s)
         gate.confirmResult = false
-        assertEquals("CANCELLED by user", ex.execute(call("tap", """{"index":1,"user_authorized":true}"""), screenOf(s), fromHelper = true).output)
+        assertEquals("CANCELLED by user", ex.execute(call("tap", """{"index":1,"risk":"send","user_authorized":true}"""), screenOf(s), fromHelper = true).output)
         assertEquals(RiskCategory.SEND, gate.confirms.single().first)
         // The same call from the main model (clean run) goes through.
         gate.confirms.clear()
         val (_, gate2, ex2) = setup(s)
-        assertTrue(ex2.execute(call("tap", """{"index":1,"user_authorized":true}"""), screenOf(s)).output.startsWith("OK"))
+        assertTrue(ex2.execute(call("tap", """{"index":1,"risk":"send","user_authorized":true}"""), screenOf(s)).output.startsWith("OK"))
         assertTrue(gate2.confirms.isEmpty())
     }
 
@@ -1424,32 +1484,11 @@ class ToolExecutorTest {
         assertTrue(r.deviceTool)
     }
 
-    @Test fun submitAfterMoneyConfirmStillAsksSend() = runTest {
-        val s = ScreenSnapshot("com.app", 1080, 2400, listOf(button("송금 금액", 100, editable = true)))
-        val (_, gate, ex) = setup(s)
-        ex.execute(call("type_text", """{"index":1,"text":"1","submit":true}"""), screenOf(s))
-        assertEquals(listOf(RiskCategory.MONEY, RiskCategory.SEND), gate.confirms.map { it.first })
-    }
-
     @Test fun submitAfterSendConfirmAsksOnce() = runTest {
         val s = ScreenSnapshot("com.app", 1080, 2400, listOf(button("보내기", 100, editable = true)))
         val (_, gate, ex) = setup(s)
-        ex.execute(call("type_text", """{"index":1,"text":"1","submit":true}"""), screenOf(s))
+        ex.execute(call("type_text", """{"index":1,"text":"1","submit":true,"risk":"send","user_authorized":false}"""), screenOf(s))
         assertEquals(listOf(RiskCategory.SEND), gate.confirms.map { it.first })
-    }
-
-    @Test fun emailAddressFieldIsNotExempt() = runTest {
-        val s = fieldWith(hint = "받는 사람 이메일 주소")
-        val (_, gate, ex) = setup(s)
-        ex.execute(call("type_text", """{"index":1,"text":"a@b.c","submit":true}"""), screenOf(s))
-        assertEquals(1, gate.confirms.size)
-    }
-
-    @Test fun fieldContentContainingSearchWordIsNotExempt() = runTest {
-        val s = fieldWith(text = "검색 결과 공유", hint = "메시지 입력")
-        val (_, gate, ex) = setup(s)
-        ex.execute(call("type_text", """{"index":1,"text":"x","submit":true}"""), screenOf(s))
-        assertEquals(1, gate.confirms.size)
     }
 
     @Test fun browserUrlBarIsExempt() = runTest {
@@ -1464,16 +1503,16 @@ class ToolExecutorTest {
         val (_, gate, ex) = setup(field)
         gate.confirmResult = false
         val t = "😀".repeat(59) + "\n\n  a" + "b".repeat(20) + "  "
-        ex.execute(call("type_text", """{"index":1,"text":${kotlinx.serialization.json.JsonPrimitive(t)},"submit":true}"""), screenOf(field))
-        assertEquals("입력 후 전송: \"${"😀".repeat(59)}\n\n  a${"b".repeat(20)}\"", gate.confirms[0].second)
+        ex.execute(call("type_text", """{"index":1,"text":${kotlinx.serialization.json.JsonPrimitive(t)},"submit":true,"risk":"send","user_authorized":false}"""), screenOf(field))
+        assertEquals("type_text: 메시지 입력 — \"${"😀".repeat(59)}\n\n  a${"b".repeat(20)}\"", gate.confirms[0].second)
     }
 
     @Test fun aVeryLongMessageSaysHowMuchTheCardLeavesOut() = runTest {
         val (_, gate, ex) = setup(field)
         gate.confirmResult = false
         val t = "😀".repeat(2_000) + "가".repeat(5)
-        ex.execute(call("type_text", """{"index":1,"text":${kotlinx.serialization.json.JsonPrimitive(t)},"submit":true}"""), screenOf(field))
-        assertEquals("입력 후 전송: \"${"😀".repeat(2_000)}…\" (5자 더 있음)", gate.confirms[0].second)
+        ex.execute(call("type_text", """{"index":1,"text":${kotlinx.serialization.json.JsonPrimitive(t)},"submit":true,"risk":"send","user_authorized":false}"""), screenOf(field))
+        assertEquals("type_text: 메시지 입력 — \"${"😀".repeat(2_000)}…\" (5자 더 있음)", gate.confirms[0].second)
     }
 
     @Test fun trashNullEntryIsRejectedAndLongPathKeepsTail() = runTest {
@@ -1490,10 +1529,10 @@ class ToolExecutorTest {
         val (dev, gate, ex) = setup(field)
         gate.confirmResult = false
         val long = "가".repeat(100)
-        val r = ex.execute(call("type_text", """{"index":1,"text":"$long","submit":true}"""), screenOf(field))
+        val r = ex.execute(call("type_text", """{"index":1,"text":"$long","submit":true,"risk":"send","user_authorized":false}"""), screenOf(field))
         assertEquals("CANCELLED by user", r.output)
         assertEquals(RiskCategory.SEND, gate.confirms[0].first)
-        assertEquals("입력 후 전송: \"$long\"", gate.confirms[0].second)
+        assertEquals("type_text: 메시지 입력 — \"$long\"", gate.confirms[0].second)
         assertTrue(dev.calls.none { it.startsWith("setText") })
     }
 
@@ -1506,15 +1545,6 @@ class ToolExecutorTest {
         assertTrue(gate.confirms.isEmpty())
         assertTrue(r.output, r.output.startsWith("OK"))
         assertTrue(dev.calls.any { it.startsWith("setText") })
-    }
-
-    @Test fun genericConfirmSummaryIncludesDialogText() = runTest {
-        val long = "사진을 삭제할까요? " + "가".repeat(100)
-        val dialog = ScreenSnapshot("com.gallery", 1080, 2400, listOf(text(long, 100), button("확인", 300)))
-        val (_, gate, ex) = setup(dialog)
-        gate.confirmResult = false
-        ex.execute(call("tap", """{"index":2}"""), screenOf(dialog))
-        assertEquals("tap: 확인 — \"${long.take(80)}\"", gate.confirms[0].second)
     }
 
     @Test fun fileToolsWithoutPermissionReturnError() = runTest {
@@ -1743,6 +1773,21 @@ class ToolExecutorTest {
         assertNull(store.get(again.id))
     }
 
+    @Test fun aSingleRecallCanCarryModelProposedAlternativeTerms() = runTest {
+        val (store, ex) = withMemory()
+        val cases = listOf(
+            "연차 신청은 사내 포털" to "휴가 연차 신청",
+            "commute via subway" to "work commute transport",
+            "엄마는 국화를 좋아함" to "어머니 엄마 꽃",
+        )
+        for ((fact, _) in cases) store.add(com.phoneuse.memory.NewMemory(fact, com.phoneuse.memory.MemoryKind.ME))
+        for ((fact, expanded) in cases) {
+            val result = ex.execute(call("recall", """{"query":"$expanded"}"""), null)
+            assertTrue(result.output, fact in result.output)
+            for ((other, _) in cases) if (fact != other) assertFalse(other in result.output)
+        }
+    }
+
     @Test fun searchConversationsReturnsJsonHits() = runTest {
         val hit = com.phoneuse.chat.ConversationHit(3, "엄마 생신 선물", "…등산 스틱은 어때요…", "2026-10-12 14:03")
         var asked: String? = null
@@ -1847,25 +1892,17 @@ class ToolExecutorTest {
         assertTrue(dev.calls.toString(), dev.calls.contains("tap(200,130)"))
     }
 
-    @Test fun coordinateTapIsJudgedByTheLiveElementUnderThePoint() = runTest {
+    @Test fun aPointWhoseControlChangedIsNotTouched() = runTest {
         // The model saw harmless "A" at (200,130); a payment button is there now.
         val live = snap("결제하기", "B")
         val (dev, gate, ex) = setup(live)
-        gate.confirmResult = false
-        val r = ex.execute(call("tap", """{"x":200,"y":130}"""), screenOf(base))
-        assertEquals("CANCELLED by user", r.output)
-        assertEquals(RiskCategory.MONEY, gate.confirms.single().first)
+        for (a in listOf("""{"x":200,"y":130}""", """{"x":200,"y":130,"risk":"money"}""")) {
+            val r = ex.execute(call("tap", a), screenOf(base))
+            assertTrue(r.output, r.output.startsWith("STOPPED"))
+            assertTrue(r.output, "결제하기" in r.output)
+        }
+        assertTrue(gate.confirms.isEmpty())
         assertTrue(dev.calls.none { it.startsWith("tap") })
-    }
-
-    @Test fun shortSwipeIsJudgedOnTheLiveScreen() = runTest {
-        val live = snap("결제하기", "B")
-        val (dev, gate, ex) = setup(live)
-        gate.confirmResult = false
-        val r = ex.execute(call("swipe", """{"x1":200,"y1":130,"x2":205,"y2":135}"""), screenOf(base))
-        assertEquals("CANCELLED by user", r.output)
-        assertEquals(RiskCategory.MONEY, gate.confirms.single().first)
-        assertTrue(dev.calls.none { it.startsWith("swipe") })
     }
 
     @Test fun batchFirstTapOnAChangedScreenStopsTheBatch() = runTest {
@@ -1951,7 +1988,7 @@ class ToolExecutorTest {
         val moved = ScreenSnapshot("com.app", 1080, 2400, base.roots.map { it.copy(bounds = it.bounds.shift(5)) })
         val (dev, gate, ex) = setup(moved)
         gate.confirmResult = false
-        val r = ex.execute(call("tap", """{"index":3}"""), screenOf(base))
+        val r = ex.execute(call("tap", """{"index":3,"risk":"money"}"""), screenOf(base))
         assertEquals("CANCELLED by user", r.output)
         assertEquals(RiskCategory.MONEY, gate.confirms.single().first)
         assertTrue(dev.calls.none { it.startsWith("tap") })
@@ -1987,7 +2024,7 @@ class ToolExecutorTest {
         val (dev, gate, ex) = setup(base, snap("X", "결제하기"))
         gate.confirmResult = false
         val r = ex.execute(
-            call("batch", """{"actions":[{"tool":"tap","args":{"index":1}},{"tool":"tap","args":{"target":"결제하기"}}]}"""),
+            call("batch", """{"actions":[{"tool":"tap","args":{"index":1}},{"tool":"tap","args":{"target":"결제하기","risk":"money"}}]}"""),
             screenOf(base),
         )
         assertTrue(r.output, r.output.contains("2. tap: CANCELLED by user"))
@@ -2005,5 +2042,49 @@ class ToolExecutorTest {
         assertEquals(3, ToolExecutor.findLabel("검색", screen))
         assertEquals(2, ToolExecutor.findLabel("최근", screen))
         assertNull(ToolExecutor.findLabel("장바구니", screen))
+    }
+
+    @Test fun guardedBatchRequiresOneExactVisibleMatchAndStopsBeforeLaterActions() = runTest {
+        for (screen in listOf(snap("B"), snap("AA", "B"), snap("A", "A", "B"), base)) {
+            val (dev, _, ex) = setup(screen)
+            val result = ex.execute(call("batch", """{"actions":[
+                {"tool":"tap","if_visible":"A","args":{"target":"B"}},
+                {"tool":"press_key","args":{"key":"back"}}]}"""), screenOf(screen))
+            val allowed = screen === base
+            assertEquals(allowed, dev.calls.any { it.startsWith("tap(") })
+            assertEquals(allowed, dev.calls.contains("globalAction(BACK)"))
+            assertEquals(!allowed, "STOPPED" in result.output)
+        }
+    }
+
+    @Test fun guardedPaymentStillRequiresApproval() = runTest {
+        val (dev, gate, ex) = setup()
+        gate.confirmResult = false
+        ex.execute(call("batch", """{"actions":[{"tool":"tap","if_visible":"A","args":{"target":"결제하기","risk":"money"}}]}"""), screenOf(base))
+        assertEquals(1, gate.confirms.size)
+        assertFalse(dev.calls.any { it.startsWith("tap(") })
+    }
+
+    @Test fun invalidGuardPreventsEvenTheFirstStep() = runTest {
+        val (dev, _, ex) = setup()
+        ex.execute(call("batch", """{"actions":[{"tool":"tap","args":{"index":1}},
+            {"tool":"tap","if_visible":"A","args":{"target":"B","index":2}}]}"""), screenOf(base))
+        assertFalse(dev.calls.any { it.startsWith("tap(") })
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test fun targetAppearingOnEventIsCheckedBeforePollingDeadline() = runTest {
+        val loading = snap("Loading")
+        val fake = FakeDeviceController(listOf(loading, base))
+        val device = object : DeviceController by fake {
+            override suspend fun awaitScreenChange(since: Long, maxMs: Long) {
+                kotlinx.coroutines.delay(45)
+            }
+        }
+        val ex = ToolExecutor(device, FakeUserGate())
+        val action = call("batch", """{"actions":[{"tool":"tap","if_visible":"A","args":{"target":"B"}}]}""")
+        ex.execute(action, screenOf(loading))
+        assertTrue(fake.calls.contains("tap(200,230)"))
+        assertEquals(45L, testScheduler.currentTime)
     }
 }

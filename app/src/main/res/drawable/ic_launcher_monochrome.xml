@@ -1,15 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Themed-icon layer (Android 13+): the phone outline and the agent's touch as one flat colour, which the
-     system tints. Same geometry as docs/media/brand/icon.svg, whose 1024 tile is the 72dp visible window. -->
+<!-- Themed-icon layer (Android 13+): the agent as one flat colour, which the system tints. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp"
-    android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-    <path
-        android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="4.08"
-        android:fillColor="#00000000"
-        android:pathData="M48.37,31.5h11.26a7.73,7.73 0,0 1,7.73 7.73v29.54a7.73,7.73 0,0 1,-7.73 7.73h-11.26a7.73,7.73 0,0 1,-7.73 -7.73v-29.54a7.73,7.73 0,0 1,7.73 -7.73z" />
-    <path android:fillColor="#FFFFFFFF" android:pathData="M59.55,66.16m-4.08,0a4.08,4.08 0,1 1,8.16 0a4.08,4.08 0,1 1,-8.16 0" />
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#FFFFFFFF" android:pathData="M76.85,45.28h0a1.59,1.59 0,0 1 1.59,1.59v7.17a1.59,1.59 0,0 1 -1.59,1.59h-0a1.59,1.59 0,0 1 -1.59,-1.59v-7.17a1.59,1.59 0,0 1 1.59,-1.59z" />
+    <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd" android:pathData="M48.58,26.74h9.28a18.56,18.56 0,0 1 18.56,18.56v17.4a18.56,18.56 0,0 1 -18.56,18.56h-9.28a18.56,18.56 0,0 1 -18.56,-18.56v-17.4a18.56,18.56 0,0 1 18.56,-18.56zM48.34,36.01h9.74a12.53,12.53 0,0 1 12.53,12.53v5.48a12.53,12.53 0,0 1 -12.53,12.53h-9.74a12.53,12.53 0,0 1 -12.53,-12.53v-5.48a12.53,12.53 0,0 1 12.53,-12.53z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M45.73,44.25h0a2.87,2.87 0,0 1 2.87,2.87v8.3a2.87,2.87 0,0 1 -2.87,2.87h-0a2.87,2.87 0,0 1 -2.87,-2.87v-8.3a2.87,2.87 0,0 1 2.87,-2.87z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M60.7,44.25h0a2.87,2.87 0,0 1 2.87,2.87v8.3a2.87,2.87 0,0 1 -2.87,2.87h-0a2.87,2.87 0,0 1 -2.87,-2.87v-8.3a2.87,2.87 0,0 1 2.87,-2.87z" />
 </vector>

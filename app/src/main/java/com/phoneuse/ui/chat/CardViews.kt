@@ -1,6 +1,6 @@
 package com.phoneuse.ui.chat
 
-import com.phoneuse.i18n.tr
+import androidx.compose.material3.Icon
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -17,30 +17,34 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.phoneuse.app.ChatCard
 import com.phoneuse.app.ChatUserGate
+import com.phoneuse.i18n.tr
 import com.phoneuse.risk.RiskCategory
 import com.phoneuse.ui.theme.ButtonKind
 import com.phoneuse.ui.theme.ButtonPair
+import com.phoneuse.ui.theme.IconTile
 import com.phoneuse.ui.theme.MonoStyle
 import com.phoneuse.ui.theme.PuButton
 import com.phoneuse.ui.theme.PuColors
 import com.phoneuse.ui.theme.PuIcons
+import com.phoneuse.ui.theme.floating
 import com.phoneuse.ui.theme.pu
 
 /** Colours and icon of a risk category (Cards / ChatConfirm / OverlayConfirm boards). */
@@ -54,11 +58,10 @@ fun RiskCategory.look(c: PuColors): CategoryLook = when (this) {
     RiskCategory.CHANGE -> CategoryLook(PuIcons.Gear, c.accentText, c.accentSoft, c.accentBorder, false)
 }
 
-/** The floating card shell: white, 22dp corners, soft shadow. */
+/** The card that asks for a decision: it floats above the composer (or over another app). */
 @Composable
 fun CardShell(
     modifier: Modifier = Modifier,
-    border: Color = pu.line,
     radius: Dp = 22.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -66,32 +69,27 @@ fun CardShell(
     Column(
         modifier
             .fillMaxWidth()
-            .shadow(10.dp, shape, ambientColor = Color(0x2914161A), spotColor = Color(0x2914161A))
+            .floating(shape, strong = true)
             .clip(shape)
             .background(pu.surface)
-            .border(1.dp, border, shape)
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
         content = content,
     )
 }
 
-/** Icon square + optional kicker + question. */
+/** What kind of decision it is, then the question in full size. */
 @Composable
 fun CardHeader(icon: ImageVector, fg: Color, soft: Color, kicker: String?, question: String) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            Modifier.size(32.dp).clip(RoundedCornerShape(10.dp)).background(soft),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(icon, null, tint = fg, modifier = Modifier.size(17.dp))
-        }
-        Column(Modifier.padding(start = 10.dp).weight(1f)) {
+    // Compact, like Skydive's: a small kind line, then the question at reading size.
+    Column(Modifier.padding(horizontal = 2.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, null, tint = fg, modifier = Modifier.size(16.dp))
             if (kicker != null) {
-                Text(kicker, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Bold, color = fg, letterSpacing = 0.2.sp)
+                Text(kicker, Modifier.padding(start = 6.dp), fontSize = 12.5.sp, lineHeight = 17.sp, fontWeight = FontWeight.SemiBold, color = fg)
             }
-            Text(question, fontSize = 15.sp, lineHeight = 21.sp, fontWeight = FontWeight.Medium, color = pu.text)
         }
+        Text(question, Modifier.semantics { heading() }, fontSize = 16.sp, lineHeight = 23.sp, fontWeight = FontWeight.SemiBold, color = pu.text)
     }
 }
 
@@ -102,25 +100,26 @@ fun ConfirmDetails(copy: ConfirmCopy) {
     Column(
         Modifier
             .fillMaxWidth()
-            .heightIn(max = 160.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(pu.sunken)
+            .heightIn(max = 120.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(pu.bubble)
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 12.dp, vertical = if (copy.monoDetails) 8.dp else 10.dp),
+            .padding(horizontal = 12.dp, vertical = 9.dp),
     ) {
         for (line in copy.details) {
             if (copy.monoDetails) {
                 Text(
                     line,
                     style = MonoStyle,
-                    fontSize = 12.5.sp,
+                    fontSize = 14.sp,
+                    lineHeight = 20.sp,
                     color = pu.text2,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(vertical = 3.dp),
                 )
             } else {
-                Text(line, fontSize = 13.5.sp, lineHeight = 20.sp, color = pu.text2)
+                Text(line, fontSize = 14.sp, lineHeight = 20.sp, color = pu.text2)
             }
         }
     }
@@ -135,22 +134,18 @@ fun ChatCardView(card: ChatCard, onAnswer: (Long, String) -> Unit, modifier: Mod
         is ChatCard.Confirm -> {
             val look = card.category.look(c)
             val copy = confirmCopy(card.category, card.summary)
-            card.alarm?.let { ticket ->
-                com.phoneuse.voice.AlarmVoiceEffect(ticket, copy) { yes ->
-                    onAnswer(card.id, if (yes) ChatUserGate.CONFIRM_YES else ChatUserGate.CONFIRM_NO)
-                }
-            }
-            CardShell(modifier, border = look.border) {
+            CardShell(modifier) {
                 CardHeader(look.icon, look.fg, look.soft, copy.kicker, copy.question)
                 ConfirmDetails(copy)
-                copy.note?.let { Text(it, fontSize = 12.5.sp, lineHeight = 18.sp, color = c.textSub) }
+                copy.note?.let { Text(it, Modifier.padding(horizontal = 2.dp), fontSize = 12.5.sp, lineHeight = 17.sp, color = c.textSub) }
                 ButtonPair {
-                    PuButton(tr("Deny", "거부"), { onAnswer(card.id, ChatUserGate.CONFIRM_NO) }, Modifier.weight(1f), ButtonKind.OUTLINE)
+                    SoftPill(tr("Deny", "거부"), Modifier.weight(1f)) { onAnswer(card.id, ChatUserGate.CONFIRM_NO) }
                     PuButton(
                         copy.allowLabel,
                         { onAnswer(card.id, ChatUserGate.CONFIRM_YES) },
                         Modifier.weight(1f),
                         if (look.danger) ButtonKind.DANGER else ButtonKind.PRIMARY,
+                        height = 44.dp,
                     )
                 }
             }
@@ -158,17 +153,18 @@ fun ChatCardView(card: ChatCard, onAnswer: (Long, String) -> Unit, modifier: Mod
         is ChatCard.Ask -> CardShell(modifier) {
             CardHeader(PuIcons.Question, c.accentText, c.accentSoft, null, card.question)
             OptionButtons(card.options) { onAnswer(card.id, it) }
-            Text(tr("You can also type another answer below", "다른 답은 아래 입력창에 써도 돼요"), fontSize = 12.5.sp, color = c.textSub)
+            Text(tr("Or type another answer below", "다른 답은 아래에 써도 돼요"), Modifier.padding(horizontal = 2.dp), fontSize = 12.5.sp, lineHeight = 17.sp, color = c.textSub)
         }
         is ChatCard.HandOff -> CardShell(modifier) {
             CardHeader(PuIcons.Lock, c.secure, c.secureSoft, tr("Please enter it yourself", "직접 입력해 주세요"), card.reason)
             Text(
                 tr("Tap Done when you finish and I'll continue.", "다 하고 완료를 누르면 이어서 할게요."),
-                fontSize = 13.5.sp,
-                lineHeight = 21.sp,
+                Modifier.padding(horizontal = 2.dp),
+                fontSize = 14.sp,
+                lineHeight = 20.sp,
                 color = c.text2,
             )
-            PuButton(tr("Done, continue", "완료, 이어서 해줘"), { onAnswer(card.id, ChatUserGate.HAND_OFF_DONE) }, Modifier.fillMaxWidth())
+            PuButton(tr("Done, continue", "완료, 이어서 해줘"), { onAnswer(card.id, ChatUserGate.HAND_OFF_DONE) }, Modifier.fillMaxWidth(), height = 44.dp)
         }
     }
 }
@@ -181,7 +177,16 @@ private const val ROW_MAX_CHARS = 8
 fun optionsFitOneRow(options: List<String>): Boolean =
     options.size in 1..ROW_MAX_OPTIONS && options.all { it.trim().length <= ROW_MAX_CHARS }
 
-/** An ask card's answers as big one-tap buttons (at least 52dp tall): one row when short, else stacked. */
+/** The quiet half of a decision: a soft grey pill. */
+@Composable
+fun SoftPill(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Box(
+        modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(22.dp)).background(pu.bubble).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 14.dp),
+        contentAlignment = Alignment.Center,
+    ) { Text(text, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, color = pu.text, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+}
+
+/** An ask card's answers as one-tap pills (44dp): one row when short, else stacked. */
 @Composable
 fun OptionButtons(options: List<String>, onPick: (String) -> Unit) {
     if (options.isEmpty()) return
@@ -198,22 +203,23 @@ fun OptionButtons(options: List<String>, onPick: (String) -> Unit) {
 
 @Composable
 fun OptionPill(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(16.dp)
+    val shape = RoundedCornerShape(22.dp)
     Box(
         modifier
-            .heightIn(min = 52.dp)
+            .heightIn(min = 44.dp)
             .clip(shape)
-            .background(pu.surface)
-            .border(1.dp, pu.inputBorder, shape)
+            .background(pu.bubble)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(horizontal = 14.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text,
-            fontSize = 15.5.sp,
-            fontWeight = FontWeight.Medium,
+            fontSize = 15.sp,
+            lineHeight = 20.sp,
+            fontWeight = FontWeight.SemiBold,
             color = pu.text,
+            textAlign = TextAlign.Center,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )

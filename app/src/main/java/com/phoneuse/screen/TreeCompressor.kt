@@ -19,12 +19,66 @@ class CompressedScreen(
     val listContinues: Boolean = false,
     /** This observation was redacted after capture failed. Screen actions need a fresh visible observation. */
     val captureBlocked: Boolean = false,
+    /** App windows that cover only part of the screen: dialogs and pop-ups. */
+    val dialogWindows: Set<Int> = emptySet(),
+    val keyboardOpen: Boolean = false,
+    /** The space of the observation the model was given for this screen; null before it is given one. */
+    val space: CoordinateSpace? = null,
+    private val layout: ScreenLayout? = null,
 ) {
+    /** What the model reads: [text] with every position in [space]. [text] itself stays in display pixels. */
+    val shownText: String by lazy { if (space == null) text else layout?.render(space) ?: text }
+
+    /** Whether [other] is the same observation; [shownIn] copies share its elements. */
+    fun sameRead(other: CompressedScreen?): Boolean = other != null && elements === other.elements
+
+    /** This screen as shown to the model in [space]. */
+    fun shownIn(space: CoordinateSpace): CompressedScreen = CompressedScreen(
+        text, elements, labels, packageName, fullLabels, displayWidth, displayHeight, density, listContinues,
+        captureBlocked, dialogWindows, keyboardOpen, space, layout,
+    )
+
+    /** The part of element [index] that can be touched. */
+    fun touchable(index: Int): Bounds {
+        val n = elements.getValue(index)
+        return (n.uncovered ?: n.bounds).clippedTo(displayWidth, displayHeight)
+    }
+
+    /** The smallest element showing at display point ([x], [y]), if any. */
+    fun elementAt(x: Int, y: Int): Int? = elements.keys.filter { touchable(it).containsPoint(x, y) }
+        .minByOrNull { i -> elements.getValue(i).bounds.let { (it.right - it.left).toLong() * (it.bottom - it.top) } }
+
+    /** As [elementAt], for a point as the model wrote it; null also when it is out of range. */
+    fun elementAtShown(x: Int, y: Int): Int? = try {
+        val s = space
+        if (s == null) elementAt(x, y) else elementAt(s.xToDisplay(x), s.yToDisplay(y))
+    } catch (_: CoordinateRangeException) {
+        null
+    }
+
     /** Where to touch element [index]: the centre of its bounds clipped to the display. */
     fun tapPoint(index: Int): Pair<Int, Int> {
-        val n = elements.getValue(index)
-        val b = (n.uncovered ?: n.bounds).clippedTo(displayWidth, displayHeight)
+        val b = touchable(index)
         return b.centerX to b.centerY
+    }
+}
+
+/** A screen's text with its positions left out, so it can be written in any [CoordinateSpace]. */
+class ScreenLayout(
+    private val app: String?, private val display: ImageSize, private val notes: String, private val rows: List<Row>,
+    private val tail: String,
+) {
+    class Row(val text: String, val x: Int, val y: Int)
+
+    /** In [space], or in display pixels without one. */
+    fun render(space: CoordinateSpace?): String = buildString {
+        append("app: ").append(app).append(" | ")
+        append(space?.describe() ?: "screen ${display.width}x${display.height}").append(notes)
+        for (r in rows) {
+            append('\n').append(r.text).append(" (").append(space?.xFromDisplay(r.x) ?: r.x)
+                .append(',').append(space?.yFromDisplay(r.y) ?: r.y).append(')')
+        }
+        append(tail)
     }
 }
 
@@ -46,28 +100,42 @@ object TreeCompressor {
         val elements = LinkedHashMap<Int, UiNode>()
         val labels = LinkedHashMap<Int, String>()
         val fullLabels = LinkedHashMap<Int, String>()
-        val sb = StringBuilder()
-        sb.append("app: ").append(s.packageName).append(" | screen ")
-            .append(s.displayWidth).append('x').append(s.displayHeight)
-        if (s.keyboardVisible) sb.append(" | keyboard open")
+        val notes = StringBuilder()
+        if (s.keyboardVisible) notes.append(" | keyboard open")
         val continues = shown.any { it.node.scrollable && it.node.moreAfter && !it.node.horizontal }
-        if (continues) sb.append(" | $LIST_CONTINUES")
+        if (continues) notes.append(" | $LIST_CONTINUES")
+        val rows = ArrayList<ScreenLayout.Row>()
         shown.forEachIndexed { idx, e ->
             val i = idx + 1
             elements[i] = e.node
             labels[i] = e.label
             fullLabels[i] = e.fullLabel
-            sb.append('\n').append(line(i, e, s))
+            rows += row(i, e, s)
         }
         val omitted = entries.size - shown.size
-        if (omitted > 0) sb.append("\n... ($omitted more elements omitted)")
+        val tail = if (omitted > 0) "\n... ($omitted more elements omitted)" else ""
+        val layout = ScreenLayout(s.packageName, ImageSize(s.displayWidth, s.displayHeight), notes.toString(), rows, tail)
         return CompressedScreen(
-            sb.toString(), elements, labels, s.packageName, fullLabels, s.displayWidth, s.displayHeight, s.density,
-            continues,
+            layout.render(null), elements, labels, s.packageName, fullLabels, s.displayWidth, s.displayHeight, s.density,
+            continues, dialogWindows = dialogs(s), keyboardOpen = s.keyboardVisible, layout = layout,
         )
     }
 
-    private fun line(i: Int, e: Entry, s: ScreenSnapshot): String {
+    /** App windows covering less than [DIALOG_SHARE] of the display, while another app window is behind them. */
+    private fun dialogs(s: ScreenSnapshot): Set<Int> {
+        val windows = s.appRoots.groupBy { it.windowId }
+        if (windows.size < 2) return emptySet()
+        return windows.filterValues { roots ->
+            val all = roots.map { it.bounds.clippedTo(s.displayWidth, s.displayHeight) }
+            val width = all.maxOf { it.right } - all.minOf { it.left }
+            val height = all.maxOf { it.bottom } - all.minOf { it.top }
+            width.toLong() * height < DIALOG_SHARE * s.displayWidth * s.displayHeight
+        }.keys
+    }
+
+    private const val DIALOG_SHARE = 0.9
+
+    private fun row(i: Int, e: Entry, s: ScreenSnapshot): ScreenLayout.Row {
         val n = e.node
         val sb = StringBuilder()
         sb.append('[').append(i).append("] ")
@@ -86,8 +154,7 @@ object TreeCompressor {
         if (n.selected) sb.append(" selected")
         if (n.password) sb.append(" password")
         val c = (n.uncovered ?: n.bounds).clippedTo(s.displayWidth, s.displayHeight)
-        sb.append(" (").append(c.centerX).append(',').append(c.centerY).append(')')
-        return sb.toString()
+        return ScreenLayout.Row(sb.toString(), c.centerX, c.centerY)
     }
 
 

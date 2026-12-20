@@ -83,6 +83,24 @@ object RoutineText {
         }
     }
 
+    /**
+     * Whether a stored last result is one of the app's own "did not run" lines (open failed, skipped while paused,
+     * no result), the only failures the routine list shows. The agent's own answers are never read as failures.
+     */
+    fun failed(result: String?): Boolean {
+        val r = result?.trim() ?: return false
+        return FAILED_PREFIXES.any { r.startsWith(it) } || r.endsWith("앱을 열지 못했어요") || r == "결과 없음"
+    }
+
+    private val FAILED_PREFIXES = listOf("Couldn't open", "Didn't run", "No result", "실행하지 않았어요")
+
+    /** "23:00 · 매일 → 내일 일정 알려줘": when, then what (an agent request's own words, shortened), on one line. */
+    fun summary(r: Routine, appName: (String) -> String? = { null }): String {
+        val a = r.action
+        val what = if (a is RoutineAction.Ask) short(a.prompt) else steps(a, appName).firstOrNull()?.text.orEmpty()
+        return if (what.isEmpty()) whenText(r.trigger, appName) else "${whenText(r.trigger, appName)} → $what"
+    }
+
     private fun short(s: String): String {
         val line = s.replace(Regex("\\s+"), " ").trim()
         return if (line.length <= SHORT_CHARS) line else line.take(SHORT_CHARS - 1).trimEnd() + "…"

@@ -1,6 +1,5 @@
 package com.phoneuse.ui.cards
 
-import com.phoneuse.i18n.tr
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.ClipData
@@ -13,7 +12,6 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,7 +19,9 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -32,13 +32,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -50,28 +50,27 @@ import com.phoneuse.cards.CardSpec
 import com.phoneuse.cards.DigestCard
 import com.phoneuse.cards.DraftCard
 import com.phoneuse.cards.EventCard
-import com.phoneuse.cards.ParcelCard
 import com.phoneuse.cards.PermissionCard
 import com.phoneuse.cards.PermissionFlow
 import com.phoneuse.cards.PhotosCard
 import com.phoneuse.cards.PlacesCard
 import com.phoneuse.cards.ResultsCard
-import com.phoneuse.cards.RouteCard
 import com.phoneuse.cards.RoutineCard
 import com.phoneuse.cards.StatCard
 import com.phoneuse.cards.isPhotoUri
+import com.phoneuse.i18n.tr
 import com.phoneuse.phone.MapsIntents
 import com.phoneuse.phone.PhoneUseNotificationListener
 import com.phoneuse.ui.chat.copyToClipboard
 import com.phoneuse.ui.theme.ButtonKind
 import com.phoneuse.ui.theme.PuButton
 import com.phoneuse.ui.theme.pu
+import kotlinx.coroutines.launch
 
 /**
- * A result card from show_card (boards: Map, Route, Calendar, Photos, Search, ChatWriting, Digest, Parcel).
- * [stateKey] (PaneCard.key) names the card across its places on screen: with [LocalCardStates] every copy
- * uses the same [CardUiState], so selection and filters carry over between the chat, the unfolded result pane
- * and flex mode.
+ * A result card from show_card (boards: Map, Calendar, Photos, Search, ChatWriting, Digest).
+ * [stateKey] ([cardKey]) names the card: with [LocalCardStates] every copy uses the same [CardUiState], so
+ * selection and filters survive the card leaving the screen.
  */
 @Composable
 fun ResultCard(card: CardSpec, onAction: (CardAction) -> Unit, modifier: Modifier = Modifier, stateKey: String? = null) {
@@ -85,14 +84,12 @@ fun ResultCard(card: CardSpec, onAction: (CardAction) -> Unit, modifier: Modifie
 private fun CardContent(card: CardSpec, onAction: (CardAction) -> Unit, modifier: Modifier) {
     when (card) {
         is PlacesCard -> PlacesCardView(card, onAction, modifier)
-        is RouteCard -> RouteCardView(card, onAction, modifier)
         is EventCard -> EventCardView(card, onAction, modifier)
         is PhotosCard -> PhotosCardView(card, onAction, modifier)
         is ResultsCard -> ResultsCardView(card, onAction, modifier)
         is DraftCard -> DraftCardView(card, onAction, modifier)
         is DigestCard -> DigestCardView(card, onAction, modifier)
         is StatCard -> StatCardView(card, modifier)
-        is ParcelCard -> ParcelCardView(card, onAction, modifier)
         is PermissionCard -> PermissionCardView(card, onAction, modifier)
         is RoutineCard -> RoutineCardView(card, onAction, modifier)
     }
@@ -108,7 +105,7 @@ fun rememberCardActionRunner(onPrompt: (String) -> Unit): (CardAction) -> Unit {
     // The caller's lambda is new on every recomposition; read the latest one instead of re-keying.
     val prompt by rememberUpdatedState(onPrompt)
     // Saveable: if the process dies while the system dialog is up, the result still finds its request.
-    var pending by rememberSaveable { mutableStateOf<ArrayList<String>?>(null) }
+    var pending by rememberSaveable { mutableStateOf<List<String>?>(null) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
         val asked = PermissionFlow.restore(pending) ?: return@rememberLauncherForActivityResult
         pending = null
@@ -232,13 +229,13 @@ private fun start(context: Context, intent: Intent) {
     if (!tryStart(context, intent)) Toast.makeText(context, tr("No app can open this", "열 수 있는 앱이 없어요"), Toast.LENGTH_SHORT).show()
 }
 
-internal val CardShape = RoundedCornerShape(18.dp)
+internal val CardShape = RoundedCornerShape(26.dp)
 
-/** The boards' result card surface: white, 1dp line, 18dp corners. */
+/** The surface of every result card. */
 @Composable
 internal fun CardBox(
     modifier: Modifier = Modifier,
-    padding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+    padding: PaddingValues = PaddingValues(18.dp),
     label: String? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -247,60 +244,48 @@ internal fun CardBox(
             .fillMaxWidth()
             .clip(CardShape)
             .background(pu.surface)
-            .border(1.dp, pu.line, CardShape)
             .then(if (label != null) Modifier.semantics { contentDescription = label } else Modifier)
             .padding(padding),
         content = content,
     )
 }
 
-/** Where a card is drawn: in the chat, or large in the unfolded result pane / flex mode's top half. */
-enum class CardStage { INLINE, PANE }
-
-val LocalCardStage = staticCompositionLocalOf { CardStage.INLINE }
-
-/**
- * In flex mode's top half: the labels of the card buttons drawn in the bottom half instead (FlexButton.replaces).
- * Only those are left out; any other button the card draws stays in the card.
- */
-val LocalMovedCardButtons = staticCompositionLocalOf { emptySet<String>() }
-
-/** 44dp card button (`.sm` / `.nx` on the boards). */
+/** A button inside a card. */
 @Composable
 internal fun CardButton(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     primary: Boolean = false,
-    height: Dp = 44.dp,
+    height: Dp = 48.dp,
 ) {
-    if (text in LocalMovedCardButtons.current) return
     PuButton(
         text,
         onClick,
         modifier,
         kind = if (primary) ButtonKind.PRIMARY else ButtonKind.OUTLINE,
         height = height,
-        radius = 12.dp,
-        fontSize = 14,
+        fontSize = 15,
     )
 }
 
-/** A rounded pill (tone chips, photo filters); filled with the text colour when [on]. */
+/** A rounded choice (tones, photo filters), filled when [on]; drawn 38dp tall inside a 48dp target. */
 @Composable
-internal fun Pill(text: String, on: Boolean, onClick: () -> Unit, height: Dp = 34.dp) {
-    val shape = RoundedCornerShape(height / 2)
+internal fun Pill(text: String, on: Boolean, onClick: () -> Unit) {
     Box(
         Modifier
-            .height(height)
-            .clip(shape)
-            .background(if (on) pu.primary else pu.surface)
-            .border(1.dp, if (on) pu.primary else pu.inputBorder, shape)
+            .clip(CircleShape)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 12.dp),
+            .semantics { selected = on }
+            .heightIn(min = 48.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = if (on) pu.onPrimary else pu.text, maxLines = 1)
+        Box(
+            Modifier.heightIn(min = 38.dp).clip(CircleShape).background(if (on) pu.primary else pu.chip).padding(horizontal = 16.dp, vertical = 8.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(text, fontSize = 14.5.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium, color = if (on) pu.onPrimary else pu.text, maxLines = 1)
+        }
     }
 }
 

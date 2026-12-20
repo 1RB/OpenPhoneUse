@@ -1,6 +1,5 @@
 package com.phoneuse.ui.cards
 
-import com.phoneuse.ui.fold.PaneCard
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertSame
@@ -13,13 +12,13 @@ class CardStateStoreTest {
 
     @Test fun theSameKeyGivesTheSameStateToEveryCopy() {
         val s = store()
-        val inline = s.get(PaneCard.keyOf(10, 0))
+        val inline = s.get(cardKey(10, 0))
         inline.selected = 2
         // The result pane (or flex mode) draws the same card: it sees the selection made in the chat.
-        val pane = s.get(PaneCard.keyOf(10, 0))
+        val pane = s.get(cardKey(10, 0))
         assertSame(inline, pane)
         assertEquals(2, pane.selected)
-        assertNotSame(inline, s.get(PaneCard.keyOf(10, 1)))
+        assertNotSame(inline, s.get(cardKey(10, 1)))
     }
 
     @Test fun keepsOnlyTheMostRecentlyUsedCards() {

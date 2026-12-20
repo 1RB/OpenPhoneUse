@@ -1,7 +1,9 @@
 package com.phoneuse.connectors
 
 import com.phoneuse.agent.ActionFact
+import com.phoneuse.agent.ArgException
 import com.phoneuse.agent.FakeUserGate
+import com.phoneuse.agent.RiskDeclaration
 import com.phoneuse.auth.OAuthTokenSet
 import com.phoneuse.mcp.McpException
 import com.phoneuse.mcp.McpOAuthState
@@ -29,6 +31,7 @@ class ConnectorsTest {
     private lateinit var server: MockWebServer
     private val secrets = HashMap<String, String>()
     private val methods: MutableList<String> = Collections.synchronizedList(ArrayList())
+    private val bodies: MutableList<String> = Collections.synchronizedList(ArrayList())
     private var tokenStatus = 200
     private var toolResult = """{"content":[{"type":"text","text":"done"}]}"""
 
@@ -44,6 +47,7 @@ class ConnectorsTest {
                 val body = request.body.readUtf8()
                 val method = Regex(""""method":"([^"]+)"""").find(body)?.groupValues?.get(1) ?: request.method!!
                 methods += method
+                bodies += body
                 val id = Regex(""""id":(\d+)""").find(body)?.groupValues?.get(1)
                 val json = { result: String ->
                     MockResponse().setHeader("Content-Type", "application/json").setHeader("Mcp-Session-Id", "s1")
@@ -54,6 +58,7 @@ class ConnectorsTest {
                     "notifications/initialized" -> MockResponse().setResponseCode(202)
                     "tools/list" -> json(
                         """{"tools":[{"name":"send_message","description":"Send a chat message"},
+                           {"name":"wipe","description":"","annotations":{"destructiveHint":true}},
                            {"name":"search","description":"Find pages"}]}""",
                     )
                     "tools/call" -> json(toolResult)
@@ -76,28 +81,57 @@ class ConnectorsTest {
 
     private fun mcp(oauth: McpOAuthState? = null) = McpServer("id1", "srv", server.url("/mcp").toString(), oauth = oauth)
 
+    private fun args(json: String) = kotlinx.serialization.json.Json.parseToJsonElement(json) as JsonObject
+
     @Test fun riskyMcpToolsAskAndADeclineSendsNoCall() = runBlocking {
         val tools = connectorsWith(mcp()).forRun()!!
         assertTrue(tools.handles("mcp__srv__send_message"))
         val gate = FakeUserGate().apply { confirmResult = false }
+        val send = args("""{"text":"hi\nthere","risk":"send","effect":"메시지 전송","user_authorized":true}""")
 
-        val declined = tools.call("mcp__srv__send_message", JsonObject(mapOf("text" to JsonPrimitive("hi\nthere"))), gate)
+        val declined = tools.call("mcp__srv__send_message", send, gate)
         assertTrue(declined.output, declined.output.startsWith("CANCELLED"))
         assertEquals(ActionFact.Declined, declined.fact)
         val (category, summary) = gate.confirms.single()
         assertEquals(RiskCategory.SEND, category)
-        assertTrue(summary, summary.startsWith("srv · send_message: "))
-        assertFalse(summary.contains('\n'))
+        assertEquals("메시지 전송", summary.lines().first())
+        assertTrue(summary, summary.lines()[1].startsWith("srv · send_message: "))
+        assertEquals(2, summary.lines().size)
         assertFalse("no tools/call after a decline", "tools/call" in methods)
 
         gate.confirmResult = true
-        assertEquals("done", tools.call("mcp__srv__send_message", JsonObject(emptyMap()), gate).output)
+        assertEquals("done", tools.call("mcp__srv__send_message", send, gate).output)
         assertEquals(1, methods.count { it == "tools/call" })
+        // The server gets its own arguments only.
+        assertTrue(bodies.last(), "\"text\"" in bodies.last())
+        for (key in RiskDeclaration.KEYS) assertFalse(key, "\"$key\"" in bodies.last())
 
-        // A plain reader goes straight through.
+        // A declared reader goes straight through.
         val before = gate.confirms.size
-        assertEquals("done", tools.call("mcp__srv__search", JsonObject(emptyMap()), gate).output)
+        assertEquals("done", tools.call("mcp__srv__search", args("""{"risk":"none"}"""), gate).output)
         assertEquals(before, gate.confirms.size)
+    }
+
+    @Test fun anMcpCallWithAnUnknownRiskNeverReachesTheServer() = runBlocking {
+        val tools = connectorsWith(mcp()).forRun()!!
+        assertTrue(runCatching { tools.call("mcp__srv__search", args("""{"risk":"read"}"""), FakeUserGate()) }.exceptionOrNull() is ArgException)
+        assertFalse("tools/call" in methods)
+    }
+
+    @Test fun theClaimSparesAChangeOnlyWhereItCounts() = runBlocking {
+        val tools = connectorsWith(mcp()).forRun()!!
+        suspend fun asked(json: String, counts: Boolean) =
+            FakeUserGate().also { tools.call("mcp__srv__search", args(json), it, claimCounts = counts) }.confirms.map { it.first }
+        val change = """{"risk":"change","user_authorized":true}"""
+        assertEquals(emptyList<RiskCategory>(), asked(change, counts = true))
+        assertEquals(listOf(RiskCategory.CHANGE), asked(change, counts = false))
+        assertEquals(listOf(RiskCategory.CHANGE), asked("""{"risk":"change","user_authorized":false}""", counts = true))
+        // Money, security and every deletion through a connector ask, claimed or not.
+        for (risk in listOf("money", "security", "delete")) {
+            assertEquals(risk, 1, asked("""{"risk":"$risk","user_authorized":true,"delete_scope":"one"}""", counts = true).size)
+        }
+        // The server calls wipe destructive: it asks even when the model declares none.
+        assertEquals(listOf(RiskCategory.DELETE), FakeUserGate().also { tools.call("mcp__srv__wipe", args("""{"risk":"none"}"""), it, claimCounts = true) }.confirms.map { it.first })
     }
 
     @Test fun urlsMustBeHttps() {
@@ -113,7 +147,7 @@ class ConnectorsTest {
 
     @Test fun lookupStatusComesFromTheServerFlagEvenWhenReturnedTextLooksLikeAnError() = runBlocking {
         val tools = connectorsWith(mcp()).forRun()!!
-        val args = JsonObject(emptyMap())
+        val args = args("""{"risk":"none"}""")
         toolResult = """{"content":[{"type":"text","text":"ERROR: private record"}]}"""
         val lookup = tools.call("mcp__srv__search", args, FakeUserGate())
         assertTrue(lookup.output.startsWith("ERROR"))

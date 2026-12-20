@@ -3,9 +3,11 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <!-- No texts, calls, call log or contacts permissions: next to accessibility they make Galaxy phones block the
          install as a suspected phishing app ("악성 앱으로 의심"). The agent uses the Phone, Messages and Contacts apps
          through the screen instead, and phone.Declared leaves out the tools that would need them. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <!-- In-app voice input (SpeechRecognizer without the system dialog). -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
@@ -46,6 +48,11 @@
         android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
         tools:ignore="ScopedStorage" />
 
+    <!-- A Skydive session keeps the microphone while another app is in front. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+
     <queries>
         <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
         <intent>
@@ -82,6 +89,16 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <service
+            android:name=".live.LiveService"
+            android:exported="false"
+            android:foregroundServiceType="microphone|shortService" />
+
+        <service
+            android:name=".auth.SignInService"
+            android:exported="false"
+            android:foregroundServiceType="shortService" />
 
         <service
             android:name=".service.PhoneUseAccessibilityService"
@@ -133,15 +150,32 @@
             android:taskAffinity=""
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
+        <service
+            android:name=".skydive.SkydiveService"
+            android:exported="false"
+            android:foregroundServiceType="microphone|shortService" />
+        <!-- Floats the Skydive bubble from outside the app (the tile); it draws nothing and finishes at once. -->
+        <activity
+            android:name=".skydive.SkydiveLaunchActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <service
+            android:name=".skydive.SkydiveTile"
+            android:exported="true"
+            android:icon="@drawable/ic_stat_phoneuse"
+            android:label="Skydive"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
         <receiver
             android:name=".routine.ReminderReceiver"
             android:exported="false" />
-        <!-- Settings "오늘 요약 받기": the daily summary alarm. -->
-        <receiver
-            android:name=".app.DailySummaryReceiver"
-            android:exported="false" />
-
-        <!-- Notification history for the digest; runs only once the user grants notification access. -->
+        <!-- Notification history for the agent's tools and notification routines; runs only once the user grants notification access. -->
         <service
             android:name=".phone.PhoneUseNotificationListener"
             android:exported="true"
@@ -175,10 +209,6 @@
         <receiver
             android:name=".notify.NotifyActionReceiver"
             android:exported="false" />
-        <!-- "알아서 챙기기": the 15-minute check and a nudge swiped away or put off. -->
-        <receiver
-            android:name=".proactive.ProactiveReceiver"
-            android:exported="false" />
         <!-- "잠금 해제 후 실행": runs the routine once the user unlocked and tapped the notification. -->
         <activity
             android:name=".routine.RoutineRunActivity"
@@ -187,97 +217,6 @@
             android:noHistory="true"
             android:taskAffinity=""
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
-
-        <!-- Home-screen widgets (com.phoneuse.widget). The system delivers widget updates, so the receivers are
-             exported; every tap that starts something carries a LaunchToken that is checked before acting. -->
-        <receiver
-            android:name=".widget.AskBarWidgetReceiver"
-            android:exported="true"
-            android:label="@string/widget_ask_label">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/widget_ask_info" />
-        </receiver>
-        <receiver
-            android:name=".widget.LiveTaskWidgetReceiver"
-            android:exported="true"
-            android:label="@string/widget_live_label">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/widget_live_info" />
-        </receiver>
-        <receiver
-            android:name=".widget.TodayBriefWidgetReceiver"
-            android:exported="true"
-            android:label="@string/widget_brief_label">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/widget_brief_info" />
-        </receiver>
-        <receiver
-            android:name=".widget.QuickActionsWidgetReceiver"
-            android:exported="true"
-            android:label="@string/widget_actions_label">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/widget_actions_info" />
-        </receiver>
-        <receiver
-            android:name=".widget.RoutinesWidgetReceiver"
-            android:exported="true"
-            android:label="@string/widget_routines_label">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/widget_routines_info" />
-        </receiver>
-        <receiver
-            android:name=".widget.MemoryWidgetReceiver"
-            android:exported="true"
-            android:label="@string/widget_memory_label">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/widget_memory_info" />
-        </receiver>
-        <!-- The widgets' compact ask / follow-up / remember sheet, over the home screen with the keyboard up. -->
-        <activity
-            android:name=".widget.QuickAskActivity"
-            android:excludeFromRecents="true"
-            android:exported="false"
-            android:taskAffinity=""
-            android:theme="@android:style/Theme.Translucent.NoTitleBar"
-            android:windowSoftInputMode="stateAlwaysVisible|adjustResize" />
-        <!-- The quick-actions tile editor; the launcher starts it when a grid is placed or reconfigured. It only
-             edits the tiles' text. -->
-        <activity
-            android:name=".widget.QuickActionsConfigActivity"
-            android:excludeFromRecents="true"
-            android:exported="true"
-            android:label="@string/widget_actions_label"
-            android:taskAffinity=""
-            android:theme="@style/Theme.PhoneUse"
-            android:windowSoftInputMode="adjustResize">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
-            </intent-filter>
-        </activity>
 
         <!-- Camera attachments: the camera app writes the shot through this provider. -->
         <provider

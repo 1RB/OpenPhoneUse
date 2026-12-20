@@ -1,5 +1,7 @@
 package com.phoneuse.agent
 
+import com.phoneuse.screen.ImageLimits
+import com.phoneuse.screen.ImageSize
 import com.phoneuse.screen.ScreenSnapshot
 import com.phoneuse.screen.UiNode
 import com.phoneuse.service.EdgeGuard
@@ -34,17 +36,17 @@ class FakeDeviceController(snapshots: List<ScreenSnapshot> = emptyList()) : Devi
         return snapshotHook?.invoke(snapshots[i]) ?: snapshots[i]
     }
 
-    /** The marks of each marked screenshot taken, in order. */
-    val marks = ArrayList<List<ScreenMark>>()
+    /** The limits each screenshot was asked for with, in order. */
+    val limits = ArrayList<ImageLimits>()
 
-    override suspend fun markedScreenshot(marks: List<ScreenMark>): ByteArray? {
-        this.marks += marks
-        return screenshot()
-    }
+    /** The size [screenshot] gives; null makes the limits fit the display, as the real one does. */
+    var imageSize: ImageSize? = null
 
-    override suspend fun screenshot(): ByteArray? {
+    override suspend fun screenshot(limits: ImageLimits): Screenshot? {
         record("screenshot()")
-        return screenshotResult
+        this.limits += limits
+        val shown = snapshots[(snapshotCount - 1).coerceIn(0, snapshots.size - 1)]
+        return screenshotResult?.let { Screenshot(it, imageSize ?: limits.fit(shown.displayWidth, shown.displayHeight)) }
     }
 
     /** What an accessibility click reports; false (the default) makes every tap a real touch. */

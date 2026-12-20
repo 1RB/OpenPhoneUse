@@ -23,6 +23,14 @@ class InMemoryChatRepository(private val now: () -> Long = { System.currentTimeM
         data.map { d -> d.conversations.sortedWith(compareByDescending<Conversation> { it.updatedAt }.thenByDescending { it.id }) }
             .distinctUntilChanged()
 
+    override fun timeline(before: TimelineCursor?) = data.map { d ->
+        val rows = d.messages.sortedWith(compareBy<ChatMessage> { it.createdAt }.thenBy { it.id })
+        val boundary = if (before == null) rows.size else rows.count {
+            it.createdAt < before.time || it.createdAt == before.time && it.id < before.id
+        }
+        Timeline(rows.drop((boundary - TimelineSql.SIZE).coerceAtLeast(0)), boundary > TimelineSql.SIZE)
+    }
+
     override fun messages(conversationId: Long): Flow<List<ChatMessage>> =
         data.map { d -> d.messages.filter { it.conversationId == conversationId }.sortedBy { it.id } }
             .distinctUntilChanged()

@@ -56,6 +56,8 @@ data class UiNode(
     /** Entirely under a window above (the keyboard, a dialog): not shown to the model, never tapped. */
     val covered: Boolean = false,
     val children: List<UiNode> = emptyList(),
+    val showingHint: Boolean = false,
+    val heading: Boolean = false,
 ) {
     val isActionable: Boolean get() = clickable || longClickable || editable || scrollable || checkable
 }
@@ -77,6 +79,8 @@ data class ScreenSnapshot(
     val activeIsSystem: Boolean = false,
     /** The read stopped early (its time ran out or the tree was huge): later parts of the tree are missing. */
     val truncated: Boolean = false,
+    /** Includes a second pane in split screen. Live shares the entire display. */
+    val ownAppVisible: Boolean = ownAppInFront,
 ) {
     /** The roots of application windows (not system UI). */
     val appRoots: List<UiNode> get() = roots.filter { it.windowId !in systemWindowIds }

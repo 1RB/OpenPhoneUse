@@ -2,6 +2,9 @@ package com.phoneuse.agent
 
 import com.phoneuse.model.InputItem
 import com.phoneuse.screen.Bounds
+import com.phoneuse.screen.CoordinateFormat
+import com.phoneuse.screen.CoordinateSpace
+import com.phoneuse.screen.ImageSize
 import com.phoneuse.screen.ScreenSnapshot
 import com.phoneuse.screen.TreeCompressor
 import com.phoneuse.screen.UiNode
@@ -29,7 +32,7 @@ class RouteRecorderTest {
     )
 
     private var n = 0
-    private fun call(name: String, args: String) = InputItem.FunctionCall("c${n++}", name, args)
+    private fun call(name: String, args: String) = InputItem.FunctionCall("c${n++}", name, declared(name, args))
     private fun indexOf(s: com.phoneuse.screen.CompressedScreen, label: String) = s.fullLabels.entries.first { it.value == label }.key
 
     private val home = screen("홈", "검색", "메뉴")
@@ -41,6 +44,10 @@ class RouteRecorderTest {
         r.step(call("tap", """{"index":${indexOf(home, "검색")}}"""), home, "OK\n\n# Screen\n…")
         r.step(call("type_text", """{"index":${indexOf(search, "기사 검색")},"text":"반도체","submit":true}"""), search, "OK\n\n# Screen\n…")
     }
+
+    /** What the executor reports for a batch's labels: step number to the control it found. */
+    private fun named(vararg on: Pair<com.phoneuse.screen.CompressedScreen, String>) =
+        on.withIndex().associate { (i, p) -> i + 1 to RouteRecorder.Control.of(p.first, indexOf(p.first, p.second)) }
 
     private fun steps(r: RouteRecorder) = r.route()!!.actions.map { it.jsonObject }
 
@@ -72,14 +79,7 @@ class RouteRecorderTest {
     @Test fun aRiskyStepMeansNoRoute() {
         val r = RouteRecorder()
         searchRun(r)
-        r.step(call("tap", """{"index":${indexOf(results, "결과 1")},"risk":"send","effect":"보냄"}"""), results, "OK")
-        assertNull(r.route())
-    }
-
-    @Test fun anAuthorizedSendMeansNoRoute() {
-        val r = RouteRecorder()
-        searchRun(r)
-        r.step(call("tap", """{"index":${indexOf(results, "결과 1")},"user_authorized":true}"""), results, "OK")
+        r.step(call("tap", """{"index":${indexOf(results, "결과 1")},"risk":"send","effect":"보냄","user_authorized":true}"""), results, "OK")
         assertNull(r.route())
     }
 
@@ -222,7 +222,7 @@ class RouteRecorderTest {
         r.step(call("open_app", """{"name":"뉴스"}"""), null, "OK")
         r.step(
             call("batch", """{"actions":[{"tool":"tap","args":{"target":"검색"}},{"tool":"tap","args":{"target":"없음"}}]}"""),
-            home, "1. tap: OK\n2. tap: STOPPED: timed out waiting for \"없음\"\n\n# Screen",
+            home, "1. tap: OK\n2. tap: STOPPED: timed out waiting for \"없음\"\n\n# Screen", named(home to "검색"),
         )
         assertEquals(listOf("open_app", "tap"), steps(r).map { it["tool"]!!.jsonPrimitive.content })
     }
@@ -232,7 +232,7 @@ class RouteRecorderTest {
         r.step(call("open_app", """{"name":"뉴스"}"""), null, "OK")
         r.step(
             call("batch", """{"actions":[{"tool":"tap","args":{"target":"검색"}},{"tool":"type_text","args":{"target":"기사 검색","text":"반도체","submit":true}}]}"""),
-            home, "1. tap: OK\n2. type_text: OK\n\n# Screen",
+            home, "1. tap: OK\n2. type_text: OK\n\n# Screen", named(home to "검색", search to "기사 검색"),
         )
         val s = steps(r)
         assertEquals(3, s.size)
@@ -254,5 +254,64 @@ class RouteRecorderTest {
         assertEquals("배터리", (filled[2].jsonObject["args"] as JsonObject)["text"]!!.jsonPrimitive.content)
         assertNull(RouteRecorder.fill(actions, emptyList()))
         assertEquals(3, RouteRecorder.fill(actions, listOf("a", "b"))!!.jsonArray.size)
+    }
+
+    // ---- what a replay may rely on ------------------------------------------------------------
+
+    @Test fun eachStepKeepsItsDeclarationItsAppAndNoCoordinates() {
+        val r = RouteRecorder()
+        searchRun(r)
+        for (s in steps(r).drop(1)) {
+            val args = s["args"] as JsonObject
+            assertEquals("none", args["risk"]!!.jsonPrimitive.content)
+            assertEquals("com.news", args[RouteRecorder.APP]!!.jsonPrimitive.content)
+            assertTrue(listOf("x", "y", "index", "user_authorized", "effect").none { it in args })
+        }
+    }
+
+    @Test fun aTappedPointIsNamedByTheElementUnderIt() {
+        // The model works in 0-1000 here: (278, 108) is (300, 260) on the display, inside "검색"'s row.
+        val shown = home.shownIn(CoordinateSpace(CoordinateFormat.NORMALIZED_1000, ImageSize(576, 1280), ImageSize(1080, 2400)))
+        val b = home.elements.getValue(indexOf(home, "검색")).bounds
+        val x = shown.space!!.xFromDisplay((b.left + b.right) / 2)
+        val y = shown.space!!.yFromDisplay((b.top + b.bottom) / 2)
+        val r = RouteRecorder()
+        r.step(call("open_app", """{"name":"뉴스"}"""), null, "OK")
+        r.step(call("tap", """{"x":$x,"y":$y}"""), shown, "OK")
+        val args = steps(r)[1]["args"] as JsonObject
+        assertEquals("검색", args["target"]!!.jsonPrimitive.content)
+        assertTrue("x" !in args && "y" !in args)
+    }
+
+    @Test fun aSwipeIsKeptAsSharesOfTheDisplay() {
+        val shown = home.shownIn(CoordinateSpace(CoordinateFormat.IMAGE_PIXELS, ImageSize(576, 1280), ImageSize(1080, 2400)))
+        val r = RouteRecorder()
+        r.step(call("open_app", """{"name":"뉴스"}"""), null, "OK")
+        r.step(call("swipe", """{"x1":288,"y1":960,"x2":288,"y2":320}"""), shown, "OK")
+        val args = steps(r)[1]["args"] as JsonObject
+        assertEquals(listOf("500", "750", "500", "250"), listOf("x1", "y1", "x2", "y2").map { args[it]!!.jsonPrimitive.content })
+    }
+
+    /** "OK" in a dialog means whatever the dialog says that day. */
+    @Test fun aButtonInADialogMeansNoRoute() {
+        fun node(window: Int, text: String, b: Bounds, id: String? = null) = UiNode(
+            windowId = window, path = listOf(b.top), className = "android.widget.Button", text = text, contentDescription = null, hint = null,
+            viewId = id, bounds = b, clickable = true,
+        )
+        val page = node(1, "목록", Bounds(0, 0, 1080, 2400))
+        val small = TreeCompressor.compress(ScreenSnapshot("com.news", 1080, 2400, listOf(page, node(2, "확인", Bounds(200, 1000, 800, 1200)))))
+        val system = TreeCompressor.compress(ScreenSnapshot("com.news", 1080, 2400, listOf(node(1, "확인", Bounds(0, 0, 1080, 2400), "android:id/button1"))))
+        for (s in listOf(small, system)) {
+            val r = RouteRecorder()
+            searchRun(r)
+            r.step(call("tap", """{"index":${indexOf(s, "확인")}}"""), s, "OK")
+            assertNull(r.route())
+        }
+    }
+    @Test fun guardedStepsCannotBecomeUnguardedRoutes() {
+        val r = RouteRecorder()
+        searchRun(r)
+        r.step(call("batch", """{"actions":[{"tool":"tap","if_visible":"홈","args":{"target":"검색"}}]}"""), home, "1. tap: OK")
+        assertNull(r.route())
     }
 }

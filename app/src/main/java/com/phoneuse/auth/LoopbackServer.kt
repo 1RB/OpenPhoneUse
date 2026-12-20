@@ -33,7 +33,7 @@ class LoopbackServer(
     fun open() {
         if (socket != null) return
         socket = try {
-            ServerSocket(port, 1, InetAddress.getByName("127.0.0.1"))
+            ServerSocket(port, 8, InetAddress.getByName("127.0.0.1"))
         } catch (e: IOException) {
             throw AuthException(tr("Couldn't open the sign-in server", "로그인 서버를 열 수 없어요"))
         }
@@ -62,11 +62,11 @@ class LoopbackServer(
     }
 
     private suspend fun acceptLoop(server: ServerSocket, expectedState: String): Map<String, String> {
-        val deadline = System.currentTimeMillis() + timeoutMs
+        val started = System.nanoTime()
         while (true) {
             currentCoroutineContext().ensureActive()
-            val remaining = deadline - System.currentTimeMillis()
-            if (remaining <= 0) throw AuthException(tr("Sign-in timed out waiting for the browser. Start again on this phone and return to the app after approval.", "브라우저 응답을 기다리다 로그인 시간이 지났어요. 이 기기에서 다시 시작하고 승인 후 앱으로 돌아와 주세요."))
+            val remaining = timeoutMs - (System.nanoTime() - started) / 1_000_000
+            if (remaining <= 0) throw AuthException(tr("Sign-in timed out waiting for the browser. Open the app and browser in the same phone profile and try again.", "브라우저 응답을 기다리다 로그인 시간이 지났어요. 앱과 브라우저가 같은 프로필에 있는지 확인한 뒤 다시 시도해 주세요."))
             // Short accept slices so cancellation is noticed promptly.
             server.soTimeout = remaining.coerceAtMost(POLL_MS).toInt().coerceAtLeast(1)
             val client = try {
@@ -83,15 +83,32 @@ class LoopbackServer(
 
     /** Returns the parameters of a valid callback, null for unrelated requests; throws on a bad callback. */
     private fun handle(client: Socket, expectedState: String): Map<String, String>? {
+        // Browsers may open a spare socket before the actual redirect. Bound both idle and total read time.
+        val until = System.nanoTime() + READ_TIMEOUT_MS * 1_000_000L
         client.soTimeout = READ_TIMEOUT_MS
         val input = client.getInputStream().bufferedReader(Charsets.ISO_8859_1)
-        val requestLine = try { input.readLine() } catch (e: IOException) { null } ?: return null
-        // Drain headers so the browser sees a clean response.
-        try {
-            while (true) { val l = input.readLine(); if (l.isNullOrEmpty()) break }
-        } catch (e: IOException) { /* ignore */ }
-
-        val target = requestLine.split(' ').getOrNull(1) ?: return null
+        var budget = 32_768
+        fun line(): String? {
+            val text = StringBuilder()
+            while (budget-- > 0) {
+                if (System.nanoTime() >= until) return null
+                when (val c = input.read()) {
+                    -1 -> return null
+                    10 -> return text.toString().removeSuffix("\r")
+                    else -> text.append(c.toChar())
+                }
+            }
+            return null
+        }
+        val requestLine = try {
+            val first = line() ?: return null
+            while ((line() ?: return null).isNotEmpty()) { /* drain headers */ }
+            first
+        } catch (_: IOException) {
+            return null
+        }
+        val target = requestLine.substringAfter("GET ", "").substringBefore(' ')
+        if (!requestLine.startsWith("GET /") || !target.startsWith('/')) return null
         val url = "http://127.0.0.1$target".toHttpUrlOrNull()
         if (url == null || url.encodedPath != path) {
             respond(client, 404, "Not found")
@@ -99,7 +116,7 @@ class LoopbackServer(
         }
         // Any local app or web page can hit this port: a callback without our state (error ones included) is
         // ignored, so it can neither end nor answer the user's sign-in.
-        if (url.queryParameter("state") != expectedState) {
+        if (url.queryParameterValues("state").singleOrNull() != expectedState) {
             respond(client, 404, "Not found")
             return null
         }
@@ -115,12 +132,12 @@ class LoopbackServer(
             val reason = error.lowercase().filter { it in 'a'..'z' || it == '_' }.take(40)
             throw AuthException(tr("Sign-in was cancelled or failed ($reason)", "로그인이 취소되었거나 실패했어요 ($reason)"), code = reason)
         }
-        val code = url.queryParameter("code")
+        val code = url.queryParameterValues("code").singleOrNull()
         if (code.isNullOrEmpty()) {
             respond(client, 400, page(tr("No sign-in code received. Please try again in the app", "로그인 코드가 없어요. 앱에서 다시 시도해 주세요")))
             throw AuthException(tr("Didn't receive a sign-in code", "로그인 코드를 받지 못했어요"))
         }
-        respond(client, 200, page(tr("Code received. Return to OpenPhoneUse to finish signing in and check the result.", "로그인 코드를 받았어요. OpenPhoneUse로 돌아가 로그인을 마치고 결과를 확인해 주세요.")))
+        respond(client, 200, page(tr("Sign-in code received. If the app does not reopen, close this tab and return to OpenPhoneUse.", "로그인 코드를 받았어요. 앱이 자동으로 열리지 않으면 이 탭을 닫고 OpenPhoneUse로 돌아가 주세요.")))
         return url.queryParameterNames.associateWith { url.queryParameter(it).orEmpty() }
     }
 
@@ -134,6 +151,9 @@ class LoopbackServer(
         val reason = when (status) { 200 -> "OK"; 404 -> "Not Found"; else -> "Bad Request" }
         val head = "HTTP/1.1 $status $reason\r\n" +
             "Content-Type: text/html; charset=utf-8\r\n" +
+            "Cache-Control: no-store\r\n" +
+            "Referrer-Policy: no-referrer\r\n" +
+            "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'\r\n" +
             "Content-Length: ${body.size}\r\n" +
             "Connection: close\r\n\r\n"
         try {
@@ -147,6 +167,6 @@ class LoopbackServer(
 
     private companion object {
         const val POLL_MS = 250L
-        const val READ_TIMEOUT_MS = 5_000
+        const val READ_TIMEOUT_MS = 750
     }
 }

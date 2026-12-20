@@ -11,6 +11,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ConversationStartTest {
+    @Test fun aDeletedTopicDoesNotPassItsLoadedHistoryToAReplacement() {
+        val old = listOf(com.phoneuse.model.InputItem.UserText("deleted"))
+        assertEquals(old, ConversationStart.historyFor(3L, 3L, old))
+        assertTrue(ConversationStart.historyFor(3L, 4L, old).isEmpty())
+    }
+
     @Test fun storesInAnExistingConversation() = runBlocking {
         val repo = InMemoryChatRepository()
         val id = repo.createConversation("a")

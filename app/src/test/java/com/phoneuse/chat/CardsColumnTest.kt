@@ -20,6 +20,11 @@ class CardsColumnTest {
         assertEquals(listOf(card), CardJson.decodeList(raw))
     }
 
+    @Test fun skydiveRepliesKeepWhatWasSaidOneByOne() {
+        val spoken = ReplyExtras(spoken = listOf("열게요", "맞췄어요"))
+        assertEquals(emptyList<Any>() to spoken, CardsColumn.decode(CardsColumn.encode(emptyList(), spoken)))
+    }
+
     @Test fun extrasWithoutCards() {
         val raw = CardsColumn.encode(emptyList(), extras)!!
         assertEquals(emptyList<Any>() to extras, CardsColumn.decode(raw))

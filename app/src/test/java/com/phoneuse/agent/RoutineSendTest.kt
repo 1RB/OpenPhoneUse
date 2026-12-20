@@ -44,7 +44,7 @@ class RoutineSendTest {
                 listOfNotNull(extraField?.let { node(it, 2100, editable = true, clickable = true, className = "android.widget.EditText") }),
         )
 
-    private fun call(name: String, args: String) = InputItem.FunctionCall("c1", name, args)
+    private fun call(name: String, args: String) = InputItem.FunctionCall("c1", name, declared(name, args))
 
     private val mom = FixedSend("엄마", "집 왔어요")
 
@@ -72,7 +72,7 @@ class RoutineSendTest {
         val after = sending ?: typing.copy(roots = typing.roots.map { if (isMessageField(it)) it.copy(text = text) else it })
         dev.snapshots.clear()
         dev.snapshots += after
-        ex.execute(call("tap", """{"index":${index(after) { it.text == "전송" }},"user_authorized":true}"""), TreeCompressor.compress(after))
+        ex.execute(call("tap", """{"index":${index(after) { it.text == "전송" }},"risk":"send","user_authorized":true}"""), TreeCompressor.compress(after))
         return dev to gate
     }
 
@@ -97,12 +97,12 @@ class RoutineSendTest {
         val gate = FakeUserGate().apply { confirmResult = false }
         val field = index(screen, ::isMessageField)
         ToolExecutor(FakeDeviceController(listOf(screen)), gate, fixedSend = mom)
-            .execute(call("type_text", """{"index":$field,"text":"집 왔어요","submit":true,"user_authorized":true}"""), TreeCompressor.compress(screen))
+            .execute(call("type_text", """{"index":$field,"text":"집 왔어요","submit":true,"risk":"send","user_authorized":true}"""), TreeCompressor.compress(screen))
         assertTrue(gate.confirms.toString(), gate.confirms.isEmpty())
         val other = chat("김부장")
         val gate2 = FakeUserGate().apply { confirmResult = false }
         ToolExecutor(FakeDeviceController(listOf(other)), gate2, fixedSend = mom)
-            .execute(call("type_text", """{"index":${index(other, ::isMessageField)},"text":"집 왔어요","submit":true,"user_authorized":true}"""), TreeCompressor.compress(other))
+            .execute(call("type_text", """{"index":${index(other, ::isMessageField)},"text":"집 왔어요","submit":true,"risk":"send","user_authorized":true}"""), TreeCompressor.compress(other))
         assertEquals(RiskCategory.SEND, gate2.confirms.single().first)
     }
 
@@ -135,7 +135,7 @@ class RoutineSendTest {
         val dev = FakeDeviceController(listOf(prefilled))
         val gate = FakeUserGate().apply { confirmResult = false }
         ToolExecutor(dev, gate, fixedSend = mom)
-            .execute(call("tap", """{"index":${index(prefilled) { it.text == "전송" }},"user_authorized":true}"""), TreeCompressor.compress(prefilled))
+            .execute(call("tap", """{"index":${index(prefilled) { it.text == "전송" }},"risk":"send","user_authorized":true}"""), TreeCompressor.compress(prefilled))
         assertEquals(RiskCategory.SEND, gate.confirms.single().first)
     }
 

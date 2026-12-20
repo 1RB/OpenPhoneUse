@@ -7,7 +7,8 @@ import com.phoneuse.agent.DeviceController
 import com.phoneuse.agent.GlobalAction
 import com.phoneuse.agent.QuickSettle
 import com.phoneuse.agent.ScreenInterruptedException
-import com.phoneuse.agent.ScreenMark
+import com.phoneuse.agent.Screenshot
+import com.phoneuse.screen.ImageLimits
 import com.phoneuse.agent.ServiceUnavailableException
 import com.phoneuse.agent.SettleKind
 import com.phoneuse.agent.TwoFingerGesture
@@ -190,11 +191,15 @@ internal object LiveDeviceController : DeviceController {
 
     override fun interruptions(): Int = VoiceBridge.sessions
     override suspend fun snapshot(): ScreenSnapshot = ready().snapshot()
-    override suspend fun screenshot(): ByteArray? = ready().screenshot()
+    override suspend fun invalidateNodes() = ready().invalidateNodes()
+    override suspend fun confirmationSnapshot(): ScreenSnapshot = ready().confirmationSnapshot()
+    override suspend fun preview(areas: List<com.phoneuse.screen.Bounds>): ScreenSnapshot = device().preview(areas)
+    override suspend fun screenshot(limits: ImageLimits): Screenshot? = ready().screenshot(limits)
     override suspend fun canCaptureScreen(): Boolean = ready().canCaptureScreen()
-    override suspend fun markedScreenshot(marks: List<ScreenMark>): ByteArray? = ready().markedScreenshot(marks)
+    override suspend fun clickMenu(node: UiNode): Boolean = readyToAct().clickMenu(node)
     override suspend fun tap(x: Int, y: Int): Boolean = readyToAct().tap(x, y)
     override suspend fun longPress(x: Int, y: Int): Boolean = readyToAct().longPress(x, y)
+    override suspend fun multiTap(x: Int, y: Int, count: Int): Boolean = readyToAct().multiTap(x, y, count)
     override suspend fun swipe(x1: Int, y1: Int, x2: Int, y2: Int, durationMs: Long): Boolean =
         readyToAct().swipe(x1, y1, x2, y2, durationMs)
     override suspend fun pinch(x: Int, y: Int, zoomIn: Boolean, durationMs: Long): Boolean =
@@ -208,6 +213,8 @@ internal object LiveDeviceController : DeviceController {
     override suspend fun scroll(node: UiNode?, direction: String): Boolean = readyToAct().scroll(node, direction)
     override suspend fun globalAction(action: GlobalAction): Boolean = ready().globalAction(action)
     override suspend fun launchApp(packageName: String, fresh: Boolean): Boolean = ready().launchApp(packageName, fresh)
+    override suspend fun panelPackage(action: String): String? = ready().panelPackage(action)
+    override suspend fun openPanel(action: String, pkg: String): Boolean = ready().openPanel(action, pkg)
     override suspend fun openUri(uri: String): Boolean = ready().openUri(uri)
     override suspend fun installedApps(): List<AppInfo> = device().installedApps()
     override suspend fun waitForIdle(timeoutMs: Long) = ready().waitForIdle(timeoutMs)
@@ -219,4 +226,6 @@ internal object LiveDeviceController : DeviceController {
 
     /** Read without waiting for voice input: the speculation watch must not hold up while the user speaks. */
     override suspend fun screenHash(): Int? = device().screenHash()
+    override fun screenRevision() = device().screenRevision()
+    override suspend fun awaitScreenChange(since: Long, maxMs: Long) = device().awaitScreenChange(since, maxMs)
 }
