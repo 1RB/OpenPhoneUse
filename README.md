@@ -18,11 +18,11 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/joungminsung/OpenPhoneUse/releases/latest/download/OpenPhoneUse.apk"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/download-en-dark.webp"><img src="docs/media/readme/download-en-light.webp" alt="Download OpenPhoneUse for Android" height="56"></picture></a>
+  <a href="https://github.com/joungminsung/OpenPhoneUse/releases/download/v1.0.0-beta.1/OpenPhoneUse-v1.0.0-beta.1.apk"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/download-en-dark.webp"><img src="docs/media/readme/download-en-light.webp" alt="Download OpenPhoneUse for Android" height="56"></picture></a>
 </p>
 
 <!-- RELEASE 1.0.0: delete this line and the version paragraph in Install once 1.0.0 is published. -->
-<p align="center"><sub><b>1.0.0 Beta 1 is out</b> as a pre-release: <a href="https://github.com/joungminsung/OpenPhoneUse/releases/download/v1.0.0-beta.1/OpenPhoneUse-v1.0.0-beta.1.apk">download OpenPhoneUse-v1.0.0-beta.1.apk</a>. The button above gives 0.0.10, the latest stable release. <a href="#install">What is different</a></sub></p>
+<p align="center"><sub>The button downloads <b>1.0.0 Beta 1</b> (OpenPhoneUse-v1.0.0-beta.1.apk), a pre-release. Prefer the previous stable release? <a href="https://github.com/joungminsung/OpenPhoneUse/releases/download/v0.0.10/OpenPhoneUse.apk">Download 0.0.10</a>.</sub></p>
 
 <p align="center"><sub>Android 11 or newer · Free and MIT-licensed · <a href="#install">How to install</a> · <a href="https://joungminsung.github.io/OpenPhoneUse/">Website</a></sub></p>
 
@@ -115,12 +115,12 @@ It is optional, and nothing connects until you sign in and give it an instructio
 <!-- RELEASE 1.0.0 -->
 This page describes **1.0.0**. Its first test version, **1.0.0 Beta 1**, is out as a pre-release: [download OpenPhoneUse-v1.0.0-beta.1.apk](https://github.com/joungminsung/OpenPhoneUse/releases/download/v1.0.0-beta.1/OpenPhoneUse-v1.0.0-beta.1.apk) ([checksum](https://github.com/joungminsung/OpenPhoneUse/releases/download/v1.0.0-beta.1/OpenPhoneUse-v1.0.0-beta.1.apk.sha256), [release notes](https://github.com/joungminsung/OpenPhoneUse/releases/tag/v1.0.0-beta.1)). It brings Skydive and the new design. It is a test version, so expect rough edges.
 
-The QR code and the button at the top give **0.0.10**, the latest stable release, which looks different and has no Skydive.
+The QR code and the button at the top give this beta too. The previous stable release, **0.0.10**, looks different and has no Skydive: [download 0.0.10](https://github.com/joungminsung/OpenPhoneUse/releases/download/v0.0.10/OpenPhoneUse.apk).
 
 <table>
 <tr>
-<td align="center" width="150"><a href="https://github.com/joungminsung/OpenPhoneUse/releases/latest/download/OpenPhoneUse.apk"><img src="docs/media/download-qr.png" alt="QR code to download the OpenPhoneUse APK" width="130"></a></td>
-<td><b>On your phone:</b> <a href="https://github.com/joungminsung/OpenPhoneUse/releases/latest/download/OpenPhoneUse.apk">download the APK</a>.<br><b>On a computer:</b> scan the code with your phone.<br><sub>Always the latest release. <a href="https://github.com/joungminsung/OpenPhoneUse/releases">All versions and checksums</a></sub></td>
+<td align="center" width="150"><a href="https://github.com/joungminsung/OpenPhoneUse/releases/download/v1.0.0-beta.1/OpenPhoneUse-v1.0.0-beta.1.apk"><img src="docs/media/download-qr-beta.png" alt="QR code to download the OpenPhoneUse APK" width="130"></a></td>
+<td><b>On your phone:</b> <a href="https://github.com/joungminsung/OpenPhoneUse/releases/download/v1.0.0-beta.1/OpenPhoneUse-v1.0.0-beta.1.apk">download the APK</a>.<br><b>On a computer:</b> scan the code with your phone.<br><sub>1.0.0 Beta 1, pre-release. <a href="https://github.com/joungminsung/OpenPhoneUse/releases">All versions and checksums</a></sub></td>
 </tr>
 </table>
 

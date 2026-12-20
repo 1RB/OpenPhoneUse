@@ -18,11 +18,11 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/joungminsung/OpenPhoneUse/releases/latest/download/OpenPhoneUse.apk"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/download-ja-dark.webp"><img src="docs/media/readme/download-ja-light.webp" alt="Android 版 OpenPhoneUse をダウンロード" height="56"></picture></a>
+  <a href="https://github.com/joungminsung/OpenPhoneUse/releases/download/v1.0.0-beta.1/OpenPhoneUse-v1.0.0-beta.1.apk"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/download-ja-dark.webp"><img src="docs/media/readme/download-ja-light.webp" alt="Android 版 OpenPhoneUse をダウンロード" height="56"></picture></a>
 </p>
 
 <!-- RELEASE 1.0.0: 1.0.0 を公開したら、この行とインストールのバージョンの段落を削除してください。 -->
-<p align="center"><sub><b>1.0.0 Beta 1 を公開しました</b>（プレリリース）：<a href="https://github.com/joungminsung/OpenPhoneUse/releases/download/v1.0.0-beta.1/OpenPhoneUse-v1.0.0-beta.1.apk">OpenPhoneUse-v1.0.0-beta.1.apk をダウンロード</a>。上のボタンで入手できるのは、最新の安定版 0.0.10 です。<a href="#インストール">違いを見る</a></sub></p>
+<p align="center"><sub>ボタンからはプレリリース版の <b>1.0.0 Beta 1</b>（OpenPhoneUse-v1.0.0-beta.1.apk）をダウンロードできます。以前の安定版が必要なら <a href="https://github.com/joungminsung/OpenPhoneUse/releases/download/v0.0.10/OpenPhoneUse.apk">0.0.10 をダウンロード</a>。</sub></p>
 
 <p align="center"><sub>Android 11 以上 · 無料、MIT ライセンス · <a href="#インストール">インストール方法</a> · <a href="https://joungminsung.github.io/OpenPhoneUse/">ウェブサイト</a></sub></p>
 
@@ -115,12 +115,12 @@ AI は間違えることがあり、どんなチェックもすべては防げ�
 <!-- RELEASE 1.0.0 -->
 このページは **1.0.0** を紹介しています。最初のテスト版 **1.0.0 Beta 1** をプレリリースとして公開しました：[OpenPhoneUse-v1.0.0-beta.1.apk をダウンロード](https://github.com/joungminsung/OpenPhoneUse/releases/download/v1.0.0-beta.1/OpenPhoneUse-v1.0.0-beta.1.apk)（[チェックサム](https://github.com/joungminsung/OpenPhoneUse/releases/download/v1.0.0-beta.1/OpenPhoneUse-v1.0.0-beta.1.apk.sha256)、[リリースノート](https://github.com/joungminsung/OpenPhoneUse/releases/tag/v1.0.0-beta.1)）。Skydive と新しいデザインが入っています。テスト版なので、粗いところがあるかもしれません。
 
-上のボタンと QR コードで入手できるのは、最新の安定版 **0.0.10** です。画面が異なり、Skydive はありません。
+上のボタンと QR コードからもこのベータを入手できます。以前の安定版 **0.0.10** は画面が異なり、Skydive はありません：[0.0.10 をダウンロード](https://github.com/joungminsung/OpenPhoneUse/releases/download/v0.0.10/OpenPhoneUse.apk)。
 
 <table>
 <tr>
-<td align="center" width="150"><a href="https://github.com/joungminsung/OpenPhoneUse/releases/latest/download/OpenPhoneUse.apk"><img src="docs/media/download-qr.png" alt="OpenPhoneUse の APK をダウンロードする QR コード" width="130"></a></td>
-<td><b>スマホでは：</b><a href="https://github.com/joungminsung/OpenPhoneUse/releases/latest/download/OpenPhoneUse.apk">APK をダウンロード</a>します。<br><b>パソコンでは：</b>スマホのカメラでコードを読み取ります。<br><sub>常に最新のリリースです。<a href="https://github.com/joungminsung/OpenPhoneUse/releases">すべてのバージョンとチェックサム</a></sub></td>
+<td align="center" width="150"><a href="https://github.com/joungminsung/OpenPhoneUse/releases/download/v1.0.0-beta.1/OpenPhoneUse-v1.0.0-beta.1.apk"><img src="docs/media/download-qr-beta.png" alt="OpenPhoneUse の APK をダウンロードする QR コード" width="130"></a></td>
+<td><b>スマホでは：</b><a href="https://github.com/joungminsung/OpenPhoneUse/releases/download/v1.0.0-beta.1/OpenPhoneUse-v1.0.0-beta.1.apk">APK をダウンロード</a>します。<br><b>パソコンでは：</b>スマホのカメラでコードを読み取ります。<br><sub>1.0.0 Beta 1（プレリリース）。<a href="https://github.com/joungminsung/OpenPhoneUse/releases">すべてのバージョンとチェックサム</a></sub></td>
 </tr>
 </table>
 

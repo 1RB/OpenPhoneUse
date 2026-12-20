@@ -18,11 +18,11 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/joungminsung/OpenPhoneUse/releases/latest/download/OpenPhoneUse.apk"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/download-zh-dark.webp"><img src="docs/media/readme/download-zh-light.webp" alt="下载 Android 版 OpenPhoneUse" height="56"></picture></a>
+  <a href="https://github.com/joungminsung/OpenPhoneUse/releases/download/v1.0.0-beta.1/OpenPhoneUse-v1.0.0-beta.1.apk"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/download-zh-dark.webp"><img src="docs/media/readme/download-zh-light.webp" alt="下载 Android 版 OpenPhoneUse" height="56"></picture></a>
 </p>
 
 <!-- RELEASE 1.0.0: 发布 1.0.0 后，请删除这一行以及“安装”中的版本说明。 -->
-<p align="center"><sub><b>1.0.0 Beta 1 已发布</b>（预发布版）：<a href="https://github.com/joungminsung/OpenPhoneUse/releases/download/v1.0.0-beta.1/OpenPhoneUse-v1.0.0-beta.1.apk">下载 OpenPhoneUse-v1.0.0-beta.1.apk</a>。上面的按钮下载的是最新稳定版 0.0.10。<a href="#安装">有什么不同</a></sub></p>
+<p align="center"><sub>按钮下载的是预发布版 <b>1.0.0 Beta 1</b>（OpenPhoneUse-v1.0.0-beta.1.apk）。需要之前的稳定版？<a href="https://github.com/joungminsung/OpenPhoneUse/releases/download/v0.0.10/OpenPhoneUse.apk">下载 0.0.10</a>。</sub></p>
 
 <p align="center"><sub>Android 11 及以上 · 免费，MIT 许可证 · <a href="#安装">安装方法</a> · <a href="https://joungminsung.github.io/OpenPhoneUse/">网站</a></sub></p>
 
@@ -115,12 +115,12 @@ AI 仍然可能出错，任何检查都无法做到万无一失。在重要账�
 <!-- RELEASE 1.0.0 -->
 本页介绍的是 **1.0.0**。它的第一个测试版 **1.0.0 Beta 1** 已作为预发布版发布：[下载 OpenPhoneUse-v1.0.0-beta.1.apk](https://github.com/joungminsung/OpenPhoneUse/releases/download/v1.0.0-beta.1/OpenPhoneUse-v1.0.0-beta.1.apk)（[校验和](https://github.com/joungminsung/OpenPhoneUse/releases/download/v1.0.0-beta.1/OpenPhoneUse-v1.0.0-beta.1.apk.sha256)、[发布说明](https://github.com/joungminsung/OpenPhoneUse/releases/tag/v1.0.0-beta.1)）。它带有 Skydive 和新设计。这是测试版本，可能还有不完善的地方。
 
-顶部按钮和二维码下载的是最新稳定版 **0.0.10**，界面不同，也没有 Skydive。
+顶部按钮和二维码下载的也是这个测试版。之前的稳定版 **0.0.10** 界面不同，也没有 Skydive：[下载 0.0.10](https://github.com/joungminsung/OpenPhoneUse/releases/download/v0.0.10/OpenPhoneUse.apk)。
 
 <table>
 <tr>
-<td align="center" width="150"><a href="https://github.com/joungminsung/OpenPhoneUse/releases/latest/download/OpenPhoneUse.apk"><img src="docs/media/download-qr.png" alt="下载 OpenPhoneUse APK 的二维码" width="130"></a></td>
-<td><b>在手机上：</b><a href="https://github.com/joungminsung/OpenPhoneUse/releases/latest/download/OpenPhoneUse.apk">下载 APK</a>。<br><b>在电脑上：</b>用手机扫描二维码。<br><sub>始终是最新发布版。<a href="https://github.com/joungminsung/OpenPhoneUse/releases">所有版本与校验和</a></sub></td>
+<td align="center" width="150"><a href="https://github.com/joungminsung/OpenPhoneUse/releases/download/v1.0.0-beta.1/OpenPhoneUse-v1.0.0-beta.1.apk"><img src="docs/media/download-qr-beta.png" alt="下载 OpenPhoneUse APK 的二维码" width="130"></a></td>
+<td><b>在手机上：</b><a href="https://github.com/joungminsung/OpenPhoneUse/releases/download/v1.0.0-beta.1/OpenPhoneUse-v1.0.0-beta.1.apk">下载 APK</a>。<br><b>在电脑上：</b>用手机扫描二维码。<br><sub>1.0.0 Beta 1（预发布版）。<a href="https://github.com/joungminsung/OpenPhoneUse/releases">所有版本与校验和</a></sub></td>
 </tr>
 </table>
 

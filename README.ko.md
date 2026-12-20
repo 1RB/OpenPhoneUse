@@ -18,11 +18,11 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/joungminsung/OpenPhoneUse/releases/latest/download/OpenPhoneUse.apk"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/download-ko-dark.webp"><img src="docs/media/readme/download-ko-light.webp" alt="안드로이드용 OpenPhoneUse 내려받기" height="56"></picture></a>
+  <a href="https://github.com/joungminsung/OpenPhoneUse/releases/download/v1.0.0-beta.1/OpenPhoneUse-v1.0.0-beta.1.apk"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/download-ko-dark.webp"><img src="docs/media/readme/download-ko-light.webp" alt="안드로이드용 OpenPhoneUse 내려받기" height="56"></picture></a>
 </p>
 
 <!-- RELEASE 1.0.0: 1.0.0을 공개하면 이 줄과 설치 섹션의 버전 문단을 지우세요. -->
-<p align="center"><sub><b>1.0.0 베타 1이 나왔어요.</b> 사전 배포판이에요: <a href="https://github.com/joungminsung/OpenPhoneUse/releases/download/v1.0.0-beta.1/OpenPhoneUse-v1.0.0-beta.1.apk">OpenPhoneUse-v1.0.0-beta.1.apk 내려받기</a>. 위 버튼으로 받는 버전은 최신 정식 배포판인 0.0.10이에요. <a href="#설치">무엇이 다른가요?</a></sub></p>
+<p align="center"><sub>버튼을 누르면 사전 배포판인 <b>1.0.0 베타 1</b>(OpenPhoneUse-v1.0.0-beta.1.apk)을 받아요. 이전 정식 버전이 필요하면 <a href="https://github.com/joungminsung/OpenPhoneUse/releases/download/v0.0.10/OpenPhoneUse.apk">0.0.10 내려받기</a>.</sub></p>
 
 <p align="center"><sub>안드로이드 11 이상 · 무료, MIT 라이선스 · <a href="#설치">설치 방법</a> · <a href="https://joungminsung.github.io/OpenPhoneUse/">웹사이트</a></sub></p>
 
@@ -115,12 +115,12 @@ AI는 실수할 수 있고, 어떤 검사도 모든 것을 잡아내지는 못�
 <!-- RELEASE 1.0.0 -->
 이 페이지는 **1.0.0**을 소개해요. 첫 시험판인 **1.0.0 베타 1**이 사전 배포판으로 나왔어요: [OpenPhoneUse-v1.0.0-beta.1.apk 내려받기](https://github.com/joungminsung/OpenPhoneUse/releases/download/v1.0.0-beta.1/OpenPhoneUse-v1.0.0-beta.1.apk) ([체크섬](https://github.com/joungminsung/OpenPhoneUse/releases/download/v1.0.0-beta.1/OpenPhoneUse-v1.0.0-beta.1.apk.sha256), [릴리스 노트](https://github.com/joungminsung/OpenPhoneUse/releases/tag/v1.0.0-beta.1)). Skydive와 새 디자인이 들어 있어요. 시험용 버전이라 다듬어지지 않은 부분이 있을 수 있어요.
 
-위쪽 버튼과 QR 코드로 받는 버전은 최신 정식 배포판인 **0.0.10**이에요. 화면이 다르고 Skydive가 없어요.
+위쪽 버튼과 QR 코드도 이 베타를 받아요. 이전 정식 버전인 **0.0.10**은 화면이 다르고 Skydive가 없어요: [0.0.10 내려받기](https://github.com/joungminsung/OpenPhoneUse/releases/download/v0.0.10/OpenPhoneUse.apk).
 
 <table>
 <tr>
-<td align="center" width="150"><a href="https://github.com/joungminsung/OpenPhoneUse/releases/latest/download/OpenPhoneUse.apk"><img src="docs/media/download-qr.png" alt="OpenPhoneUse APK를 내려받는 QR 코드" width="130"></a></td>
-<td><b>폰에서:</b> <a href="https://github.com/joungminsung/OpenPhoneUse/releases/latest/download/OpenPhoneUse.apk">APK를 내려받으세요</a>.<br><b>컴퓨터에서:</b> 폰 카메라로 코드를 찍으세요.<br><sub>항상 최신 배포판을 받아요. <a href="https://github.com/joungminsung/OpenPhoneUse/releases">모든 버전과 체크섬</a></sub></td>
+<td align="center" width="150"><a href="https://github.com/joungminsung/OpenPhoneUse/releases/download/v1.0.0-beta.1/OpenPhoneUse-v1.0.0-beta.1.apk"><img src="docs/media/download-qr-beta.png" alt="OpenPhoneUse APK를 내려받는 QR 코드" width="130"></a></td>
+<td><b>폰에서:</b> <a href="https://github.com/joungminsung/OpenPhoneUse/releases/download/v1.0.0-beta.1/OpenPhoneUse-v1.0.0-beta.1.apk">APK를 내려받으세요</a>.<br><b>컴퓨터에서:</b> 폰 카메라로 코드를 찍으세요.<br><sub>1.0.0 베타 1, 사전 배포판이에요. <a href="https://github.com/joungminsung/OpenPhoneUse/releases">모든 버전과 체크섬</a></sub></td>
 </tr>
 </table>
 
