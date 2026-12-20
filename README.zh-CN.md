@@ -9,11 +9,12 @@
   </picture>
 </p>
 
-<h1 align="center">OpenPhoneUse：替你操作手机的 AI 智能体</h1>
+<h1 align="center">OpenPhoneUse：开源的 Android 手机 AI 智能体</h1>
 
 <p align="center">
   <b>OpenPhoneUse 是一款免费开源的 Android 应用，让 AI 替你操作手机。</b><br>
-  用平常说话的方式提出要求，它会读屏幕、点按、输入、在应用之间切换，直到把事情办完。
+  用平常说话的方式提出要求，它会读屏幕、点按、输入、在应用之间切换，直到把事情办完。<br>
+  这类应用也叫 phone use 或 mobile use 智能体（手机操作智能体）。无需电脑、root 或 ADB。
 </p>
 
 <p align="center">
@@ -21,9 +22,9 @@
 </p>
 
 <!-- RELEASE 1.0.0: 发布 1.0.0 后，请删除这一行以及“安装”中的版本说明。 -->
-<p align="center"><sub>目前下载到的是 0.0.10。本页介绍的是即将推出的 1.0.0。<a href="#安装">有什么不同</a></sub></p>
+<p align="center"><sub><b>1.0.0 Beta 1 已发布</b>（预发布版）：<a href="https://github.com/joungminsung/OpenPhoneUse/releases/download/v1.0.0-beta.1/OpenPhoneUse-v1.0.0-beta.1.apk">下载 OpenPhoneUse-v1.0.0-beta.1.apk</a>。上面的按钮下载的是最新稳定版 0.0.10。<a href="#安装">有什么不同</a></sub></p>
 
-<p align="center"><sub>Android 11 及以上 · 无需电脑、root 或 ADB · <a href="#安装">安装方法</a> · <a href="https://joungminsung.github.io/OpenPhoneUse/">网站</a></sub></p>
+<p align="center"><sub>Android 11 及以上 · 免费，MIT 许可证 · <a href="#安装">安装方法</a> · <a href="https://joungminsung.github.io/OpenPhoneUse/">网站</a></sub></p>
 
 ## 说一次，就办完
 
@@ -52,7 +53,7 @@
   <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/app-chat-en-dark.webp"><img src="docs/media/readme/app-chat-en-light.webp" alt="聊天中已完成的任务：春日花束已下单，明天上午 11 点送达。" width="264"></picture>
 </p>
 
-<sub>这里和下一节的手机画面，都是在模拟器上截取的 1.0.0 真实界面（应用界面为英文和韩文）。花店是虚构的，回答来自演示用模型，因此不能说明真实模型的速度或能力。本页其他图片是插画。</sub>
+<sub>这里和下一节的手机画面，都是在模拟器上截取的 1.0.0 Beta 1 真实界面（应用界面只有英文和韩文，这里显示英文）。花店是虚构的，回答来自演示用模型，因此不能说明真实模型的速度或能力。本页其他图片是插画。</sub>
 
 ## 决定权始终在你
 
@@ -112,9 +113,9 @@ AI 仍然可能出错，任何检查都无法做到万无一失。在重要账�
 ## 安装
 
 <!-- RELEASE 1.0.0 -->
-目前下载到的是最新发布版 **0.0.10**。本页介绍的是尚未发布的 **1.0.0**。Skydive 从 1.0.0 开始提供，应用界面也会有变化。
+本页介绍的是 **1.0.0**。它的第一个测试版 **1.0.0 Beta 1** 已作为预发布版发布：[下载 OpenPhoneUse-v1.0.0-beta.1.apk](https://github.com/joungminsung/OpenPhoneUse/releases/download/v1.0.0-beta.1/OpenPhoneUse-v1.0.0-beta.1.apk)（[校验和](https://github.com/joungminsung/OpenPhoneUse/releases/download/v1.0.0-beta.1/OpenPhoneUse-v1.0.0-beta.1.apk.sha256)、[发布说明](https://github.com/joungminsung/OpenPhoneUse/releases/tag/v1.0.0-beta.1)）。它带有 Skydive 和新设计。这是测试版本，可能还有不完善的地方。
 
-如果想提前试用 1.0.0，[发布页面](https://github.com/joungminsung/OpenPhoneUse/releases)上有预发布版 **1.0.0-beta.1**。这是测试版本，可能还有不完善的地方。
+顶部按钮和二维码下载的是最新稳定版 **0.0.10**，界面不同，也没有 Skydive。
 
 <table>
 <tr>
@@ -132,26 +133,10 @@ AI 仍然可能出错，任何检查都无法做到万无一失。在重要账�
 <summary><b>开关是灰色的，或者出现了警告</b></summary>
 
 - **无障碍开关是灰色的。** 对于不是从 Play 商店安装的应用，Android 13 及以上版本经常会这样限制。前往 **设置 → 应用 → OpenPhoneUse → ⋮ → 允许受限制的设置**，然后重新开启。
-- **提示建议扫描应用，或已拦截有害应用。** Google Play 保护机制可能会显示这类提示。Google 没有说明原因，但 OpenPhoneUse 确实需要较高的权限。你可以用发布页的 `OpenPhoneUse.apk.sha256` 核对文件、阅读源代码，或[自行构建](CONTRIBUTING.md#set-up-your-machine)，再决定是否安装。如果继续，请选择仍要安装，并保持 Play 保护机制开启。
+- **提示建议扫描应用，或已拦截有害应用。** Google Play 保护机制可能会显示这类提示。Google 没有说明原因，但 OpenPhoneUse 确实需要较高的权限。你可以用与所下载 APK 同一发布中的 `.sha256` 文件（测试版为 `OpenPhoneUse-v1.0.0-beta.1.apk.sha256`）核对文件、阅读源代码，或[自行构建](CONTRIBUTING.md#set-up-your-machine)，再决定是否安装。如果继续，请选择仍要安装，并保持 Play 保护机制开启。
 - **提示应用未安装。** 如果装过旧的测试版，请先卸载。
 
 </details>
-
-## OpenPhoneUse、Click、ChatGPT dots 与 Pickle 对比
-
-OpenPhoneUse 和 Click 直接操作你手机上的应用。ChatGPT dots 和 Pickle 主要在云端工作。OpenPhoneUse 没有用于通话的电话号码，手机关机时也无法工作。
-
-<table>
-<tr><th></th><th nowrap>OpenPhoneUse</th><th nowrap>Click</th><th nowrap>ChatGPT dots</th><th nowrap>Pickle</th></tr>
-<tr><th align="left" nowrap>在哪里<br>工作</th><td nowrap><b>你手机上的应用</b></td><td nowrap>你手机上的应用，<br>以及打电话</td><td nowrap>专属的云端电脑；<br>经你允许也可<br>使用你的电脑</td><td nowrap>打电话，以及与<br>你的设备分开的<br>浏览器</td></tr>
-<tr><th align="left" nowrap>使用的 AI</th><td nowrap><b>由你选择</b></td><td nowrap>“最新 AI 模型”</td><td nowrap>OpenAI</td><td nowrap>未说明</td></tr>
-<tr><th align="left" nowrap>价格</th><td nowrap><b>应用免费，<br>AI 费用另付</b></td><td nowrap>免费，<br>有每日上限</td><td nowrap>包含在 Plus、Pro<br>和 Business 中</td><td nowrap>有用量上限<br>和付费方案</td></tr>
-<tr><th align="left" nowrap>获取方式</th><td nowrap><b>只有 APK，<br>不在 Google Play</b></td><td nowrap>Google Play</td><td nowrap>ChatGPT 应用<br>或网页版</td><td nowrap>App Store、<br>Google Play</td></tr>
-<tr><th align="left" nowrap>付款前<br>确认</th><td nowrap><b>识别出付款时<br>每次都确认</b></td><td nowrap>会确认</td><td nowrap>使用 ChatGPT<br>Wallet 购买时<br>会确认</td><td nowrap>会确认</td></tr>
-<tr><th align="left" nowrap>源代码</th><td nowrap><b>公开（MIT）</b></td><td nowrap>未说明</td><td nowrap>未说明</td><td nowrap>保险库代码<br>公开</td></tr>
-</table>
-
-<sub>由 OpenPhoneUse 开发者于 2026 年 12 月 17 日根据官方页面整理，没有实际测试其他产品。“未说明”表示在查看的页面上没有找到。来源：Click（<a href="https://clickapp.io/">官网</a>、<a href="https://play.google.com/store/apps/details?id=com.trymiller.mobile&hl=en">Google Play</a>）、ChatGPT dots（<a href="https://help.openai.com/en/articles/20001530-getting-started-with-your-dot">帮助</a>、<a href="https://openai.com/index/bringing-dots-to-more-people-in-chatgpt/">公告</a>）、Pickle（<a href="https://pickle.com/">官网</a>、<a href="https://pickle.com/privacy/isolation">隔离</a>、<a href="https://play.google.com/store/apps/details?id=com.pickle.client&hl=en">Google Play</a>）。另见<a href="docs/ARCHITECTURE.md#compared-with-other-ways-to-automate-android">与宏、ADB 和 root 工具的对比</a>。</sub>
 
 ## 常见问题
 
@@ -159,28 +144,31 @@ OpenPhoneUse 和 Click 直接操作你手机上的应用。ChatGPT dots 和 Pick
 OpenPhoneUse 是一款免费开源的 Android 应用，让 AI 智能体替你操作手机。你说出要做的事，它就会读屏幕、点按、输入、切换应用，把事情办完。
 
 ### 需要电脑、root、ADB 或 Shizuku 吗？
-不需要。OpenPhoneUse 只靠手机就能运行。开启一项 Android 无障碍权限，再连接 AI 即可。
+不需要。OpenPhoneUse 只靠手机就能运行。开启一项 Android 无障碍权限，再连接 AI 即可。[与宏、ADB 和 root 工具的区别](docs/ARCHITECTURE.md#compared-with-other-ways-to-automate-android)
 
 ### OpenPhoneUse 多少钱？
 应用免费。AI 费用付给你选择的提供商：用 ChatGPT 登录会消耗套餐用量，API 密钥则按用量计费。[模型与费用](docs/MODELS.md)
 
-### 所有应用都能用吗？
+### 它能操作哪些应用？
 几乎所有应用都可以，包括游戏和地图。部分银行、票务和支付应用禁止截屏，它不会操作这些应用，而会告诉你这一步需要自己完成。
 
 ### 让 AI 操作手机安全吗？
 它是在真实手机上操作的 AI，可能会出错。识别出付款或安全设置更改时，它会先问你；它从不代你输入密码；按下停止，它就会停。但它也可能漏掉有风险的步骤，所以在重要账号中请看着它操作。
 
-### 有 iPhone 版吗？能在 Play 商店下载吗？
+### OpenPhoneUse 有 iPhone 版吗？能在 Google Play 商店下载吗？
 都没有。OpenPhoneUse 支持 Android 11 及以上版本，需要从 GitHub 安装。
 
 <details>
 <summary><b>更多问题</b></summary>
 
-### 什么是 AI 手机智能体？
+### 什么是 AI 手机智能体（手机 AI 智能体）？
 AI 手机智能体是一种像人一样使用手机应用来完成任务的 AI。它看屏幕，决定点哪里、输入什么，检查结果，然后重复这个过程，直到任务完成。它也叫 mobile use 智能体或 phone use 智能体。
 
-### 有没有 Click 或 ChatGPT dots 的开源替代品？
-有。OpenPhoneUse 是开源应用，直接操作你 Android 手机上的应用，使用哪个 AI 也由你选择。不过它没有用于通话的电话号码，手机关机时也不会在云端继续工作。如果你需要这些功能，可以看看上面的其他产品。
+### 有没有能操作 Android 手机的开源 AI 智能体？
+有。OpenPhoneUse 是开源（MIT）的 Android 应用，直接操作你手机上的应用，使用哪个 AI 模型也由你选择。它在手机屏幕上工作，所以手机需要开着；它也没有自己的通话号码。
+
+### OpenPhoneUse 的 Skydive 是什么？
+Skydive 是 OpenPhoneUse 1.0.0 的可选功能，面向 ChatGPT 套餐包含 OpenAI Skydive 的用户。它可以悬浮在任何应用上方，你说话或打字，它一边实时看屏幕一边操作。它是非官方功能，随时可能无法使用。[使用 Skydive 前请先阅读](docs/SKYDIVE.md)
 
 ### 支持哪些 AI 模型？
 支持 ChatGPT、Claude、Gemini、Grok，以及 OpenRouter、Groq 等兼容 OpenAI API 的服务，也可以使用在手机上运行的模型服务器，例如 Ollama。模型必须支持工具调用。
@@ -188,8 +176,8 @@ AI 手机智能体是一种像人一样使用手机应用来完成任务的 AI�
 ### 它工作时我还能用手机吗？
 它在你眼前的屏幕上工作，不会藏在后台。使用分屏时，你可以在另一半屏幕使用其他应用，小窗口会显示它的进度。
 
-### 速度有多快？
-在我们的测试中，一半的任务在 42 秒内完成。这是 1.0.0 之前，于 2026 年 11 月 3 日在 Android 模拟器上运行一次 31 项任务的结果，得分为 94.5 分（满分 100 分）。[结果与方法](docs/BENCHMARK.md)
+### OpenPhoneUse 速度有多快？
+取决于任务、AI 模型和手机。每一步都要等模型回复，所以跨多个应用的任务比只改一个设置要慢。每次运行的日期、版本、设备和模型都写在[基准测试](docs/BENCHMARK.md)中（英文）。
 
 ### 支持哪些语言？
 应用菜单有英文和韩文。你可以用中文提出要求，智能体会按要求用你的语言回答。
@@ -204,4 +192,4 @@ OpenPhoneUse 使用 Kotlin 和 Jetpack Compose 编写。欢迎提交 Issue 和 P
 
 ## 许可证
 
-[MIT](LICENSE)。OpenPhoneUse 是独立项目，与 OpenAI、Anthropic、xAI、Google、Samsung 以及 Click 和 Pickle 的开发方没有关联，也未获得其认可。请使用自己的账号，并自行承担风险。
+[MIT](LICENSE)。OpenPhoneUse 是独立项目，与 OpenAI、Anthropic、xAI、Google、Samsung 没有关联，也未获得其认可。请使用自己的账号，并自行承担风险。

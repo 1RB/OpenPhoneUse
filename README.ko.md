@@ -9,11 +9,12 @@
   </picture>
 </p>
 
-<h1 align="center">OpenPhoneUse: 내 폰을 대신 조작하는 AI 에이전트</h1>
+<h1 align="center">OpenPhoneUse: 안드로이드용 오픈소스 AI 폰 에이전트</h1>
 
 <p align="center">
   <b>OpenPhoneUse는 AI가 안드로이드 폰을 대신 조작해 주는 무료 오픈소스 앱이에요.</b><br>
-  하고 싶은 일을 말하면 화면을 읽고, 누르고, 입력하고, 여러 앱을 오가며 끝까지 해내요.
+  하고 싶은 일을 말하면 화면을 읽고, 누르고, 입력하고, 여러 앱을 오가며 끝까지 해내요.<br>
+  이런 앱을 폰 유즈(phone use) 또는 모바일 유즈(mobile use) 에이전트라고도 해요. PC, 루트, ADB는 필요 없어요.
 </p>
 
 <p align="center">
@@ -21,9 +22,9 @@
 </p>
 
 <!-- RELEASE 1.0.0: 1.0.0을 공개하면 이 줄과 설치 섹션의 버전 문단을 지우세요. -->
-<p align="center"><sub>지금 받는 버전은 0.0.10이에요. 이 페이지는 곧 나올 1.0.0을 소개해요. <a href="#설치">무엇이 다른가요?</a></sub></p>
+<p align="center"><sub><b>1.0.0 베타 1이 나왔어요.</b> 사전 배포판이에요: <a href="https://github.com/joungminsung/OpenPhoneUse/releases/download/v1.0.0-beta.1/OpenPhoneUse-v1.0.0-beta.1.apk">OpenPhoneUse-v1.0.0-beta.1.apk 내려받기</a>. 위 버튼으로 받는 버전은 최신 정식 배포판인 0.0.10이에요. <a href="#설치">무엇이 다른가요?</a></sub></p>
 
-<p align="center"><sub>안드로이드 11 이상 · PC, 루트, ADB 필요 없음 · <a href="#설치">설치 방법</a> · <a href="https://joungminsung.github.io/OpenPhoneUse/">웹사이트</a></sub></p>
+<p align="center"><sub>안드로이드 11 이상 · 무료, MIT 라이선스 · <a href="#설치">설치 방법</a> · <a href="https://joungminsung.github.io/OpenPhoneUse/">웹사이트</a></sub></p>
 
 ## 한 번 말하면, 끝까지
 
@@ -52,7 +53,7 @@
   <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/app-chat-ko-dark.webp"><img src="docs/media/readme/app-chat-ko-light.webp" alt="채팅에서 끝난 작업: 봄 꽃다발을 주문했고 내일 오전 11시에 도착해요." width="264"></picture>
 </p>
 
-<sub>여기와 다음 섹션의 폰 화면은 에뮬레이터에서 찍은 1.0.0의 실제 화면이에요. 꽃집은 지어낸 곳이고 답은 시연용 모델이 했으니, 실제 모델의 속도나 실력을 보여 주는 영상은 아니에요. 이 페이지의 다른 그림은 일러스트예요.</sub>
+<sub>여기와 다음 섹션의 폰 화면은 에뮬레이터에서 찍은 1.0.0 베타 1의 실제 화면이에요. 꽃집은 지어낸 곳이고 답은 시연용 모델이 했으니, 실제 모델의 속도나 실력을 보여 주는 영상은 아니에요. 이 페이지의 다른 그림은 일러스트예요.</sub>
 
 ## 결정은 내가 해요
 
@@ -112,9 +113,9 @@ AI는 실수할 수 있고, 어떤 검사도 모든 것을 잡아내지는 못�
 ## 설치
 
 <!-- RELEASE 1.0.0 -->
-지금 받는 버전은 최신 배포판인 **0.0.10**이에요. 이 페이지는 아직 나오지 않은 **1.0.0**을 소개해요. Skydive는 1.0.0부터 쓸 수 있고, 앱 화면도 달라져요.
+이 페이지는 **1.0.0**을 소개해요. 첫 시험판인 **1.0.0 베타 1**이 사전 배포판으로 나왔어요: [OpenPhoneUse-v1.0.0-beta.1.apk 내려받기](https://github.com/joungminsung/OpenPhoneUse/releases/download/v1.0.0-beta.1/OpenPhoneUse-v1.0.0-beta.1.apk) ([체크섬](https://github.com/joungminsung/OpenPhoneUse/releases/download/v1.0.0-beta.1/OpenPhoneUse-v1.0.0-beta.1.apk.sha256), [릴리스 노트](https://github.com/joungminsung/OpenPhoneUse/releases/tag/v1.0.0-beta.1)). Skydive와 새 디자인이 들어 있어요. 시험용 버전이라 다듬어지지 않은 부분이 있을 수 있어요.
 
-1.0.0을 먼저 써 보고 싶다면 [릴리스 페이지](https://github.com/joungminsung/OpenPhoneUse/releases)에 사전 배포판 **1.0.0-beta.1**이 있어요. 시험용 버전이라 다듬어지지 않은 부분이 있을 수 있어요.
+위쪽 버튼과 QR 코드로 받는 버전은 최신 정식 배포판인 **0.0.10**이에요. 화면이 다르고 Skydive가 없어요.
 
 <table>
 <tr>
@@ -132,26 +133,10 @@ AI는 실수할 수 있고, 어떤 검사도 모든 것을 잡아내지는 못�
 <summary><b>스위치가 회색이거나 경고가 뜨나요?</b></summary>
 
 - **접근성 스위치가 회색이에요.** 안드로이드 13 이상은 플레이 스토어 밖에서 설치한 앱의 이 스위치를 막아 두는 경우가 많아요. **설정 → 애플리케이션 → OpenPhoneUse → ⋮ → 제한된 설정 허용**을 누른 다음 다시 켜세요.
-- **"앱 검사 권장됨"이나 "유해한 앱 차단됨"이 떠요.** Google Play 프로텍트가 띄울 수 있는 경고예요. 구글이 이유를 알려 주지는 않지만, OpenPhoneUse가 강한 권한을 요청하는 것은 사실이에요. 배포판의 `OpenPhoneUse.apk.sha256`과 파일을 비교하거나, 소스를 읽거나, [직접 빌드](CONTRIBUTING.md#set-up-your-machine)해 보고 판단하세요. 계속하려면 "무시하고 설치하기"를 누르고, Play 프로텍트는 켜 두세요.
+- **"앱 검사 권장됨"이나 "유해한 앱 차단됨"이 떠요.** Google Play 프로텍트가 띄울 수 있는 경고예요. 구글이 이유를 알려 주지는 않지만, OpenPhoneUse가 강한 권한을 요청하는 것은 사실이에요. 받은 APK와 같은 릴리스에 있는 `.sha256` 파일(베타라면 `OpenPhoneUse-v1.0.0-beta.1.apk.sha256`)과 파일을 비교하거나, 소스를 읽거나, [직접 빌드](CONTRIBUTING.md#set-up-your-machine)해 보고 판단하세요. 계속하려면 "무시하고 설치하기"를 누르고, Play 프로텍트는 켜 두세요.
 - **"앱이 설치되지 않았습니다"가 떠요.** 예전 테스트 빌드가 있으면 먼저 지우세요.
 
 </details>
-
-## OpenPhoneUse, 클릭, ChatGPT dots, 피클 비교
-
-OpenPhoneUse와 클릭(Click)은 내 폰에 있는 앱을 직접 조작해요. ChatGPT dots와 피클(Pickle)은 주로 클라우드에서 일해요. OpenPhoneUse에는 통화용 전화번호가 없고, 폰이 꺼져 있으면 일할 수 없어요.
-
-<table>
-<tr><th></th><th nowrap>OpenPhoneUse</th><th nowrap>클릭</th><th nowrap>ChatGPT dots</th><th nowrap>피클</th></tr>
-<tr><th align="left" nowrap>일하는 곳</th><td nowrap><b>내 폰의 앱</b></td><td nowrap>내 폰의 앱,<br>전화 통화</td><td nowrap>전용 클라우드<br>컴퓨터. 허용하면<br>내 컴퓨터도</td><td nowrap>전화 통화,<br>내 기기와 분리된<br>브라우저</td></tr>
-<tr><th align="left" nowrap>쓰는 AI</th><td nowrap><b>내가 선택</b></td><td nowrap>"최신 AI 모델"</td><td nowrap>OpenAI</td><td nowrap>안내 없음</td></tr>
-<tr><th align="left" nowrap>비용</th><td nowrap><b>앱은 무료,<br>AI 사용료 별도</b></td><td nowrap>무료, 일일 한도<br>있음</td><td nowrap>Plus, Pro,<br>Business에 포함</td><td nowrap>사용량 한도와<br>요금제 있음</td></tr>
-<tr><th align="left" nowrap>받는 곳</th><td nowrap><b>APK만. 구글<br>플레이에 없음</b></td><td nowrap>구글 플레이</td><td nowrap>ChatGPT 앱,<br>웹</td><td nowrap>앱스토어,<br>구글 플레이</td></tr>
-<tr><th align="left" nowrap>결제 전<br>확인</th><td nowrap><b>결제로 알아보면<br>항상</b></td><td nowrap>확인함</td><td nowrap>ChatGPT Wallet<br>결제는 확인함</td><td nowrap>확인함</td></tr>
-<tr><th align="left" nowrap>소스 코드</th><td nowrap><b>공개(MIT)</b></td><td nowrap>안내 없음</td><td nowrap>안내 없음</td><td nowrap>금고 코드는<br>공개</td></tr>
-</table>
-
-<sub>OpenPhoneUse 개발자가 2026년 12월 17일에 공식 페이지를 보고 정리했고, 다른 제품을 직접 시험하지는 않았어요. "안내 없음"은 확인한 페이지에서 찾지 못했다는 뜻이에요. 출처: 클릭(<a href="https://clickapp.io/">홈페이지</a>, <a href="https://play.google.com/store/apps/details?id=com.trymiller.mobile&hl=ko">구글 플레이</a>), ChatGPT dots(<a href="https://help.openai.com/en/articles/20001530-getting-started-with-your-dot">도움말</a>, <a href="https://openai.com/index/bringing-dots-to-more-people-in-chatgpt/">발표</a>), 피클(<a href="https://pickle.com/">홈페이지</a>, <a href="https://pickle.com/privacy/isolation">격리</a>, <a href="https://play.google.com/store/apps/details?id=com.pickle.client&hl=ko">구글 플레이</a>). <a href="docs/ARCHITECTURE.md#compared-with-other-ways-to-automate-android">매크로, ADB, 루트 방식과의 비교</a>도 있어요.</sub>
 
 ## 자주 묻는 질문
 
@@ -159,18 +144,18 @@ OpenPhoneUse와 클릭(Click)은 내 폰에 있는 앱을 직접 조작해요. C
 OpenPhoneUse는 AI 에이전트가 안드로이드 폰을 대신 조작하는 무료 오픈소스 앱이에요. 할 일을 말하면 화면을 읽고, 누르고, 입력하고, 앱을 오가며 끝내요.
 
 ### PC, 루트, ADB, Shizuku가 필요한가요?
-아니요. OpenPhoneUse는 폰 하나로 동작해요. 안드로이드 접근성 권한 하나를 켜고 AI를 연결하면 돼요.
+아니요. OpenPhoneUse는 폰 하나로 동작해요. 안드로이드 접근성 권한 하나를 켜고 AI를 연결하면 돼요. [매크로, ADB, 루트 방식과의 차이](docs/ARCHITECTURE.md#compared-with-other-ways-to-automate-android)
 
 ### OpenPhoneUse는 얼마인가요?
 앱은 무료예요. AI 사용료는 내가 고른 제공자에게 내요. ChatGPT로 로그인하면 쓰고 있는 요금제의 사용량을 쓰고, API 키는 쓴 만큼 청구돼요. [모델과 비용](docs/MODELS.md)
 
-### 모든 앱에서 되나요?
+### 어떤 앱에서 쓸 수 있나요?
 게임과 지도를 포함해 거의 모든 앱에서 돼요. 일부 은행, 예매, 결제 앱처럼 화면 캡처를 막는 앱은 조작하지 않고, 그 부분은 직접 해 달라고 알려 줘요.
 
 ### AI에게 폰을 맡겨도 안전한가요?
 실제 폰을 움직이는 AI라서 실수할 수 있어요. 결제나 보안 설정 변경이라고 알아보면 먼저 물어보고, 비밀번호는 대신 입력하지 않고, 중단을 누르면 멈춰요. 그래도 위험한 단계를 알아보지 못할 수 있으니 중요한 계정에서는 지켜봐 주세요.
 
-### 아이폰이나 플레이 스토어에도 있나요?
+### OpenPhoneUse는 아이폰이나 구글 플레이 스토어에도 있나요?
 둘 다 없어요. OpenPhoneUse는 안드로이드 11 이상에서 쓸 수 있고, GitHub에서 받아 설치해요.
 
 <details>
@@ -179,8 +164,11 @@ OpenPhoneUse는 AI 에이전트가 안드로이드 폰을 대신 조작하는 �
 ### AI 폰 에이전트가 뭔가요?
 AI 폰 에이전트는 사람처럼 스마트폰 앱을 써서 일을 끝내는 AI예요. 화면을 보고, 무엇을 누르거나 입력할지 정하고, 결과를 확인하는 과정을 일이 끝날 때까지 되풀이해요. 모바일 유즈(mobile use) 에이전트나 폰 유즈(phone use) 에이전트라고도 해요.
 
-### 클릭이나 ChatGPT dots를 대신할 오픈소스 앱이 있나요?
-네. OpenPhoneUse는 내 안드로이드 폰의 앱을 직접 조작하는 오픈소스 앱이고, 어떤 AI를 쓸지도 고를 수 있어요. 다만 통화용 전화번호가 없고, 폰이 꺼진 동안 클라우드에서 일하지도 않아요. 그런 기능이 필요하면 위의 다른 제품을 살펴보세요.
+### 내 안드로이드 폰을 조작하는 오픈소스 AI 에이전트가 있나요?
+네. OpenPhoneUse는 내 폰에 있는 앱을 직접 조작하는 오픈소스(MIT) 안드로이드 앱이고, 어떤 AI 모델을 쓸지 고를 수 있어요. 폰 화면에서 일하기 때문에 폰이 켜져 있어야 하고, 통화용 전화번호는 따로 없어요.
+
+### OpenPhoneUse의 Skydive는 뭔가요?
+Skydive는 ChatGPT 요금제에 OpenAI Skydive가 포함된 사람을 위한 OpenPhoneUse 1.0.0의 선택 기능이에요. 어떤 앱 위에든 띄워 두고 말하거나 입력하면, 화면을 실시간으로 보면서 일해요. 비공식 기능이라 언제든 작동하지 않을 수 있어요. [Skydive를 쓰기 전에 읽어 주세요](docs/SKYDIVE.md)
 
 ### 어떤 AI 모델을 쓸 수 있나요?
 ChatGPT, Claude, Gemini, Grok과 OpenRouter, Groq 같은 OpenAI 호환 서비스를 쓸 수 있어요. Ollama처럼 폰에서 실행하는 모델 서버도 돼요. 도구 호출을 지원하는 모델이어야 해요.
@@ -188,8 +176,8 @@ ChatGPT, Claude, Gemini, Grok과 OpenRouter, Groq 같은 OpenAI 호환 서비스
 ### 작업하는 동안 폰을 쓸 수 있나요?
 OpenPhoneUse는 뒤에 숨어서가 아니라 눈앞의 화면에서 일해요. 분할 화면에서는 나머지 절반에서 다른 앱을 쓸 수 있고, 작은 창에 진행 상황이 보여요.
 
-### 얼마나 빠른가요?
-시험한 과제의 절반은 42초 안에 끝났어요. 1.0.0 이전인 2026년 11월 3일에 안드로이드 에뮬레이터에서 31개 과제를 한 번 돌린 결과이고, 점수는 100점 만점에 94.5점이에요. [결과와 방법](docs/BENCHMARK.md)
+### OpenPhoneUse는 얼마나 빠른가요?
+일, AI 모델, 폰에 따라 달라요. 단계마다 모델의 답을 기다리기 때문에, 여러 앱을 오가는 일은 설정 하나를 바꾸는 일보다 오래 걸려요. 실행마다 날짜, 빌드, 기기, 모델을 밝힌 시험 결과는 [벤치마크](docs/BENCHMARK.md)에 있어요(영어).
 
 ### 어떤 언어를 지원하나요?
 앱 메뉴는 한국어와 영어로 나와요. 요청은 편한 언어로 해도 되고, 에이전트는 그 언어로 답하게 되어 있어요.
@@ -204,4 +192,4 @@ OpenPhoneUse는 Kotlin과 Jetpack Compose로 만들었어요. 이슈와 풀 리�
 
 ## 라이선스
 
-[MIT](LICENSE). OpenPhoneUse는 독립 프로젝트예요. OpenAI, Anthropic, xAI, Google, Samsung, 클릭과 피클의 개발사와 제휴하거나 보증받지 않았어요. 본인 계정으로, 본인 책임 아래 써 주세요.
+[MIT](LICENSE). OpenPhoneUse는 독립 프로젝트예요. OpenAI, Anthropic, xAI, Google, Samsung과 제휴하거나 보증받지 않았어요. 본인 계정으로, 본인 책임 아래 써 주세요.

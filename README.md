@@ -9,11 +9,12 @@
   </picture>
 </p>
 
-<h1 align="center">OpenPhoneUse: the AI agent that uses your Android phone for you</h1>
+<h1 align="center">OpenPhoneUse: an open-source AI phone agent for Android</h1>
 
 <p align="center">
-  <b>OpenPhoneUse is a free, open-source Android app that lets AI control your phone.</b><br>
-  Say what you want in plain words. It reads the screen, taps, types and moves between your apps until it is done.
+  <b>OpenPhoneUse is a free, open-source Android app that lets an AI agent use your phone for you.</b><br>
+  Say what you want in plain words. It reads the screen, taps, types and moves between your apps until it is done.<br>
+  This is often called a phone use or mobile use agent. No PC, root or ADB.
 </p>
 
 <p align="center">
@@ -21,9 +22,9 @@
 </p>
 
 <!-- RELEASE 1.0.0: delete this line and the version paragraph in Install once 1.0.0 is published. -->
-<p align="center"><sub>The download is version 0.0.10 for now. This page describes 1.0.0, which is coming next. <a href="#install">What is different</a></sub></p>
+<p align="center"><sub><b>1.0.0 Beta 1 is out</b> as a pre-release: <a href="https://github.com/joungminsung/OpenPhoneUse/releases/download/v1.0.0-beta.1/OpenPhoneUse-v1.0.0-beta.1.apk">download OpenPhoneUse-v1.0.0-beta.1.apk</a>. The button above gives 0.0.10, the latest stable release. <a href="#install">What is different</a></sub></p>
 
-<p align="center"><sub>Android 11 or newer · No PC, root or ADB · <a href="#install">How to install</a> · <a href="https://joungminsung.github.io/OpenPhoneUse/">Website</a></sub></p>
+<p align="center"><sub>Android 11 or newer · Free and MIT-licensed · <a href="#install">How to install</a> · <a href="https://joungminsung.github.io/OpenPhoneUse/">Website</a></sub></p>
 
 ## Say it once. It gets done.
 
@@ -52,7 +53,7 @@ Asked to order flowers for Mom, it opens the shop, stops to ask before paying, t
   <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/app-chat-en-dark.webp"><img src="docs/media/readme/app-chat-en-light.webp" alt="The finished task in the chat: the spring bouquet is ordered and arrives tomorrow at 11 AM." width="264"></picture>
 </p>
 
-<sub>The phones here and in the next section show real screens of 1.0.0 on an emulator. The shop is made up and a stand-in model gives the answers, so the recording does not show how fast or how well a real model works. The other pictures on this page are drawings.</sub>
+<sub>The phones here and in the next section show real screens of 1.0.0 Beta 1 on an emulator. The shop is made up and a stand-in model gives the answers, so the recording does not show how fast or how well a real model works. The other pictures on this page are drawings.</sub>
 
 ## You stay in control
 
@@ -112,9 +113,9 @@ It is optional, and nothing connects until you sign in and give it an instructio
 ## Install
 
 <!-- RELEASE 1.0.0 -->
-The download is version **0.0.10**, the latest release. This page describes **1.0.0**, which is not out yet. Skydive arrives with 1.0.0, and the app will look different.
+This page describes **1.0.0**. Its first test version, **1.0.0 Beta 1**, is out as a pre-release: [download OpenPhoneUse-v1.0.0-beta.1.apk](https://github.com/joungminsung/OpenPhoneUse/releases/download/v1.0.0-beta.1/OpenPhoneUse-v1.0.0-beta.1.apk) ([checksum](https://github.com/joungminsung/OpenPhoneUse/releases/download/v1.0.0-beta.1/OpenPhoneUse-v1.0.0-beta.1.apk.sha256), [release notes](https://github.com/joungminsung/OpenPhoneUse/releases/tag/v1.0.0-beta.1)). It brings Skydive and the new design. It is a test version, so expect rough edges.
 
-To try 1.0.0 early, **1.0.0-beta.1** is on the [Releases page](https://github.com/joungminsung/OpenPhoneUse/releases) as a pre-release. It is a test version, so expect rough edges.
+The QR code and the button at the top give **0.0.10**, the latest stable release, which looks different and has no Skydive.
 
 <table>
 <tr>
@@ -132,26 +133,10 @@ To try 1.0.0 early, **1.0.0-beta.1** is on the [Releases page](https://github.co
 <summary><b>The switch is grey, or Android shows a warning</b></summary>
 
 - **The accessibility switch is grey.** Android 13 and newer often block it for apps installed outside the Play Store. Go to **Settings → Apps → OpenPhoneUse → ⋮ → Allow restricted settings**, then turn it on again.
-- **"App scan recommended" or "Harmful app blocked".** Google Play Protect may show these. Google does not say why, but OpenPhoneUse does ask for strong access. Decide for yourself: compare the file with `OpenPhoneUse.apk.sha256` in the release, read the source, or [build it yourself](CONTRIBUTING.md#set-up-your-machine). If you go ahead, choose to install anyway and leave Play Protect on.
+- **"App scan recommended" or "Harmful app blocked".** Google Play Protect may show these. Google does not say why, but OpenPhoneUse does ask for strong access. Decide for yourself: compare the file with the matching `.sha256` file in the same release (for the beta, `OpenPhoneUse-v1.0.0-beta.1.apk.sha256`), read the source, or [build it yourself](CONTRIBUTING.md#set-up-your-machine). If you go ahead, choose to install anyway and leave Play Protect on.
 - **"App not installed".** Uninstall any earlier test build first.
 
 </details>
-
-## OpenPhoneUse, Click, ChatGPT dots and Pickle compared
-
-OpenPhoneUse and Click operate the apps on your own phone. ChatGPT dots and Pickle mainly work from the cloud. OpenPhoneUse does not make calls with a number of its own, and it cannot work while your phone is off.
-
-<table>
-<tr><th></th><th nowrap>OpenPhoneUse</th><th nowrap>Click</th><th nowrap>ChatGPT dots</th><th nowrap>Pickle</th></tr>
-<tr><th align="left" nowrap>Works on</th><td nowrap><b>Your phone's<br>own apps</b></td><td nowrap>Your phone's own<br>apps, plus calls</td><td nowrap>Its own cloud<br>computer; yours<br>if you allow it</td><td nowrap>Calls, and a<br>browser apart<br>from your device</td></tr>
-<tr><th align="left" nowrap>Which AI</th><td nowrap><b>You choose</b></td><td nowrap>"Latest AI<br>models"</td><td nowrap>OpenAI</td><td nowrap>Not stated</td></tr>
-<tr><th align="left" nowrap>Price</th><td nowrap><b>App is free,<br>AI costs extra</b></td><td nowrap>Free, with a<br>daily limit</td><td nowrap>Included in Plus,<br>Pro and Business</td><td nowrap>Usage limits<br>and plans</td></tr>
-<tr><th align="left" nowrap>Get it</th><td nowrap><b>APK only, not<br>on Google Play</b></td><td nowrap>Google Play</td><td nowrap>ChatGPT app<br>or web</td><td nowrap>App Store,<br>Google Play</td></tr>
-<tr><th align="left" nowrap>Asks before<br>paying</th><td nowrap><b>Yes, when it<br>recognises one</b></td><td nowrap>Yes</td><td nowrap>Yes, for ChatGPT<br>Wallet</td><td nowrap>Yes</td></tr>
-<tr><th align="left" nowrap>Source code</th><td nowrap><b>Open (MIT)</b></td><td nowrap>Not stated</td><td nowrap>Not stated</td><td nowrap>Vault code<br>is public</td></tr>
-</table>
-
-<sub>Written by the OpenPhoneUse developer from official pages on December 17, 2026, without testing the other products. "Not stated" means we did not find it on those pages. Sources: Click (<a href="https://clickapp.io/">site</a>, <a href="https://play.google.com/store/apps/details?id=com.trymiller.mobile&hl=en">Google Play</a>), ChatGPT dots (<a href="https://help.openai.com/en/articles/20001530-getting-started-with-your-dot">help</a>, <a href="https://openai.com/index/bringing-dots-to-more-people-in-chatgpt/">announcement</a>), Pickle (<a href="https://pickle.com/">site</a>, <a href="https://pickle.com/privacy/isolation">isolation</a>, <a href="https://play.google.com/store/apps/details?id=com.pickle.client&hl=en">Google Play</a>). See also <a href="docs/ARCHITECTURE.md#compared-with-other-ways-to-automate-android">macros, ADB and root tools</a>.</sub>
 
 ## FAQ
 
@@ -159,18 +144,18 @@ OpenPhoneUse and Click operate the apps on your own phone. ChatGPT dots and Pick
 OpenPhoneUse is a free, open-source Android app that lets an AI agent operate your phone. You describe a task in plain words, and it reads the screen, taps, types and switches apps to finish it.
 
 ### Do I need a PC, root, ADB or Shizuku?
-No. OpenPhoneUse runs on the phone by itself. You turn on one Android accessibility permission and connect an AI.
+No. OpenPhoneUse runs on the phone by itself. You turn on one Android accessibility permission and connect an AI. [How it differs from macros, ADB and root tools](docs/ARCHITECTURE.md#compared-with-other-ways-to-automate-android)
 
 ### How much does OpenPhoneUse cost?
 The app is free. The AI is paid to the provider you choose: a ChatGPT sign-in uses your plan's usage, and an API key is billed for what you use. [Models and cost](docs/MODELS.md)
 
-### Does it work with every app?
+### Which apps can it use?
 Almost every app, including games and maps. It does not operate apps that block screen capture, such as some banking, ticketing and payment apps. It tells you to do that part yourself.
 
 ### Is it safe to let AI control my phone?
 It is an AI acting on your real phone, and it can make mistakes. It asks before the payments and security changes it recognises, never types your passwords, and stops when you press Stop. It can miss a risky step, so watch it in accounts that matter.
 
-### Is it on iPhone or the Play Store?
+### Is OpenPhoneUse on iPhone or the Google Play Store?
 Neither. OpenPhoneUse is for Android 11 and newer, and you install it from GitHub.
 
 <details>
@@ -179,8 +164,11 @@ Neither. OpenPhoneUse is for Android 11 and newer, and you install it from GitHu
 ### What is an AI phone agent?
 An AI phone agent is an AI that completes tasks on a smartphone by using its apps the way a person does. It looks at the screen, decides what to tap or type, checks the result and repeats until the task is done. It is also called a mobile use agent or phone use agent.
 
-### Is there an open-source alternative to Click or ChatGPT dots?
-Yes. OpenPhoneUse is an open-source app that operates the apps on your Android phone, and you choose the AI it runs on. It has no phone number for calls, and it does not work in the cloud while your phone is off. If you need those, look at the other products above.
+### Is there an open-source AI agent that can use my Android phone?
+Yes. OpenPhoneUse is an open-source (MIT) Android app that operates the apps on your own phone, and you choose the AI model it runs on. It works on the phone's screen, so the phone has to be on, and it has no phone number of its own for calls.
+
+### What is Skydive in OpenPhoneUse?
+Skydive is an optional mode in OpenPhoneUse 1.0.0 for people whose ChatGPT plan includes OpenAI Skydive. It floats over any app, and you talk or type while it watches the screen live and works. It is unofficial and could stop working at any time. [Read this before you use Skydive](docs/SKYDIVE.md)
 
 ### Which AI models does it work with?
 ChatGPT, Claude, Gemini, Grok and services compatible with OpenAI's API, such as OpenRouter and Groq. It can also use a model server running on the phone, such as Ollama. The model must support tool calling.
@@ -188,8 +176,8 @@ ChatGPT, Claude, Gemini, Grok and services compatible with OpenAI's API, such as
 ### Can I use my phone while it works?
 It works on the screen in front of you, not hidden in the background. With split screen, you can use another app in the other half while a small window shows its progress.
 
-### How fast is it?
-Half of the tasks in our test finished within 42 seconds. That was one run of 31 tasks on an Android emulator on November 3, 2026, before 1.0.0, and it scored 94.5 out of 100. [Results and method](docs/BENCHMARK.md)
+### How fast is OpenPhoneUse?
+It depends on the task, the AI model and the phone. Each step waits for the model, so a task that moves through several apps takes longer than changing one setting. Our test results, with the date, build, device and model of each run, are in the [benchmark](docs/BENCHMARK.md).
 
 ### Which languages does it support?
 The app's menus are in English and Korean. You can ask in your own language, and the agent is told to answer in it.
@@ -204,4 +192,4 @@ OpenPhoneUse is written in Kotlin with Jetpack Compose. Issues and pull requests
 
 ## License
 
-[MIT](LICENSE). OpenPhoneUse is an independent project, not affiliated with or endorsed by OpenAI, Anthropic, xAI, Google, Samsung, or the makers of Click and Pickle. Use it with your own accounts and at your own risk.
+[MIT](LICENSE). OpenPhoneUse is an independent project, not affiliated with or endorsed by OpenAI, Anthropic, xAI, Google or Samsung. Use it with your own accounts and at your own risk.
