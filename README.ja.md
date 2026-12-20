@@ -9,11 +9,12 @@
   </picture>
 </p>
 
-<h1 align="center">OpenPhoneUse：スマホを代わりに操作する AI エージェント</h1>
+<h1 align="center">OpenPhoneUse：Android 向けオープンソースのスマホ AI エージェント</h1>
 
 <p align="center">
   <b>OpenPhoneUse は、AI が Android スマホを代わりに操作してくれる、無料のオープンソースアプリです。</b><br>
-  やりたいことを普段の言葉で伝えるだけ。画面を読み、タップや入力をして、アプリを行き来しながら最後までやり遂げます。
+  やりたいことを普段の言葉で伝えるだけ。画面を読み、タップや入力をして、アプリを行き来しながら最後までやり遂げます。<br>
+  こうしたアプリは phone use（フォンユース）や mobile use（モバイルユース）エージェントとも呼ばれます。PC、root、ADB は不要です。
 </p>
 
 <p align="center">
@@ -21,9 +22,9 @@
 </p>
 
 <!-- RELEASE 1.0.0: 1.0.0 を公開したら、この行とインストールのバージョンの段落を削除してください。 -->
-<p align="center"><sub>今ダウンロードできるのは 0.0.10 です。このページでは、次に公開する 1.0.0 を紹介しています。<a href="#インストール">違いを見る</a></sub></p>
+<p align="center"><sub><b>1.0.0 Beta 1 を公開しました</b>（プレリリース）：<a href="https://github.com/joungminsung/OpenPhoneUse/releases/download/v1.0.0-beta.1/OpenPhoneUse-v1.0.0-beta.1.apk">OpenPhoneUse-v1.0.0-beta.1.apk をダウンロード</a>。上のボタンで入手できるのは、最新の安定版 0.0.10 です。<a href="#インストール">違いを見る</a></sub></p>
 
-<p align="center"><sub>Android 11 以上 · PC、root、ADB は不要 · <a href="#インストール">インストール方法</a> · <a href="https://joungminsung.github.io/OpenPhoneUse/">ウェブサイト</a></sub></p>
+<p align="center"><sub>Android 11 以上 · 無料、MIT ライセンス · <a href="#インストール">インストール方法</a> · <a href="https://joungminsung.github.io/OpenPhoneUse/">ウェブサイト</a></sub></p>
 
 ## 一度頼めば、最後まで
 
@@ -52,7 +53,7 @@
   <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/app-chat-en-dark.webp"><img src="docs/media/readme/app-chat-en-light.webp" alt="チャットで完了したタスク：春の花束を注文し、明日の午前 11 時に届く。" width="264"></picture>
 </p>
 
-<sub>ここと次のセクションのスマホ画面は、エミュレーターで撮影した 1.0.0 の実際の画面です（アプリの表示は英語と韓国語）。花屋は架空で、答えているのはデモ用のモデルなので、実際のモデルの速さや性能を示すものではありません。このページのほかの絵はイラストです。</sub>
+<sub>ここと次のセクションのスマホ画面は、エミュレーターで撮影した 1.0.0 Beta 1 の実際の画面です（アプリの表示は英語と韓国語のため、ここでは英語表示）。花屋は架空で、答えているのはデモ用のモデルなので、実際のモデルの速さや性能を示すものではありません。このページのほかの絵はイラストです。</sub>
 
 ## 決めるのは、いつもあなた
 
@@ -112,9 +113,9 @@ AI は間違えることがあり、どんなチェックもすべては防げ�
 ## インストール
 
 <!-- RELEASE 1.0.0 -->
-今ダウンロードできるのは、最新リリースの **0.0.10** です。このページは、まだ公開していない **1.0.0** を紹介しています。Skydive は 1.0.0 から使え、アプリの画面も変わります。
+このページは **1.0.0** を紹介しています。最初のテスト版 **1.0.0 Beta 1** をプレリリースとして公開しました：[OpenPhoneUse-v1.0.0-beta.1.apk をダウンロード](https://github.com/joungminsung/OpenPhoneUse/releases/download/v1.0.0-beta.1/OpenPhoneUse-v1.0.0-beta.1.apk)（[チェックサム](https://github.com/joungminsung/OpenPhoneUse/releases/download/v1.0.0-beta.1/OpenPhoneUse-v1.0.0-beta.1.apk.sha256)、[リリースノート](https://github.com/joungminsung/OpenPhoneUse/releases/tag/v1.0.0-beta.1)）。Skydive と新しいデザインが入っています。テスト版なので、粗いところがあるかもしれません。
 
-1.0.0 を先に試したい方は、[リリースページ](https://github.com/joungminsung/openphoneuse/releases)にプレリリース版の **1.0.0-beta.1** があります。テスト版なので、粗いところがあるかもしれません。
+上のボタンと QR コードで入手できるのは、最新の安定版 **0.0.10** です。画面が異なり、Skydive はありません。
 
 <table>
 <tr>
@@ -132,26 +133,10 @@ AI は間違えることがあり、どんなチェックもすべては防げ�
 <summary><b>スイッチがグレーのとき、警告が出たとき</b></summary>
 
 - **ユーザー補助のスイッチがグレーになっている。** Android 13 以降では、Play ストア以外から入れたアプリでよく起こります。**設定 → アプリ → OpenPhoneUse → ⋮ → 制限付き設定を許可** を選んでから、もう一度オンにしてください。
-- **アプリのスキャンを勧める表示や、有害なアプリをブロックしたという警告が出る。** Google Play プロテクトが表示することがあります。Google は理由を示しませんが、OpenPhoneUse が強い権限を求めるのは事実です。リリースの `OpenPhoneUse.apk.sha256` とファイルを照合する、ソースを読む、[自分でビルドする](CONTRIBUTING.md#set-up-your-machine)といった方法で確かめ、ご自身で判断してください。続ける場合はそのままインストールする項目を選び、Play プロテクトはオンのままにしてください。
+- **アプリのスキャンを勧める表示や、有害なアプリをブロックしたという警告が出る。** Google Play プロテクトが表示することがあります。Google は理由を示しませんが、OpenPhoneUse が強い権限を求めるのは事実です。ダウンロードした APK と同じリリースにある `.sha256` ファイル（ベータ版なら `OpenPhoneUse-v1.0.0-beta.1.apk.sha256`）とファイルを照合する、ソースを読む、[自分でビルドする](CONTRIBUTING.md#set-up-your-machine)といった方法で確かめ、ご自身で判断してください。続ける場合はそのままインストールする項目を選び、Play プロテクトはオンのままにしてください。
 - **アプリがインストールされなかったと表示される。** 以前のテストビルドがあれば、先に削除してください。
 
 </details>
-
-## OpenPhoneUse、Click、ChatGPT dots、Pickle の比較
-
-OpenPhoneUse と Click は、あなたのスマホにあるアプリを直接操作します。ChatGPT dots と Pickle は、主にクラウドで作業します。OpenPhoneUse には通話用の電話番号がなく、スマホの電源が切れている間は作業できません。
-
-<table>
-<tr><th></th><th nowrap>OpenPhoneUse</th><th nowrap>Click</th><th nowrap>ChatGPT dots</th><th nowrap>Pickle</th></tr>
-<tr><th align="left" nowrap>作業する<br>場所</th><td nowrap><b>スマホのアプリ</b></td><td nowrap>スマホのアプリ、<br>電話</td><td nowrap>専用のクラウド<br>コンピューター。<br>許可すれば自分の<br>パソコンも</td><td nowrap>電話、自分の<br>端末とは別の<br>ブラウザー</td></tr>
-<tr><th align="left" nowrap>使う AI</th><td nowrap><b>自分で選ぶ</b></td><td nowrap>「最新の<br>AI モデル」</td><td nowrap>OpenAI</td><td nowrap>記載なし</td></tr>
-<tr><th align="left" nowrap>料金</th><td nowrap><b>アプリは無料、<br>AI の利用料は別</b></td><td nowrap>無料、<br>1 日の上限あり</td><td nowrap>Plus、Pro、<br>Business に<br>含まれる</td><td nowrap>利用上限と<br>プランあり</td></tr>
-<tr><th align="left" nowrap>入手先</th><td nowrap><b>APK のみ。<br>Google Play には<br>なし</b></td><td nowrap>Google Play</td><td nowrap>ChatGPT の<br>アプリ、ウェブ</td><td nowrap>App Store、<br>Google Play</td></tr>
-<tr><th align="left" nowrap>支払い前<br>の確認</th><td nowrap><b>支払いと認識<br>すれば必ず</b></td><td nowrap>確認する</td><td nowrap>ChatGPT Wallet<br>での購入は<br>確認する</td><td nowrap>確認する</td></tr>
-<tr><th align="left" nowrap>ソース<br>コード</th><td nowrap><b>公開（MIT）</b></td><td nowrap>記載なし</td><td nowrap>記載なし</td><td nowrap>保管庫の<br>コードは公開</td></tr>
-</table>
-
-<sub>OpenPhoneUse の開発者が 2026 年 12 月 17 日に公式ページを見てまとめたもので、ほかの製品を実際に試してはいません。「記載なし」は、確認したページに見当たらなかったという意味です。出典：Click（<a href="https://clickapp.io/">サイト</a>、<a href="https://play.google.com/store/apps/details?id=com.trymiller.mobile&hl=en">Google Play</a>）、ChatGPT dots（<a href="https://help.openai.com/en/articles/20001530-getting-started-with-your-dot">ヘルプ</a>、<a href="https://openai.com/index/bringing-dots-to-more-people-in-chatgpt/">発表</a>）、Pickle（<a href="https://pickle.com/">サイト</a>、<a href="https://pickle.com/privacy/isolation">隔離</a>、<a href="https://play.google.com/store/apps/details?id=com.pickle.client&hl=en">Google Play</a>）。<a href="docs/ARCHITECTURE.md#compared-with-other-ways-to-automate-android">マクロ、ADB、root を使う方法との比較</a>もあります。</sub>
 
 ## よくある質問
 
@@ -159,28 +144,31 @@ OpenPhoneUse と Click は、あなたのスマホにあるアプリを直接操
 OpenPhoneUse は、AI エージェントが Android スマホを代わりに操作する、無料のオープンソースアプリです。やりたいことを伝えると、画面を読み、タップや入力をし、アプリを切り替えながら終わらせます。
 
 ### PC、root、ADB、Shizuku は必要ですか？
-いいえ。OpenPhoneUse はスマホだけで動きます。Android のユーザー補助の権限を 1 つオンにして、AI をつなぐだけです。
+いいえ。OpenPhoneUse はスマホだけで動きます。Android のユーザー補助の権限を 1 つオンにして、AI をつなぐだけです。[マクロ、ADB、root を使う方法との違い](docs/ARCHITECTURE.md#compared-with-other-ways-to-automate-android)
 
 ### OpenPhoneUse の料金はいくらですか？
 アプリは無料です。AI の利用料は、選んだプロバイダーに支払います。ChatGPT でログインするとプランの利用枠を使い、API キーは使った分だけ請求されます。[モデルと料金](docs/MODELS.md)
 
-### どのアプリでも使えますか？
+### どんなアプリで使えますか？
 ゲームや地図を含む、ほとんどのアプリで使えます。一部の銀行、チケット、決済アプリのように画面のキャプチャを禁止しているアプリは操作せず、その部分はご自身で行うよう伝えます。
 
 ### AI にスマホを操作させても安全ですか？
 実際のスマホを動かす AI なので、間違えることがあります。支払いやセキュリティ設定の変更だと認識すれば先に確認し、パスワードは入力せず、停止を押せば止まります。それでも危険な操作を見落とすことがあるため、大事なアカウントでは見守ってください。
 
-### iPhone や Play ストアにもありますか？
+### OpenPhoneUse は iPhone や Google Play ストアにもありますか？
 どちらにもありません。OpenPhoneUse は Android 11 以上に対応し、GitHub からインストールします。
 
 <details>
 <summary><b>ほかの質問</b></summary>
 
-### AI スマホエージェントとは何ですか？
+### AI スマホエージェント（スマホを操作する AI）とは何ですか？
 AI スマホエージェントは、人と同じようにアプリを使ってスマホの作業を終わらせる AI です。画面を見て、何をタップし何を入力するかを決め、結果を確かめることを、終わるまで繰り返します。モバイルユース（mobile use）エージェント、phone use エージェントとも呼ばれます。
 
-### Click や ChatGPT dots の代わりになるオープンソースアプリはありますか？
-はい。OpenPhoneUse は、Android スマホのアプリを直接操作するオープンソースアプリで、使う AI も選べます。ただし、通話用の電話番号はなく、スマホの電源が切れている間にクラウドで作業することもありません。そうした機能が必要なら、上のほかの製品をご覧ください。
+### Android スマホを操作できるオープンソースの AI エージェントはありますか？
+はい。OpenPhoneUse は、自分のスマホにあるアプリを直接操作するオープンソース（MIT）の Android アプリで、使う AI モデルも選べます。スマホの画面で作業するので電源が入っている必要があり、通話用の電話番号は持っていません。
+
+### OpenPhoneUse の Skydive とは何ですか？
+Skydive は、ChatGPT のプランに OpenAI Skydive が含まれている人向けの、OpenPhoneUse 1.0.0 のオプション機能です。どのアプリの上にも浮かべておけて、話したり入力したりすると、画面をリアルタイムで見ながら作業します。非公式の機能なので、いつ使えなくなってもおかしくありません。[Skydive を使う前にお読みください](docs/SKYDIVE.md)
 
 ### どの AI モデルが使えますか？
 ChatGPT、Claude、Gemini、Grok と、OpenRouter や Groq などの OpenAI 互換サービスが使えます。Ollama のように、スマホで動かすモデルサーバーも使えます。ツール呼び出しに対応したモデルが必要です。
@@ -188,8 +176,8 @@ ChatGPT、Claude、Gemini、Grok と、OpenRouter や Groq などの OpenAI 互�
 ### 作業中にスマホを使えますか？
 OpenPhoneUse は裏に隠れてではなく、目の前の画面で作業します。分割画面なら、残り半分で別のアプリを使えます。進み具合は小さなウィンドウに表示されます。
 
-### どのくらい速いですか？
-テストしたタスクの半分は 42 秒以内に終わりました。1.0.0 より前の 2026 年 11 月 3 日に、Android エミュレーターで 31 タスクを 1 回実行した結果で、スコアは 100 点中 94.5 点です。[結果と方法](docs/BENCHMARK.md)
+### OpenPhoneUse はどのくらい速いですか？
+タスク、AI モデル、スマホによって変わります。手順ごとにモデルの返事を待つため、いくつものアプリをまたぐ作業は、設定を 1 つ変えるより時間がかかります。実行ごとの日付、ビルド、端末、モデルを明記したテスト結果は[ベンチマーク](docs/BENCHMARK.md)にあります（英語）。
 
 ### どの言語に対応していますか？
 アプリのメニューは英語と韓国語です。依頼は日本語でもでき、エージェントは依頼された言語で答えるよう指示されています。
@@ -204,4 +192,4 @@ OpenPhoneUse は Kotlin と Jetpack Compose で作られています。Issue と
 
 ## ライセンス
 
-[MIT](LICENSE)。OpenPhoneUse は独立したプロジェクトで、OpenAI、Anthropic、xAI、Google、Samsung、Click と Pickle の開発元とは提携しておらず、その承認も受けていません。ご自身のアカウントで、ご自身の責任でお使いください。
+[MIT](LICENSE)。OpenPhoneUse は独立したプロジェクトで、OpenAI、Anthropic、xAI、Google、Samsung とは提携しておらず、その承認も受けていません。ご自身のアカウントで、ご自身の責任でお使いください。

@@ -155,7 +155,7 @@ First release.
 
 Anyone with an earlier test build must uninstall it first: those were signed with a different key and carry a higher version code.
 
-[1.0.0-beta.1]: https://github.com/joungminsung/openphoneuse/releases/tag/v1.0.0-beta.1
-[0.0.3]: https://github.com/joungminsung/openphoneuse/releases/tag/v0.0.3
-[0.0.2]: https://github.com/joungminsung/openphoneuse/releases/tag/v0.0.2
-[0.0.1]: https://github.com/joungminsung/openphoneuse/releases/tag/v0.0.1
+[1.0.0-beta.1]: https://github.com/joungminsung/OpenPhoneUse/releases/tag/v1.0.0-beta.1
+[0.0.3]: https://github.com/joungminsung/OpenPhoneUse/releases/tag/v0.0.3
+[0.0.2]: https://github.com/joungminsung/OpenPhoneUse/releases/tag/v0.0.2
+[0.0.1]: https://github.com/joungminsung/OpenPhoneUse/releases/tag/v0.0.1
