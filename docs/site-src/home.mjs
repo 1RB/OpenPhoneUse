@@ -144,25 +144,25 @@ export function home(lang) {
 
   const steps = {
     ko: [
-      ['APK 설치', `<a href="${BETA_APK}">APK를 내려받아</a> 엽니다. 플레이 프로텍트 경고가 뜰 수 있으니 <a href="${readme}#설치">설치 안내</a>를 먼저 읽어 주세요. 릴리스에 있는 .sha256 파일과 비교해 볼 수 있습니다.`],
+      ['APK 설치', `<a href="${BETA_APK}">APK를 내려받아</a> 엽니다. ‘기기 보호를 위해 앱 차단됨’이 뜨면 <a href="${readme}#설치">설치 안내</a>대로 Play 프로텍트의 앱 검사를 잠깐 끄고 설치한 뒤 다시 켜세요. 구글은 접근성 권한을 쓰는 앱을 일괄적으로 막습니다. 릴리스에 있는 .sha256 파일과 비교해 볼 수 있습니다.`],
       ['접근성 켜기', '설정 → 접근성 → OpenPhoneUse를 켭니다. 스위치가 회색이면 앱 정보의 ⋮ 메뉴에서 ‘제한된 설정 허용’을 먼저 누릅니다.'],
       ['모델 연결', '앱에서 ChatGPT로 로그인하거나 API 키를 넣습니다.'],
       ['말하기', '“방해 금지 모드 켜 줘”처럼 평소 말투로 시킵니다.'],
     ],
     en: [
-      ['Install the APK', `<a href="${BETA_APK}">Download it</a> and open the file. Play Protect may warn you, so read the <a href="${readme}#install">install notes</a> first. You can check the file against the .sha256 in the release.`],
+      ['Install the APK', `<a href="${BETA_APK}">Download it</a> and open the file. If Play Protect says “App blocked to protect your device”, follow the <a href="${readme}#install">install notes</a>: turn off Play Protect’s app scan, install, then turn it back on. Google blocks every app that uses Accessibility when it comes from a browser. You can check the file against the .sha256 in the release.`],
       ['Turn on control', 'Settings → Accessibility → OpenPhoneUse. If the switch is greyed out, open the app’s info page, tap ⋮ and choose “Allow restricted settings”.'],
       ['Connect a model', 'Sign in with ChatGPT in the app, or paste an API key.'],
       ['Ask', 'Say it the way you’d say it to a person: “Turn on Do Not Disturb”.'],
     ],
     ja: [
-      ['APK をインストール', `<a href="${BETA_APK}">APK をダウンロード</a>して開きます。Play プロテクトの警告が出ることがあるので、先に<a href="${readme}#インストール">インストールの説明</a>を読んでください。リリースにある .sha256 ファイルと照合できます。`],
+      ['APK をインストール', `<a href="${BETA_APK}">APK をダウンロード</a>して開きます。Play プロテクトにブロックされたら、<a href="${readme}#インストール">インストールの説明</a>のとおり、アプリのスキャンを一時的にオフにしてインストールし、すぐオンに戻してください。ユーザー補助を使うアプリは一律にブロックされます。リリースにある .sha256 ファイルと照合できます。`],
       ['ユーザー補助をオン', '設定 → ユーザー補助 → OpenPhoneUse をオンにします。スイッチがグレーのときは、アプリ情報の ⋮ メニューから「制限付き設定を許可」を先に押します。'],
       ['モデルを接続', 'アプリで ChatGPT にログインするか、API キーを入れます。'],
       ['頼んでみる', '「おやすみモードをオンにして」のように、ふだんの言葉で頼みます。'],
     ],
     zh: [
-      ['安装 APK', `<a href="${BETA_APK}">下载 APK</a> 并打开。可能会出现 Play 保护机制的警告，请先阅读<a href="${readme}#安装">安装说明</a>。可以用发布页里的 .sha256 文件核对。`],
+      ['安装 APK', `<a href="${BETA_APK}">下载 APK</a> 并打开。如果 Play 保护机制拦截安装，请按<a href="${readme}#安装">安装说明</a>暂时关闭应用扫描，安装后立即重新打开。使用无障碍服务的应用都会被统一拦截。可以用发布页里的 .sha256 文件核对。`],
       ['打开无障碍', '设置 → 无障碍 → OpenPhoneUse，打开开关。如果开关是灰色的，先在应用信息页点 ⋮，选择“允许受限设置”。'],
       ['连接模型', '在应用里用 ChatGPT 登录，或填入 API 密钥。'],
       ['开口说', '像跟人说话一样：“打开勿扰模式”。'],

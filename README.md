@@ -129,6 +129,15 @@ The QR code and the button at the top give this beta too. The previous stable re
 3. **Connect an AI.** In the app's Settings, choose **Continue with ChatGPT** or paste an API key.
 4. **Ask for something.** Try *"Turn on Do Not Disturb"*.
 
+> [!IMPORTANT]
+> **Play Protect says "App blocked to protect your device" and nothing installs.** Google blocks every app that uses the Accessibility service when it comes from a browser, a chat app or a file manager. The rule looks only at the permission; it is not a finding about OpenPhoneUse. To install it:
+> 1. Optional but recommended: check the file against the `.sha256` file in the same release.
+> 2. Open **Play Store → your profile picture → Play Protect → ⚙ Settings** and turn off **Scan apps with Play Protect**.
+> 3. Open the APK again and install it.
+> 4. Turn **Scan apps with Play Protect** back on right away.
+>
+> With a computer you can also run `adb install OpenPhoneUse-v1.0.0-beta.1.apk`. We're looking for a way to remove this step.
+
 <details>
 <summary><b>The switch is grey, or Android shows a warning</b></summary>
 
