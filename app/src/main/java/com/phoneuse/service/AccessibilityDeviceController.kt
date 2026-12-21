@@ -468,6 +468,33 @@ class AccessibilityDeviceController(
             putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
         }
         val live = reader.resolve(node)
+        // TikTok accepts SET_TEXT on the compact placeholder but discards it when the composer opens.
+        if (live?.packageName?.toString() == "com.zhiliaoapp.musically" && !node.focused &&
+            node.editable && node.showingHint && node.hint == "Add comment..." && node.viewId != null
+        ) {
+            // ACTION_CLICK on the nearest clickable ancestor can dismiss the whole comments panel.
+            if (!live.isVisibleToUser || live.isFocused || !live.isShowingHintText ||
+                live.viewIdResourceName != node.viewId || live.windowId != node.windowId) return false
+            val bounds = Rect()
+            live.getBoundsInScreen(bounds)
+            // The routine progress window can cover the middle of the compact field.
+            val point = node.uncovered ?: node.bounds
+            if (node.covered || !bounds.contains(point.centerX, point.centerY) ||
+                !tap(point.centerX, point.centerY)) return false
+            delay(500)
+            repeat(12) {
+                delay(100)
+                val editor = s.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return@repeat
+                if (!editor.isVisibleToUser || !editor.isFocused || editor.windowId != node.windowId ||
+                    editor.packageName?.toString() != live.packageName?.toString() || editor.viewIdResourceName != node.viewId ||
+                    editor.hintText?.toString() != node.hint) return@repeat
+                if (!editor.isEditable || !editor.isEnabled || editor.isPassword || !editor.isShowingHintText) return false
+                if (!editor.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) return false
+                delay(200)
+                return editor.refresh() && editor.isFocused && editor.isVisibleToUser && editor.text?.toString() == text
+            }
+            return false
+        }
         if (live != null && live.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) return true
         // Fallback: tap the field and type into whatever took input focus, if it is safe to.
         val d = displayBounds(s)

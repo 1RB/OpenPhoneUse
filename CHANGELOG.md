@@ -4,6 +4,10 @@ All notable changes to OpenPhoneUse are listed here, newest first. The format fo
 
 ## [Unreleased]
 
+### Fixed
+
+- TikTok comments could disappear when the compact input expanded. OpenPhoneUse now waits for the active editor and checks the entered text.
+
 ## [1.0.0-beta.1] - 2026-12-20
 
 A pre-release of 1.0.0 for testing and feedback. It brings together everything planned for 1.0.0 so far. Expect rough edges; please report them on GitHub. The main download stays 0.0.10 until 1.0.0 is published.
