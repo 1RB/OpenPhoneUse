@@ -95,8 +95,8 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 #order {
   box-sizing: content-box; justify-self: center; display: block; cursor: pointer;
   width: clamp(216px, 30svh, 308px); height: auto; aspect-ratio: 9 / 20;
-  border: 7px solid var(--bezel); border-radius: 13% / 6.2%; background: #fff;
-  box-shadow: 0 0 0 1.5px #87898e, 0 15px 32px -14px #17192833;
+  margin: 7px; border-radius: 12% / 5.4%; background: #fff;
+  box-shadow: 0 0 0 7px var(--bezel), 0 0 0 8.5px #87898e, 0 22px 32px -14px #17192833;
 }
 .demo-controls { display: flex; align-items: center; gap: 14px; width: min(100%, 360px); margin-top: 36px; }
 .demo-controls button { display: flex; align-items: center; gap: 7px; font-size: 15px; font-weight: 600; min-height: 44px; white-space: nowrap; min-width: 8.2em; }
@@ -148,7 +148,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .cards .lead { margin-top: 24px; }
 .shot-nav { display: none; }
 .shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 300px)); justify-content: center; gap: 32px; margin-top: 60px; }
-.shots img { display: block; max-width: 264px; margin: auto; box-shadow: 0 8px 18px -10px #0a123e42; width: 100%; height: auto; border: 6px solid var(--bezel); border-radius: 13% / 6.2%; background: var(--soft); }
+.shots img { display: block; max-width: 252px; margin: 6px auto; box-shadow: 0 0 0 6px var(--bezel), 0 14px 18px -10px #0a123e42; width: calc(100% - 12px); height: auto; border-radius: 12% / 5.4%; background: var(--soft); }
 .shots h3 { margin-top: 34px; }
 .shots li { text-align: center; text-wrap: balance; }
 .shots p { margin: 6px auto 0; max-width: 19em; color: var(--sub); }
@@ -298,7 +298,6 @@ footer p { flex-basis: 100%; color: var(--sub); font-size: 14px; }
   .shots { display: flex; gap: 16px; margin: 12px -20px 0; padding: 14px 20px 6px; scroll-behavior: smooth; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 20px; }
   .shots li { flex: 0 0 min(76%, 300px); scroll-snap-align: start; }
   .shots li:last-child { margin-right: max(24%, 100% - 300px); }
-  .shots img { border-width: 6px; }
 
   .tabs { gap: 4px; } .tabs button { padding: 0 10px; font-size: 14px; }
   .says { min-height: 7em; }
