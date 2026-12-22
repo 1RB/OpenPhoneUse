@@ -6,7 +6,7 @@ All notable changes to OpenPhoneUse are listed here, newest first. The format fo
 
 ### Fixed
 
-- TikTok comments could disappear when the compact input expanded. OpenPhoneUse now waits for the active editor and checks the entered text.
+- Drafts could disappear when a compact text field expanded. OpenPhoneUse now checks the text and retries once in the focused editor.
 
 ## [1.0.0-beta.1] - 2026-12-20
 

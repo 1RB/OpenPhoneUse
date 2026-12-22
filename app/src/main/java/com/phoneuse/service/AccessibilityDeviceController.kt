@@ -468,32 +468,33 @@ class AccessibilityDeviceController(
             putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
         }
         val live = reader.resolve(node)
-        // TikTok accepts SET_TEXT on the compact placeholder but discards it when the composer opens.
-        if (live?.packageName?.toString() == "com.zhiliaoapp.musically" && !node.focused &&
-            node.editable && node.showingHint && node.hint == "Add comment..." && node.viewId != null
+        if (live != null && node.editable && !node.focused && node.showingHint && !node.password &&
+            node.viewId != null && text.isNotEmpty() && !live.isFocused && live.isShowingHintText
         ) {
-            // ACTION_CLICK on the nearest clickable ancestor can dismiss the whole comments panel.
-            if (!live.isVisibleToUser || live.isFocused || !live.isShowingHintText ||
-                live.viewIdResourceName != node.viewId || live.windowId != node.windowId) return false
-            val bounds = Rect()
-            live.getBoundsInScreen(bounds)
-            // The routine progress window can cover the middle of the compact field.
+            val pkg = live.packageName?.toString() ?: return false
+            fun matches(field: AccessibilityNodeInfo) = field.windowId == node.windowId &&
+                field.packageName?.toString() == pkg && field.viewIdResourceName == node.viewId &&
+                field.isVisibleToUser && field.isEditable && field.isEnabled && !field.isPassword
+            fun empty(field: AccessibilityNodeInfo) = field.isShowingHintText || field.text.isNullOrEmpty()
+            if (node.covered || !matches(live)) return false
             val point = node.uncovered ?: node.bounds
-            if (node.covered || !bounds.contains(point.centerX, point.centerY) ||
-                !tap(point.centerX, point.centerY)) return false
-            delay(500)
-            repeat(12) {
-                delay(100)
-                val editor = s.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return@repeat
-                if (!editor.isVisibleToUser || !editor.isFocused || editor.windowId != node.windowId ||
-                    editor.packageName?.toString() != live.packageName?.toString() || editor.viewIdResourceName != node.viewId ||
-                    editor.hintText?.toString() != node.hint) return@repeat
-                if (!editor.isEditable || !editor.isEnabled || editor.isPassword || !editor.isShowingHintText) return false
-                if (!editor.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) return false
-                delay(200)
-                return editor.refresh() && editor.isFocused && editor.isVisibleToUser && editor.text?.toString() == text
-            }
-            return false
+            return setHintedText(
+                live,
+                write = { it.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args) },
+                retained = { it.refresh() && matches(it) && (it === live || it.isFocused) &&
+                    !it.isShowingHintText && it.text?.toString() == text },
+                open = {
+                    val bounds = Rect()
+                    if (!live.refresh() || !matches(live) || !empty(live)) return@setHintedText false
+                    live.getBoundsInScreen(bounds)
+                    bounds.contains(point.centerX, point.centerY) &&
+                        tap(point.centerX, point.centerY)
+                },
+                focused = {
+                    s.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.takeIf { matches(it) && it.isFocused }
+                },
+                empty = ::empty,
+            )
         }
         if (live != null && live.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) return true
         // Fallback: tap the field and type into whatever took input focus, if it is safe to.
@@ -825,4 +826,29 @@ class AccessibilityDeviceController(
         const val SCREENSHOT_TIMEOUT_MS = 3000L
         val SHOT_EXECUTOR: java.util.concurrent.Executor = Dispatchers.Default.asExecutor()
     }
+}
+
+/** A compact field can acknowledge a write and discard it. Never overwrite a different draft on retry. */
+internal suspend fun <T : Any> setHintedText(
+    field: T,
+    write: (T) -> Boolean,
+    retained: (T) -> Boolean,
+    open: suspend () -> Boolean,
+    focused: () -> T?,
+    empty: (T) -> Boolean,
+): Boolean {
+    if (write(field)) {
+        delay(200)
+        if (retained(field)) return true
+    }
+    if (!open()) return false
+    repeat(12) {
+        delay(100)
+        val editor = focused() ?: return@repeat
+        if (!empty(editor)) return retained(editor)
+        if (!write(editor)) return false
+        delay(200)
+        return retained(editor)
+    }
+    return false
 }

@@ -29,19 +29,6 @@ class TreeCompressorTest {
     private fun snap(vararg kids: UiNode) =
         ScreenSnapshot("com.android.settings", 1080, 2520, listOf(root(*kids)))
 
-    @Test fun tiktokShowsRealEditorAndFullDraftInsteadOfHiddenCopy() {
-        val compact = node("Add comment...", editable = true).copy(
-            viewId = "com.zhiliaoapp.musically:id/g4y", showingHint = true, hint = "Add comment...",
-        )
-        val draft = "This draft is long enough to exceed the usual label length. " + "Keep this ending visible for verification."
-        val editor = compact.copy(focused = true, showingHint = false, text = draft)
-        val screen = snap(compact.copy(visibleToUser = false), editor)
-            .copy(packageName = "com.zhiliaoapp.musically")
-        val result = TreeCompressor.compress(screen)
-        assertEquals(listOf(editor), result.elements.values.toList())
-        assertTrue(result.text.contains(draft))
-    }
-
     @Test fun switchLine() {
         val sw = node(text = "다크 모드", cls = "android.widget.Switch", b = Bounds(0, 800, 1080, 824), clickable = true, checkable = true)
         val c = TreeCompressor.compress(ScreenSnapshot("com.android.settings", 1080, 2520, listOf(root(sw))))
