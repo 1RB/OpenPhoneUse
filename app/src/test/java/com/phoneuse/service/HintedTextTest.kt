@@ -8,33 +8,48 @@ class HintedTextTest {
     @Test fun discardedWriteOpensFieldAndRetriesOnceAfterFocus() = runTest {
         val events = mutableListOf<String>()
         var polls = 0
-        assertTrue(setHintedText(
-            "compact",
+        assertEquals(true, setHintedText(
+            "compact", "draft",
             write = { events.add("write $it") },
-            retained = { events.add("read $it"); it == "editor" },
+            read = { events.add("read $it"); if ("write editor" in events) "draft" else "" },
             open = { events.add("tap") },
             focused = { if (++polls == 1) null else "editor" },
-            empty = { true },
         ))
-        assertEquals(listOf("write compact", "read compact", "tap", "write editor", "read editor"), events)
+        assertEquals(listOf("write compact", "read compact", "tap", "read editor", "write editor", "read editor"), events)
         assertEquals(2, polls)
     }
 
+    @Test fun acceptedFormattedNumberDoesNotRetry() = runTest {
+        val formatted = "010-1234-5678"
+        assertEquals(true, setHintedText(
+            1, "01012345678", { true }, { formatted }, { error("tap") }, { null },
+        ))
+    }
+
+    @Test fun refusedWriteFallsThroughToOverlappingEditorWithAnotherId() = runTest {
+        val writes = mutableListOf<Int>()
+        val result = setHintedText(
+            1, "draft", { writes.add(it); false }, { error("read") }, { error("retry") }, { null },
+        ) ?: writes.add(2)
+        assertTrue(result)
+        assertEquals(listOf(1, 2), writes)
+    }
+
     @Test fun retainedWriteDoesNotTap() = runTest {
-        assertTrue(setHintedText(1, { true }, { true }, { error("tap") }, { null }, { true }))
+        assertEquals(true, setHintedText(1, "draft", { true }, { "draft" }, { error("tap") }, { null }))
     }
 
     @Test fun missingFocusOrAnExistingDraftPreventsASecondWrite() = runTest {
         for (focus in listOf(null, 2)) {
             val writes = mutableListOf<Int>()
-            assertFalse(setHintedText(1, writes::add, { false }, { true }, { focus }, { false }))
+            assertEquals(false, setHintedText(1, "draft", writes::add, { if (it == 1) "" else "existing" }, { true }, { focus }))
             assertEquals(listOf(1), writes)
         }
     }
 
     @Test fun failedVerificationDoesNotRepeatTheWrite() = runTest {
         val writes = mutableListOf<Int>()
-        assertFalse(setHintedText(1, writes::add, { false }, { true }, { 2 }, { true }))
+        assertEquals(false, setHintedText(1, "draft", writes::add, { "" }, { true }, { 2 }))
         assertEquals(listOf(1, 2), writes)
     }
 }

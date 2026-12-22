@@ -478,11 +478,16 @@ class AccessibilityDeviceController(
             fun empty(field: AccessibilityNodeInfo) = field.isShowingHintText || field.text.isNullOrEmpty()
             if (node.covered || !matches(live)) return false
             val point = node.uncovered ?: node.bounds
-            return setHintedText(
-                live,
+            setHintedText(
+                live, text,
                 write = { it.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args) },
-                retained = { it.refresh() && matches(it) && (it === live || it.isFocused) &&
-                    !it.isShowingHintText && it.text?.toString() == text },
+                read = {
+                    when {
+                        !it.refresh() || !matches(it) || (it !== live && !it.isFocused) -> null
+                        it.isShowingHintText -> ""
+                        else -> it.text?.toString().orEmpty()
+                    }
+                },
                 open = {
                     val bounds = Rect()
                     if (!live.refresh() || !matches(live) || !empty(live)) return@setHintedText false
@@ -493,10 +498,8 @@ class AccessibilityDeviceController(
                 focused = {
                     s.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.takeIf { matches(it) && it.isFocused }
                 },
-                empty = ::empty,
-            )
-        }
-        if (live != null && live.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) return true
+            )?.let { return it }
+        } else if (live != null && live.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) return true
         // Fallback: tap the field and type into whatever took input focus, if it is safe to.
         val d = displayBounds(s)
         val b = node.bounds.clippedTo(d.width(), d.height())
@@ -828,27 +831,29 @@ class AccessibilityDeviceController(
     }
 }
 
-/** A compact field can acknowledge a write and discard it. Never overwrite a different draft on retry. */
+/** Null means the field refused the first write, so the caller should use its normal tap fallback. */
 internal suspend fun <T : Any> setHintedText(
     field: T,
+    text: String,
     write: (T) -> Boolean,
-    retained: (T) -> Boolean,
+    read: (T) -> String?,
     open: suspend () -> Boolean,
     focused: () -> T?,
-    empty: (T) -> Boolean,
-): Boolean {
-    if (write(field)) {
-        delay(200)
-        if (retained(field)) return true
-    }
+): Boolean? {
+    if (!write(field)) return null
+    delay(200)
+    // An accepted value may have been formatted, capitalized or truncated by the app.
+    val value = read(field) ?: return false
+    if (value.isNotEmpty()) return true
     if (!open()) return false
     repeat(12) {
         delay(100)
         val editor = focused() ?: return@repeat
-        if (!empty(editor)) return retained(editor)
+        val draft = read(editor) ?: return false
+        if (draft.isNotEmpty()) return draft == text
         if (!write(editor)) return false
         delay(200)
-        return retained(editor)
+        return read(editor) == text
     }
     return false
 }
