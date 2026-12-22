@@ -46,11 +46,6 @@ class AndroidNotificationSource(private val context: Context, private val store:
         store.remove(keys)
         PhoneUseNotificationListener.cancel(keys)
     }
-
-    override suspend fun facts(keys: Collection<String>) =
-        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.phoneuse.understand.UnderstoodData.of(context).facts(keys) }
-
-    override suspend fun analysisOn() = com.phoneuse.app.AppGraph.settings.understandNotifications.first()
 }
 
 /** Telephony's SMS and MMS providers (inbox and sent) and [SmsManager]. */

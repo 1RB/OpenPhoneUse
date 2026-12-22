@@ -10,13 +10,15 @@ plugins {
 android {
     namespace = "com.phoneuse"
     compileSdk = 37
+    androidResources { noCompress += "bin" }
 
     defaultConfig {
         applicationId = "com.phoneuse"
+        testInstrumentationRunner = "com.phoneuse.bench.OfflineNavigationBench"
         minSdk = 30
         targetSdk = 36
-        versionCode = 10
-        versionName = "0.0.10"
+        versionCode = 14
+        versionName = "1.0.0-beta.1"
     }
 
     // The release key stays outside the repository: in ~/.openphoneuse/keystore.properties on the maintainer's
@@ -40,6 +42,10 @@ android {
         }
     }
     buildTypes {
+        debug {
+            // Installs beside the released app.
+            applicationIdSuffix = ".skydive"
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
@@ -75,8 +81,8 @@ dependencies {
     implementation(libs.compose.ui)
     implementation(libs.compose.foundation)
     implementation(libs.compose.material3)
-    implementation(libs.compose.ui.text.google.fonts)
     implementation(libs.activity.compose)
+    implementation(libs.browser)
     implementation(libs.fragment) // A library brings 1.1.0, too old for registerForActivityResult (release lint).
     implementation(libs.coroutines.android)
     implementation(libs.serialization.json)
@@ -87,16 +93,13 @@ dependencies {
     implementation(libs.savedstate)
     implementation(libs.exifinterface)
     implementation(libs.osmdroid)
-    implementation(libs.window)
     // Place routines: geofences (Galaxy phones have Play services; without them place routines are off).
     implementation(libs.play.services.location)
-    // Home-screen widgets (widget/): Glance, and WorkManager for the Today brief's background refresh.
-    implementation(libs.glance.appwidget)
-    implementation(libs.glance.material3)
-    implementation(libs.work.runtime)
     // Claude (Anthropic API key). Its Jackson Kotlin module needs kotlin-reflect at the compiler's version.
     implementation(libs.anthropic.java)
     implementation(libs.kotlin.reflect)
+
+    implementation(libs.webrtc)
 
     testImplementation(libs.junit)
     testImplementation(libs.coroutines.test)

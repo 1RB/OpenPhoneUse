@@ -1,15 +1,12 @@
 package com.phoneuse.ui.routines
 
-import com.phoneuse.i18n.tr
 import android.widget.Toast
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -25,14 +22,19 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -45,17 +47,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.phoneuse.app.AppGraph
+import com.phoneuse.i18n.tr
 import com.phoneuse.phone.AndroidLocationSource
 import com.phoneuse.phone.AndroidPhone
 import com.phoneuse.phone.GeoPlace
 import com.phoneuse.phone.LocationReply
 import com.phoneuse.phone.LocationTool
+import com.phoneuse.phone.Recipient
 import com.phoneuse.routine.ActionKind
 import com.phoneuse.routine.Conditions
 import com.phoneuse.routine.DeviceKind
@@ -69,19 +75,33 @@ import com.phoneuse.routine.RoutineSystem
 import com.phoneuse.routine.RoutineText
 import com.phoneuse.routine.TriggerKind
 import com.phoneuse.ui.cards.CardButton
-import com.phoneuse.ui.theme.IconBtn
-import com.phoneuse.ui.theme.PuButton
+import com.phoneuse.ui.theme.BodyText
 import com.phoneuse.ui.theme.ButtonKind
+import com.phoneuse.ui.theme.GroupShape
+import com.phoneuse.ui.theme.PuButton
+import com.phoneuse.ui.theme.PuDialog
 import com.phoneuse.ui.theme.PuIcons
 import com.phoneuse.ui.theme.PuSwitch
+import com.phoneuse.ui.theme.RoundBtn
 import com.phoneuse.ui.theme.pu
+import com.phoneuse.ui.theme.scrollFade
+import java.time.DayOfWeek
+import com.phoneuse.agent.ModelRetry
+import com.phoneuse.model.ModelException
+import com.phoneuse.model.ModelOptions
+import com.phoneuse.routine.AuthoredDraft
+import com.phoneuse.routine.RoutineAuthor
+import java.time.ZonedDateTime
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.time.DayOfWeek
+import kotlinx.coroutines.withTimeout
 
-private val CLOCK = Regex("""([01]?\d|2[0-3]):([0-5]\d)""")
+/** How long one drafting call (with its repair attempt) may take before the user is told to try again. */
+private const val DRAFT_TIMEOUT_MS = 90_000L
+
 private val RADII = listOf(150, 200, 300, 500, 1000)
 private val EVENT_MINUTES = listOf(15, 30, 60, 90, 120)
 private val COOLDOWNS = listOf(0, 5, 15, Conditions.DEFAULT_COOLDOWN_MIN, Conditions.ONCE_A_DAY)
@@ -93,7 +113,8 @@ private fun cooldownLabel(m: Int): String = when {
 }
 
 /**
- * Board RoutineBuilder: 언제 (five trigger chips and each one's fields; a place on the map with its radius),
+ * One routine. On top, AI drafting ([RoutineComposer]): the user says what they want, the model drafts the
+ * routine into the form, and more words refine it. Below, the form itself: 언제 (five trigger chips and each one's fields; a place on the map with its radius),
  * 조건 (평일만, 하루 한 번, 잠금 풀려 있을 때), 할 일, and [한 번 해보기] / [루틴 저장]. Editing a saved routine adds 삭제.
  */
 @OptIn(ExperimentalLayoutApi::class)
@@ -104,6 +125,8 @@ fun RoutineBuilderScreen(
     onClose: () -> Unit,
     onSaved: () -> Unit,
     modifier: Modifier = Modifier,
+    /** What the user typed on the routine screen: drafted with the model right away. */
+    request: String? = null,
 ) {
     val c = pu
     val context = LocalContext.current
@@ -114,22 +137,95 @@ fun RoutineBuilderScreen(
     var placeResults by remember { mutableStateOf<List<GeoPlace>>(emptyList()) }
     var picking by remember { mutableStateOf<((String, String) -> Unit)?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
+    // Set on the tap itself (main thread), so a double tap on 루틴 저장 cannot save the routine twice.
+    var saving by remember { mutableStateOf(false) }
     val editingSaved = d.base?.id?.takeIf { it != 0L }
     var placeNote by remember(initial) { mutableStateOf<String?>(null) }
-    // A template's "회사": look it up in the user's place memories (or the map) right away.
-    LaunchedEffect(initial) {
-        if (initial.trigger == TriggerKind.PLACE && !initial.hasPlace && initial.placeName.isNotBlank() && placesSupported) {
-            val found = try {
-                PlaceResolver(AndroidPhone.geocoder(AppGraph.http), AppGraph.memories).resolve(initial.placeName)
+    // AI drafting: what the user said so far, the box, the model's last line and a plain-language failure.
+    var said by remember(initial) { mutableStateOf(listOfNotNull(initial.sentence?.takeIf { editingSavedId(initial) != null })) }
+    var ask by remember(initial) { mutableStateOf("") }
+    var aiNote by remember(initial) { mutableStateOf<String?>(null) }
+    var aiError by remember(initial) { mutableStateOf<String?>(null) }
+    var drafting by remember { mutableStateOf(false) }
+    var failedRequest by remember { mutableStateOf<String?>(null) }
+    // A new, empty routine shows only the AI box until there is a draft or the user asks for the form.
+    var formOpen by remember(initial) { mutableStateOf(initial.hasSomethingToDo || editingSavedId(initial) != null) }
+
+    /** A place named but not picked ("회사"): look it up in the user's place memories, then the map. */
+    suspend fun findPlace(name: String) {
+        if (!placesSupported || name.isBlank()) return
+        val found = try {
+            PlaceResolver(AndroidPhone.geocoder(AppGraph.http), AppGraph.memories).resolve(name)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        }
+        if (found != null && !d.hasPlace && d.trigger == TriggerKind.PLACE) {
+            d = d.copy(lat = found.lat, lng = found.lng)
+            placeNote = listOfNotNull(PlaceResolver.label(found.from), found.address).joinToString(" · ")
+        }
+    }
+
+    fun draftWith(extra: String) {
+        val text = extra.trim()
+        if (text.isEmpty() || drafting) return
+        val requests = said + text
+        // Refine what is on screen once there is a draft (or a saved routine); otherwise start fresh.
+        val base = d.takeIf { said.isNotEmpty() || it.hasSomethingToDo || it.base != null }
+        drafting = true
+        aiError = null
+        scope.launch {
+            val result: Pair<AuthoredDraft.Ok?, String?> = try {
+                val backend = AppGraph.runner.resolveBackend()
+                if (backend == null) {
+                    null to tr("Connect a model in Settings first, then try again.", "먼저 설정에서 모델을 연결한 뒤 다시 시도해 주세요.")
+                } else {
+                    val model = backend.client(ModelOptions(backend.selection.main, fast = false, effort = "low"), AppGraph.http)
+                    try {
+                        when (val r = withTimeout(DRAFT_TIMEOUT_MS) { withContext(Dispatchers.IO) { RoutineAuthor.draft(model, requests, base, ZonedDateTime.now()) } }) {
+                            is AuthoredDraft.Ok -> r to null
+                            is AuthoredDraft.Invalid -> null to r.message
+                        }
+                    } finally {
+                        model.endRun()
+                    }
+                }
+            } catch (e: TimeoutCancellationException) {
+                null to tr("The model took too long. Please try again.", "모델 응답이 너무 오래 걸려요. 다시 시도해 주세요.")
             } catch (e: CancellationException) {
                 throw e
+            } catch (e: ModelException) {
+                null to ModelRetry.message(e)
             } catch (e: Exception) {
-                null
+                null to tr("Couldn't make the draft. Please try again.", "초안을 만들지 못했어요. 다시 시도해 주세요.")
             }
-            if (found != null && !d.hasPlace) {
-                d = d.copy(lat = found.lat, lng = found.lng)
-                placeNote = listOfNotNull(PlaceResolver.label(found.from), found.address).joinToString(" · ")
+            drafting = false
+            val ok = result.first
+            if (ok == null) {
+                aiError = result.second
+                failedRequest = text
+                return@launch
             }
+            failedRequest = null
+            said = requests
+            ask = ""
+            aiNote = ok.note
+            d = ok.draft
+            clock = RoutineText.clock(ok.draft.hour, ok.draft.minute)
+            placeResults = emptyList()
+            placeNote = null
+            formOpen = true
+            ok.placeToFind?.let { findPlace(it) }
+        }
+    }
+
+    // Typed on the routine screen: draft it right away. A template-like draft naming a place gets it looked up.
+    LaunchedEffect(initial, request) {
+        if (!request.isNullOrBlank()) {
+            draftWith(request)
+        } else if (initial.trigger == TriggerKind.PLACE && !initial.hasPlace && initial.placeName.isNotBlank()) {
+            findPlace(initial.placeName)
         }
     }
 
@@ -172,20 +268,43 @@ fun RoutineBuilderScreen(
             .background(c.bg)
             .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars).only(WindowInsetsSides.Bottom)),
     ) {
-        Row(Modifier.fillMaxWidth().height(56.dp).padding(start = 6.dp, end = 6.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconBtn(PuIcons.Close, tr("Close", "닫기"), onClose)
-            Text(if (editingSaved != null) tr("Edit routine", "루틴 고치기") else tr("New routine", "새 루틴"), Modifier.weight(1f), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.text, textAlign = TextAlign.Center)
-            if (editingSaved != null) IconBtn(PuIcons.Trash, tr("Delete routine", "루틴 삭제"), { confirmDelete = true }) else Spacer(Modifier.width(44.dp))
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            RoundBtn(PuIcons.Close, tr("Close", "닫기"), onClose)
+            Text(
+                if (editingSaved != null) tr("Edit routine", "루틴 고치기") else tr("New routine", "새 루틴"),
+                Modifier.weight(1f).semantics { heading() }, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = c.text, textAlign = TextAlign.Center,
+            )
+            if (editingSaved != null) RoundBtn(PuIcons.Trash, tr("Delete routine", "루틴 삭제"), { confirmDelete = true }) else Spacer(Modifier.width(48.dp))
         }
         Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 12.dp),
+            Modifier.weight(1f).scrollFade().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            d.sentence?.let { Text("“$it”", fontSize = 13.sp, color = c.textSub) }
+            RoutineComposer(
+                value = ask,
+                onChange = { ask = it },
+                said = said,
+                note = aiNote,
+                error = aiError,
+                drafting = drafting,
+                onSend = { draftWith(ask) },
+                onRetry = failedRequest?.let { f -> { draftWith(f) } },
+                refining = said.isNotEmpty() || d.hasSomethingToDo,
+            )
+            if (!formOpen) {
+                Text(
+                    tr("Or set it up yourself", "직접 설정할게요"),
+                    Modifier.align(Alignment.CenterHorizontally).clip(RoundedCornerShape(16.dp)).clickable(role = Role.Button) { formOpen = true }
+                        .heightIn(min = 40.dp).wrapContentHeight().padding(horizontal = 12.dp),
+                    fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = c.textSub,
+                )
+                return@Column
+            }
+            if (said.isEmpty()) d.sentence?.let { Text("“$it”", fontSize = 14.sp, color = c.textSub) }
             Field(d.title, { d = d.copy(title = it) }, tr("Name (e.g. Work mode)", "이름 (예: 일 모드)"), Modifier.fillMaxWidth())
 
             Cap(tr("When", "언제"))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) {
                 for (k in TriggerKind.entries) Chip(k.label, d.trigger == k, { d = d.copy(trigger = k) })
             }
             when (d.trigger) {
@@ -194,36 +313,31 @@ fun RoutineBuilderScreen(
                         clock,
                         { v ->
                             clock = v
-                            CLOCK.matchEntire(v.trim())?.let { m -> d = d.copy(hour = m.groupValues[1].toInt(), minute = m.groupValues[2].toInt()) }
+                            // A box that is not a time (yet) is flagged on save instead of keeping the old time.
+                            d = d.withTimeText(v)
                         },
                         "07:30",
                         Modifier.fillMaxWidth(),
                     )
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        for (day in DayOfWeek.entries) {
-                            Chip(RoutineText.dayLabel(day), day in d.timeDays, {
-                                d = d.copy(timeDays = if (day in d.timeDays) d.timeDays - day else d.timeDays + day)
-                            })
-                        }
-                    }
-                    Text(if (d.timeDays.isEmpty()) tr("Every day if no days are picked", "요일을 고르지 않으면 매일") else RoutineText.days(d.timeDays), fontSize = 12.5.sp, color = c.textSub)
+                    DayPicker(d.timeDays) { day -> d = d.copy(timeDays = if (day in d.timeDays) d.timeDays - day else d.timeDays + day) }
+                    Text(if (d.timeDays.isEmpty()) tr("Every day if no days are picked", "요일을 고르지 않으면 매일") else RoutineText.days(d.timeDays), fontSize = 13.5.sp, lineHeight = 19.sp, color = c.textSub)
                 }
                 TriggerKind.PLACE -> if (!placesSupported) {
-                    Text(tr("Not available on this device · place routines need Google Play services", "이 기기에서 못 씀 · 장소 루틴은 Google Play 서비스가 필요해요"), fontSize = 13.sp, color = c.danger)
+                    Text(tr("Not available on this device · place routines need Google Play services", "이 기기에서 못 씀 · 장소 루틴은 Google Play 서비스가 필요해요"), fontSize = 14.sp, color = c.danger)
                 } else {
                     val lat = d.lat
                     val lng = d.lng
                     Column(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(c.surface).border(1.dp, c.line, RoundedCornerShape(18.dp)),
+                        Modifier.fillMaxWidth().clip(GroupShape).background(c.surface),
                     ) {
                         if (lat != null && lng != null) RadiusMap(lat, lng, d.radiusM, Modifier.fillMaxWidth().height(128.dp))
-                        Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Field(d.placeName, { d = d.copy(placeName = it) }, tr("Place name or address", "장소 이름이나 주소"), Modifier.weight(1f))
                                 Spacer(Modifier.width(6.dp))
-                                CardButton(tr("Search", "찾기"), { searchPlace() }, height = 44.dp)
+                                CardButton(tr("Search", "찾기"), { searchPlace() })
                             }
-                            CardButton(tr("Use where I am now", "지금 있는 곳으로"), { here() }, Modifier.fillMaxWidth(), height = 40.dp)
+                            CardButton(tr("Use where I am now", "지금 있는 곳으로"), { here() }, Modifier.fillMaxWidth())
                             for (p in placeResults.take(5)) {
                                 Text(
                                     "${p.name} · ${p.address}",
@@ -232,21 +346,21 @@ fun RoutineBuilderScreen(
                                         placeNote = tr("Map search · ${p.address}", "지도 검색 · ${p.address}")
                                         placeResults = emptyList()
                                     }.padding(vertical = 8.dp, horizontal = 4.dp),
-                                    fontSize = 13.5.sp,
+                                    fontSize = 15.sp,
                                     color = c.text,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             }
-                            if (lat == null) Text(tr("Search for a place or use your current location", "장소를 찾거나 지금 위치를 골라 주세요"), fontSize = 12.5.sp, color = c.textSub)
-                            placeNote?.let { Text(it, fontSize = 12.5.sp, color = c.textSub) }
-                            Text(tr("Arrive / leave", "도착 / 떠날 때"), fontSize = 13.sp, color = c.textSub)
+                            if (lat == null) Text(tr("Search for a place or use your current location", "장소를 찾거나 지금 위치를 골라 주세요"), fontSize = 13.5.sp, lineHeight = 19.sp, color = c.textSub)
+                            placeNote?.let { Text(it, fontSize = 13.5.sp, lineHeight = 19.sp, color = c.textSub) }
+                            Text(tr("Arrive / leave", "도착 / 떠날 때"), fontSize = 14.sp, color = c.textSub)
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Chip(tr("On arrival", "도착하면"), d.edge == PlaceEdge.ENTER, { d = d.copy(edge = PlaceEdge.ENTER) })
                                 Chip(tr("On leaving", "떠나면"), d.edge == PlaceEdge.EXIT, { d = d.copy(edge = PlaceEdge.EXIT) })
                             }
-                            Text(tr("Range", "범위"), fontSize = 13.sp, color = c.textSub)
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(tr("Range", "범위"), fontSize = 14.sp, color = c.textSub)
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) {
                                 for (r in RADII) Chip(radiusText(r), d.radiusM == r, { d = d.copy(radiusM = r) })
                             }
                         }
@@ -259,10 +373,10 @@ fun RoutineBuilderScreen(
                         onClear = if (d.notifPackage.isNotEmpty()) ({ d = d.copy(notifPackage = "") }) else null,
                     )
                     Field(d.notifKeyword, { d = d.copy(notifKeyword = it) }, tr("Contains (e.g. parcel)", "들어 있는 말 (예: 택배)"), Modifier.fillMaxWidth())
-                    Text(tr("Notification text is written by someone else, so this routine always confirms before sending a message.", "알림 내용은 다른 사람이 쓴 글이라, 이 루틴은 메시지를 보낼 때 항상 확인해요."), fontSize = 12.5.sp, color = c.textSub)
+                    Text(tr("Notification text is written by someone else, so this routine always confirms before sending a message.", "알림 내용은 다른 사람이 쓴 글이라, 이 루틴은 메시지를 보낼 때 항상 확인해요."), fontSize = 13.5.sp, lineHeight = 19.sp, color = c.textSub)
                 }
                 TriggerKind.DEVICE -> Section {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) {
                         for ((k, label) in listOf(
                             DeviceKind.CHARGER_CONNECTED to tr("Charging starts", "충전 시작"), DeviceKind.HEADSET_PLUGGED to tr("Headphones", "이어폰"),
                             DeviceKind.BLUETOOTH_CONNECTED to tr("Bluetooth (car, earbuds)", "블루투스 (차·이어폰)"), DeviceKind.WIFI_CONNECTED to "Wi-Fi",
@@ -280,22 +394,22 @@ fun RoutineBuilderScreen(
                     }
                 }
                 TriggerKind.BEFORE_EVENT -> Section {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) {
                         for (m in EVENT_MINUTES) Chip(tr("${RoutineText.minutes(m)} before", "${RoutineText.minutes(m)} 전"), d.eventMinutes == m, { d = d.copy(eventMinutes = m) })
                     }
-                    Text(tr("Only events with a location count. The calendar is re-read once a day and when events change.", "장소가 있는 일정만 봐요. 캘린더는 하루 한 번과 일정이 바뀔 때 다시 읽어요."), fontSize = 12.5.sp, color = c.textSub)
+                    Text(tr("Only events with a location count. The calendar is re-read once a day and when events change.", "장소가 있는 일정만 봐요. 캘린더는 하루 한 번과 일정이 바뀔 때 다시 읽어요."), fontSize = 13.5.sp, lineHeight = 19.sp, color = c.textSub)
                 }
             }
 
             Cap(tr("Conditions", "조건"))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) {
                 Chip(tr("Weekdays only", "평일만"), d.weekdaysOnly, { d = d.copy(weekdaysOnly = !d.weekdaysOnly) })
                 Chip(tr("Only when unlocked", "잠금 풀려 있을 때"), d.onlyUnlocked, { d = d.copy(onlyUnlocked = !d.onlyUnlocked) })
             }
             // A time trigger fires once per set time; the others can fire again soon.
             if (d.trigger != TriggerKind.TIME) {
                 Cap(tr("Run again after", "다시 실행 간격"))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) {
                     val choices = (COOLDOWNS + d.cooldownMin).distinct().sorted()
                     for (m in choices) Chip(cooldownLabel(m), d.cooldownMin == m, { d = d.copy(cooldownMin = m) })
                 }
@@ -306,7 +420,7 @@ fun RoutineBuilderScreen(
                     } else {
                         tr("How long before the same trigger can run it again. Run now doesn't count.", "같은 트리거로 다시 실행되기까지의 시간이에요. '지금 실행'은 세지 않아요.")
                     },
-                    fontSize = 12.5.sp,
+                    fontSize = 13.5.sp, lineHeight = 19.sp,
                     color = c.textSub,
                 )
             }
@@ -320,7 +434,7 @@ fun RoutineBuilderScreen(
                     Field(d.prompt, { d = d.copy(prompt = it, steps = emptyList()) }, tr("What to do (e.g. silence the phone and tell me today's meetings)", "할 일 (예: 무음으로 하고 오늘 회의 알려줘)"), Modifier.fillMaxWidth().heightIn(min = 72.dp), singleLine = false)
                     if (d.steps.isNotEmpty()) Steps(d.steps)
                     ToggleRow(tr("Needs phone control (opens and operates other apps)", "폰 조작 필요 (다른 앱을 열어 조작)"), d.needsDevice) { d = d.copy(needsDevice = it) }
-                    if (d.needsDevice) Text(tr("If the phone is locked, it doesn't run and sends a 'Run after unlocking' notification instead.", "폰이 잠겨 있으면 실행하지 않고 '잠금 해제 후 실행' 알림을 보내요."), fontSize = 12.5.sp, color = c.textSub)
+                    if (d.needsDevice) Text(tr("If the phone is locked, it doesn't run and sends a 'Run after unlocking' notification instead.", "폰이 잠겨 있으면 실행하지 않고 '잠금 해제 후 실행' 알림을 보내요."), fontSize = 13.5.sp, lineHeight = 19.sp, color = c.textSub)
                     ToggleRow(tr("Send without confirming", "확인 없이 보내기"), d.sendWithoutConfirm) { d = d.copy(sendWithoutConfirm = it) }
                     if (d.sendWithoutConfirm) {
                         Field(d.sendTo, { d = d.copy(sendTo = it) }, tr("Recipient (exactly as shown on screen)", "받는 사람 (화면에 보이는 이름 그대로)"), Modifier.fillMaxWidth())
@@ -332,7 +446,7 @@ fun RoutineBuilderScreen(
                         } else {
                             tr("Shows a confirmation card before sending a message.", "메시지를 보내기 전에 확인 카드를 보여줘요.")
                         },
-                        fontSize = 12.5.sp,
+                        fontSize = 13.5.sp, lineHeight = 19.sp,
                         color = c.textSub,
                     )
                 }
@@ -348,18 +462,35 @@ fun RoutineBuilderScreen(
                 }
             }
         }
-        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (formOpen) Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Kept tappable on an empty draft: the tap says what is missing in plain words ("할 일을 먼저 적어 주세요").
+            val ready = !drafting && !saving
             PuButton(tr("Try once", "한 번 해보기"), {
                 built()?.let {
                     system.tryOnce(it)
                     Toast.makeText(context, tr("Running once", "한 번 실행할게요"), Toast.LENGTH_SHORT).show()
                 }
-            }, Modifier.weight(1f), kind = ButtonKind.OUTLINE, height = 50.dp, radius = 14.dp, fontSize = 14)
+            }, Modifier.weight(1f), kind = ButtonKind.OUTLINE, height = 48.dp, fontSize = 15, enabled = ready)
             PuButton(tr("Save routine", "루틴 저장"), {
-                built()?.let {
-                    scope.launch { if (system.edit { save(it) }) onSaved() else Toast.makeText(context, tr("Couldn't save", "저장하지 못했어요"), Toast.LENGTH_SHORT).show() }
+                if (!saving) built()?.let {
+                    saving = true
+                    scope.launch {
+                        val ok = try {
+                            system.edit { save(it) }
+                        } catch (e: CancellationException) {
+                            saving = false
+                            throw e
+                        }
+                        // Stays set after a save: the screen closes, and a late tap must not add a copy.
+                        if (ok) {
+                            onSaved()
+                        } else {
+                            saving = false
+                            Toast.makeText(context, tr("Couldn't save", "저장하지 못했어요"), Toast.LENGTH_SHORT).show()
+                        }
+                    }
                 }
-            }, Modifier.weight(2f), kind = ButtonKind.PRIMARY, height = 50.dp, radius = 14.dp, fontSize = 15)
+            }, Modifier.weight(2f), kind = ButtonKind.PRIMARY, height = 48.dp, fontSize = 15, enabled = ready)
         }
     }
 
@@ -370,30 +501,28 @@ fun RoutineBuilderScreen(
         }
     }
     if (confirmDelete && editingSaved != null) {
-        AlertDialog(
-            onDismissRequest = { confirmDelete = false },
-            title = { Text(tr("Delete this routine?", "루틴을 지울까요?")) },
-            text = { Text(tr("‘${d.title}’ will be deleted. Chat history stays.", "‘${d.title}’ 루틴이 지워져요. 대화 기록은 남아요.")) },
-            confirmButton = {
-                TextButton({
-                    confirmDelete = false
-                    scope.launch { if (system.edit { delete(editingSaved) }) onSaved() else Toast.makeText(context, tr("Couldn't save", "저장하지 못했어요"), Toast.LENGTH_SHORT).show() }
-                }) { Text(tr("Delete", "삭제")) }
+        PuDialog(
+            tr("Delete this routine?", "루틴을 지울까요?"),
+            { confirmDelete = false },
+            tr("Delete", "삭제"),
+            {
+                confirmDelete = false
+                scope.launch { if (system.edit { delete(editingSaved) }) onSaved() else Toast.makeText(context, tr("Couldn't save", "저장하지 못했어요"), Toast.LENGTH_SHORT).show() }
             },
-            dismissButton = { TextButton({ confirmDelete = false }) { Text(tr("Cancel", "취소")) } },
-        )
+            danger = true,
+        ) { BodyText(tr("‘${d.title}’ will be deleted. Chat history stays.", "‘${d.title}’ 루틴이 지워져요. 대화 기록은 남아요.")) }
     }
 }
 
 @Composable
 private fun Section(content: @Composable () -> Unit) {
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) { content() }
+    Column(Modifier.fillMaxWidth().clip(GroupShape).background(pu.surface).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { content() }
 }
 
 @Composable
 private fun ToggleRow(label: String, on: Boolean, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, Modifier.weight(1f), fontSize = 14.sp, color = pu.text)
+        Text(label, Modifier.weight(1f).padding(start = 4.dp, end = 12.dp), fontSize = 15.5.sp, lineHeight = 22.sp, color = pu.text)
         PuSwitch(on, onChange, label)
     }
 }
@@ -401,15 +530,15 @@ private fun ToggleRow(label: String, on: Boolean, onChange: (Boolean) -> Unit) {
 @Composable
 private fun AppPickRow(label: String, onPick: () -> Unit, onClear: (() -> Unit)?) {
     val c = pu
-    val shape = RoundedCornerShape(12.dp)
+    val shape = RoundedCornerShape(18.dp)
     Row(
-        Modifier.fillMaxWidth().clip(shape).background(c.surface).border(1.dp, c.inputBorder, shape)
-            .clickable(role = Role.Button, onClickLabel = tr("Choose app", "앱 고르기"), onClick = onPick).padding(horizontal = 12.dp, vertical = 12.dp),
+        Modifier.fillMaxWidth().clip(shape).background(c.segmentBg).heightIn(min = 52.dp)
+            .clickable(role = Role.Button, onClickLabel = tr("Choose app", "앱 고르기"), onClick = onPick).padding(horizontal = 18.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(tr("App", "앱"), fontSize = 14.sp, color = c.textSub)
         Text(label, Modifier.weight(1f).padding(start = 10.dp), fontSize = 14.5.sp, fontWeight = FontWeight.Medium, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (onClear != null) Text(tr("All apps", "모든 앱"), Modifier.clickable(role = Role.Button, onClick = onClear).padding(4.dp), fontSize = 13.sp, color = c.textSub)
+        if (onClear != null) Text(tr("All apps", "모든 앱"), Modifier.clip(RoundedCornerShape(14.dp)).clickable(role = Role.Button, onClick = onClear).heightIn(min = 48.dp).wrapContentHeight().padding(horizontal = 8.dp), fontSize = 14.sp, color = c.textSub)
     }
 }
 
@@ -420,24 +549,47 @@ private fun AppPicker(onDismiss: () -> Unit, onPick: (String, String) -> Unit) {
     val apps = remember(context) { launchableApps(context) }
     var query by remember { mutableStateOf("") }
     val shown = apps.filter { query.isBlank() || it.first.contains(query.trim(), ignoreCase = true) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(tr("Choose app", "앱 고르기")) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Field(query, { query = it }, tr("App name", "앱 이름"), Modifier.fillMaxWidth())
-                LazyColumn(Modifier.heightIn(max = 360.dp), contentPadding = PaddingValues(vertical = 4.dp)) {
-                    items(shown, key = { it.second }) { (label, pkg) ->
-                        Text(
-                            label,
-                            Modifier.fillMaxWidth().clickable(role = Role.Button) { onPick(label, pkg) }.padding(vertical = 10.dp),
-                            fontSize = 15.sp,
-                            color = pu.text,
-                        )
+    PuDialog(tr("Choose app", "앱 고르기"), onDismiss, tr("Close", "닫기"), onDismiss, dismiss = null) {
+        Field(query, { query = it }, tr("App name", "앱 이름"), Modifier.fillMaxWidth())
+        LazyColumn(Modifier.padding(top = 8.dp).heightIn(max = 360.dp)) {
+            items(shown, key = { it.second }) { (label, pkg) ->
+                Text(
+                    label,
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(role = Role.Button) { onPick(label, pkg) }.heightIn(min = 48.dp).wrapContentHeight().padding(horizontal = 12.dp),
+                    fontSize = 16.sp,
+                    color = pu.text,
+                )
+            }
+        }
+    }
+}
+
+/** The week in one row where every day still gets a 48dp target; wraps on a narrow pane or with large text. */
+@Composable
+private fun DayPicker(days: Collection<DayOfWeek>, onToggle: (DayOfWeek) -> Unit) {
+    val c = pu
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        if (maxWidth >= 48.dp * 7 && LocalDensity.current.fontScale <= 1.15f) {
+            Row(Modifier.fillMaxWidth()) {
+                for (day in DayOfWeek.entries) {
+                    val on = day in days
+                    Box(
+                        Modifier.weight(1f).height(48.dp).clip(CircleShape).toggleable(on, role = Role.Checkbox) { onToggle(day) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Box(Modifier.size(42.dp).clip(CircleShape).background(if (on) c.primary else c.segmentBg), contentAlignment = Alignment.Center) {
+                            Text(RoutineText.dayLabel(day), fontSize = 14.sp, maxLines = 1, softWrap = false, fontWeight = FontWeight.SemiBold, color = if (on) c.onPrimary else c.text)
+                        }
                     }
                 }
             }
-        },
-        confirmButton = { TextButton(onDismiss) { Text(tr("Close", "닫기")) } },
-    )
+        } else {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                for (day in DayOfWeek.entries) Chip(RoutineText.dayLabel(day), day in days, { onToggle(day) })
+            }
+        }
+    }
 }
+
+/** The saved routine's id, or null for a new one. */
+private fun editingSavedId(d: RoutineDraft): Long? = d.base?.id?.takeIf { it != 0L }

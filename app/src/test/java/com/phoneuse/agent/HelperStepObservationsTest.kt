@@ -42,7 +42,7 @@ class HelperStepObservationsTest {
     }
 
     private fun call(id: String, name: String, args: JsonObjectBuilder.() -> Unit) =
-        InputItem.FunctionCall(id, name, buildJsonObject(args).toString())
+        InputItem.FunctionCall(id, name, declared(name, buildJsonObject(args).toString()))
 
     private fun turn(vararg calls: InputItem.FunctionCall) = ModelTurn(null, calls.toList(), null)
 

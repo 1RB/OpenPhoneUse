@@ -23,7 +23,7 @@ import kotlinx.serialization.json.put
  * What a run may do with memory. [store] null = memory is off (no memory tools at all); [allowRemember] false
  * (settings "대화에서 자동으로 기억" off, or a card-button run) leaves out remember, [allowForget] false (a
  * card-button run) leaves out forget, and [search] null leaves out search_conversations. New memories record
- * [conversationId] and its title [origin]; search_conversations skips [conversationId], which the model has.
+ * [conversationId] and its title [origin]; search_conversations skips the visible history of [conversationId].
  * [offerRemember] / [offerForget] keep those tools in the tool list even when this run may not use them (a
  * card-button run), so the list, and with it the prompt cache, stays the same; calling them is refused.
  */
@@ -107,9 +107,7 @@ internal class MemoryModule(
                 }
                 "recall" -> {
                     // Unconfirmed guesses stay out of the model's view, as in the prompt's memory block.
-                    val found = a.store!!.search(args.str("query") ?: throw IllegalArgumentException("query required"), RECALL_LIMIT * 3)
-                        .filter { it.confidence == Confidence.SURE }
-                        .take(RECALL_LIMIT)
+                    val found = a.store!!.confirmed(args.str("query") ?: throw IllegalArgumentException("query required"), RECALL_LIMIT)
                     if (found.isEmpty()) ok("기억 없음") else ok(found.joinToString("\n") { MemoryRanker.line(it) })
                 }
                 "search_conversations" -> {

@@ -21,7 +21,6 @@ import com.google.android.gms.location.GeofencingClient
 import com.google.android.gms.location.GeofencingEvent
 import com.google.android.gms.location.GeofencingRequest
 import com.google.android.gms.location.LocationServices
-import com.phoneuse.proactive.ProactiveReceiver
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -61,37 +60,9 @@ class RoutineScheduler(context: Context) {
         }
     }
 
-    /**
-     * The "알아서 챙기기" check (ProactiveSystem): the 15-minute poll is inexact; [exact] for a nudge that must come on
-     * time (a leave time, the briefing), falling back to inexact without exact-alarm access. Null cancels.
-     */
-    fun setProactive(at: Instant?, exact: Boolean = false) {
-        val am = app.getSystemService(AlarmManager::class.java) ?: return
-        val pending = PendingIntent.getBroadcast(
-            app, PROACTIVE_REQUEST_CODE,
-            Intent(app, ProactiveReceiver::class.java).setAction(ProactiveReceiver.ACTION_TICK),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
-        if (at == null) {
-            am.cancel(pending)
-            return
-        }
-        val millis = at.toEpochMilli()
-        if (exact && exactAllowed()) {
-            try {
-                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, millis, pending)
-                return
-            } catch (e: SecurityException) {
-                // Access was taken away meanwhile: inexact below.
-            }
-        }
-        am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, millis, pending)
-    }
-
     companion object {
         const val ACTION_TICK = "com.phoneuse.ROUTINE_TICK"
         private const val REQUEST_CODE = 7100
-        private const val PROACTIVE_REQUEST_CODE = 7102
     }
 }
 
@@ -156,7 +127,7 @@ class RoutineGeofences(context: Context) {
                     .setExpirationDuration(Geofence.NEVER_EXPIRE)
                     // Both edges, so leaving can be told apart from "never arrived".
                     .setTransitionTypes(Geofence.GEOFENCE_TRANSITION_ENTER or Geofence.GEOFENCE_TRANSITION_EXIT)
-                    .setNotificationResponsiveness(RESPONSIVENESS_MS)
+                    .setNotificationResponsiveness(RoutinePlan.FENCE_RESPONSIVENESS_MS)
                     .build()
             }
             val request = GeofencingRequest.Builder()
@@ -188,7 +159,6 @@ class RoutineGeofences(context: Context) {
         const val ACTION_GEOFENCE = "com.phoneuse.ROUTINE_GEOFENCE"
         const val REQUEST_PREFIX = "routine-"
         private const val REQUEST_CODE = 7101
-        private const val RESPONSIVENESS_MS = 2 * 60_000
         private const val TAG = "Routines"
     }
 }
@@ -225,12 +195,6 @@ class RoutineBootReceiver : BroadcastReceiver() {
                 RoutineSystem.get(context).resync(force)
             } catch (e: Exception) {
                 Log.e("Routines", "resync failed", e)
-            }
-            // The daily summary's alarm is set for a wall-clock time too.
-            try {
-                com.phoneuse.app.DailySummary.schedule(context, com.phoneuse.app.AppGraph.settings.summaryMinute.first())
-            } catch (e: Exception) {
-                Log.e("Routines", "daily summary reschedule failed", e)
             } finally {
                 done.finish()
             }

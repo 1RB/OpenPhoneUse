@@ -22,7 +22,8 @@ import com.phoneuse.agent.QuickSettle
 import com.phoneuse.agent.AppInfo
 import com.phoneuse.agent.DeviceController
 import com.phoneuse.agent.GlobalAction
-import com.phoneuse.agent.ScreenMark
+import com.phoneuse.agent.Screenshot
+import com.phoneuse.screen.ImageLimits
 import com.phoneuse.agent.TwoFingerGesture
 import com.phoneuse.agent.ServiceUnavailableException
 import com.phoneuse.overlay.HandoffControls
@@ -116,6 +117,32 @@ class AccessibilityDeviceController(
         return windows.controlsFrom(screen, width, height)
     }
 
+    override suspend fun preview(areas: List<Bounds>): ScreenSnapshot = withContext(Dispatchers.IO) {
+        // This sample bypasses inFlight, shown and settledSample. A clipped tree cannot
+        // accidentally become the fresh, protected read used for a real action.
+        val svc = service()
+        val display = displayBounds(svc)
+        AccessibilityTreeReader(svc).snapshot(
+            display.width(), display.height(), svc.resources.displayMetrics.density,
+            ReadBudget(SystemClock.uptimeMillis() + SCREEN_HASH_BUDGET_MS), areas,
+        )
+    }
+
+    override suspend fun invalidateNodes() {
+        if (android.os.Build.VERSION.SDK_INT >= 33) service().clearCache()
+    }
+
+    override suspend fun confirmationSnapshot(): ScreenSnapshot {
+        settledSample = null
+        lastSettled = null
+        val verified = read(service(), notBefore = SystemClock.uptimeMillis(), whole = true)
+        synchronized(shown) {
+            shown.addFirst(verified)
+            while (shown.size > SHOWN_KEPT) shown.removeLast()
+        }
+        return verified.snap
+    }
+
     override suspend fun snapshot(): ScreenSnapshot {
         val s = service()
         val kept = settledSample
@@ -203,30 +230,17 @@ class AccessibilityDeviceController(
         return InFlight(start, budget, result)
     }
 
-    override suspend fun screenshot(): ByteArray? = markedScreenshot(emptyList())
-
     override suspend fun canCaptureScreen(): Boolean = capture(copyPixels = false) == ShotResult.Allowed
 
-    override suspend fun markedScreenshot(marks: List<ScreenMark>): ByteArray? {
+    override suspend fun screenshot(limits: ImageLimits): Screenshot? {
         val bitmap = (capture(copyPixels = true) as? ShotResult.Ok)?.bitmap ?: return null
-        val longest = maxOf(bitmap.width, bitmap.height)
-        val scaled = if (longest > MAX_EDGE) {
-            val f = MAX_EDGE.toFloat() / longest
-            Bitmap.createScaledBitmap(
-                bitmap,
-                (bitmap.width * f).toInt().coerceAtLeast(1),
-                (bitmap.height * f).toInt().coerceAtLeast(1),
-                true,
-            )
-        } else {
-            bitmap
-        }
-        if (marks.isNotEmpty()) MarkPainter.paint(scaled, marks, scaled.width.toFloat() / bitmap.width)
+        val size = limits.fit(bitmap.width, bitmap.height)
+        val scaled = Bitmap.createScaledBitmap(bitmap, size.width, size.height, true)
         val out = ByteArrayOutputStream()
         scaled.compress(Bitmap.CompressFormat.JPEG, 70, out)
         if (scaled !== bitmap) scaled.recycle()
         bitmap.recycle()
-        return out.toByteArray()
+        return Screenshot(out.toByteArray(), size)
     }
 
     private sealed interface ShotResult {
@@ -235,14 +249,27 @@ class AccessibilityDeviceController(
         class Error(val code: Int) : ShotResult
     }
 
+    @Volatile private var lastCaptureAt = 0L
+
     private suspend fun capture(copyPixels: Boolean): ShotResult {
         val s = service()
         val run: suspend () -> ShotResult = {
+            var requested = SystemClock.uptimeMillis()
             val first = takeScreenshotOnce(s, copyPixels)
-            if (first is ShotResult.Error && first.code == AccessibilityService.ERROR_TAKE_SCREENSHOT_INTERVAL_TIME_SHORT) {
-                delay(350)
-                takeScreenshotOnce(s, copyPixels)
+            val result = if (first is ShotResult.Error && first.code == AccessibilityService.ERROR_TAKE_SCREENSHOT_INTERVAL_TIME_SHORT) {
+                // Only wait the remaining interval. A fresh, successful capture is still mandatory.
+                val elapsed = SystemClock.uptimeMillis() - lastCaptureAt
+                delay((345L - elapsed).coerceIn(12L, 345L))
+                requested = SystemClock.uptimeMillis()
+                val retry = takeScreenshotOnce(s, copyPixels)
+                if (retry is ShotResult.Error && retry.code == AccessibilityService.ERROR_TAKE_SCREENSHOT_INTERVAL_TIME_SHORT) {
+                    delay(350L)
+                    requested = SystemClock.uptimeMillis()
+                    takeScreenshotOnce(s, copyPixels)
+                } else retry
             } else first
+            if (result !is ShotResult.Error) lastCaptureAt = requested
+            result
         }
         val o = overlay
         return if (o != null) o.hiddenForCapture(run) else run()
@@ -538,9 +565,26 @@ class AccessibilityDeviceController(
         val s = service()
         val intent = s.packageManager.getLaunchIntentForPackage(packageName) ?: return false
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (!fresh) intent.addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION)
         // Clears the app's back stack, so a finished booking or an old search from last time is not the first screen.
         if (fresh) intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK)
         return start(s, intent)
+    }
+
+    override suspend fun panelPackage(action: String): String? {
+        if (!com.phoneuse.model.StreamedLaunch.isPanel(action)) return null
+        val pm = service().packageManager
+        val info = Intent(action).resolveActivityInfo(pm, android.content.pm.PackageManager.MATCH_SYSTEM_ONLY)
+            ?: return null
+        if (!info.exported || info.packageName == service().packageName ||
+            info.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM == 0) return null
+        return info.packageName
+    }
+
+    override suspend fun openPanel(action: String, pkg: String): Boolean {
+        if (panelPackage(action) != pkg) return false
+        // Never clear a task on a streamed directive, never forward extras/data or show a resolver.
+        return start(service(), Intent(action).setPackage(pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
     /**
@@ -677,6 +721,11 @@ class AccessibilityDeviceController(
      * that read's text hash, so an animating map or player does not count as a change. Null when the read could
      * not finish in time (the watch then stops).
      */
+    override fun screenRevision() = service().idleWaiter.revision
+
+    override suspend fun awaitScreenChange(since: Long, maxMs: Long) =
+        service().idleWaiter.awaitChange(since, maxMs)
+
     override suspend fun screenHash(): Int? {
         val s = service()
         val live = read(s, SystemClock.uptimeMillis() + SCREEN_HASH_BUDGET_MS)
@@ -703,7 +752,6 @@ class AccessibilityDeviceController(
         /** How long a window with nothing in it is waited for (a page not laid out yet). */
         const val BLANK_WAIT_MS = 1000L
         const val LONG_PRESS_MS = 600L
-        const val MAX_EDGE = 1280
         const val MIN_GESTURE_MS = 1L
         const val MAX_GESTURE_MS = 10_000L
         /** A swipe starting this close to an edge reads as 뒤로가기 / 알림창 / 홈 (Samsung's back strip can be wide). */

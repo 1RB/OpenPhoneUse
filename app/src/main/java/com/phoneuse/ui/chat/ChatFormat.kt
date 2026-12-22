@@ -15,7 +15,6 @@ private val WEEKDAYS_KO = arrayOf("월", "화", "수", "목", "금", "토", "일
 private val WEEKDAYS_EN = arrayOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 private val WEEKDAYS get() = if (Lang.korean) WEEKDAYS_KO else WEEKDAYS_EN
 
-private val HOME_DATE_EN = DateTimeFormatter.ofPattern("EEE, MMM d · h:mm a", Locale.ENGLISH)
 private val MONTH_DAY_EN = DateTimeFormatter.ofPattern("MMM d", Locale.ENGLISH)
 
 /** "gpt-6.1-terra" → "GPT-6.1 Terra"; ids that are not `gpt-<version>-…` are shown as they are. */
@@ -32,35 +31,17 @@ fun modelDisplayName(id: String): String {
     return "GPT-${parts[1]}" + if (words.isEmpty()) "" else " $words"
 }
 
-/** The short name in the top-bar chip: "gpt-6.1-terra" → "Terra". */
+/** Keep the version visible when Auto updates a model within the same family. */
 fun modelChipName(id: String): String {
     val display = modelDisplayName(id)
     if (display.startsWith("Claude ")) return display.removePrefix("Claude ")
-    if (!display.startsWith("GPT-")) return display
-    val space = display.indexOf(' ')
-    return if (space < 0) display else display.substring(space + 1)
+    return if (' ' in display) display.removePrefix("GPT-") else display
 }
 
 private fun zoned(millis: Long, zone: ZoneId): ZonedDateTime = Instant.ofEpochMilli(millis).atZone(zone)
 
 private fun daysBetween(then: Long, now: Long, zone: ZoneId): Long =
     ChronoUnit.DAYS.between(zoned(then, zone).toLocalDate(), zoned(now, zone).toLocalDate())
-
-/** Home header line, e.g. "11.01 일 · 저녁 7:40". */
-fun homeDateLine(now: Long, zone: ZoneId): String {
-    val t = zoned(now, zone)
-    if (!Lang.korean) return HOME_DATE_EN.format(t)
-    val period = when (t.hour) {
-        in 0..5 -> "새벽"
-        in 6..11 -> "오전"
-        in 12..17 -> "오후"
-        else -> "저녁"
-    }
-    val h12 = (t.hour % 12).let { if (it == 0) 12 else it }
-    return "%02d.%02d %s · %s %d:%02d".format(
-        t.monthValue, t.dayOfMonth, WEEKDAYS[t.dayOfWeek.value - 1], period, h12, t.minute,
-    )
-}
 
 /** Drawer sections in order: 오늘, 어제, 지난 7일, 이전; empty sections are left out. Keeps the input order inside each. */
 fun groupConversations(list: List<Conversation>, now: Long, zone: ZoneId): List<Pair<String, List<Conversation>>> {
@@ -86,18 +67,6 @@ fun conversationTime(updatedAt: Long, now: Long, zone: ZoneId): String {
     return when {
         days <= 0 -> "%02d:%02d".format(t.hour, t.minute)
         days < 7 -> WEEKDAYS[t.dayOfWeek.value - 1]
-        else -> monthDay(t.toLocalDate())
-    }
-}
-
-/** "이어서" row time: "19:20" today, "어제", "6일 전", otherwise "10.25". */
-fun relativeDay(updatedAt: Long, now: Long, zone: ZoneId): String {
-    val t = zoned(updatedAt, zone)
-    val days = daysBetween(updatedAt, now, zone)
-    return when {
-        days <= 0 -> "%02d:%02d".format(t.hour, t.minute)
-        days == 1L -> tr("Yesterday", "어제")
-        days < 7 -> tr("${days}d ago", "${days}일 전")
         else -> monthDay(t.toLocalDate())
     }
 }

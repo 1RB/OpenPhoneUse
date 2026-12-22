@@ -145,7 +145,7 @@ class RetiredSignInTest {
             it[fastOff] = false
         }
         settings.setFastMode(false)
-        settings.setRoutineLightModel(true)
+        settings.setWebSearch(false)
 
         settings.dropRetiredPrefs()
 
@@ -153,9 +153,23 @@ class RetiredSignInTest {
         assertNull(after[alert])
         assertNull(after[fastOff])
         assertFalse(settings.fastMode.first())
-        assertTrue(settings.routineLightModel.first())
+        assertFalse(settings.webSearch.first())
         settings.dropRetiredPrefs()
         assertEquals(after, prefs.data.first())
+    }
+
+    @Test fun theOldUnfoldedLayoutIsDroppedAndGeminiLiveStaysOffUntilTurnedOn() = runBlocking {
+        val unfolded = stringPreferencesKey("unfolded_layout")
+        prefs.edit { it[unfolded] = "SIDE_BY_SIDE" }
+        assertFalse(settings.geminiLive.first())
+
+        settings.dropRetiredPrefs()
+
+        assertNull(prefs.data.first()[unfolded])
+        settings.setGeminiLive(true)
+        assertTrue(settings.geminiLive.first())
+        settings.dropRetiredPrefs()
+        assertTrue(settings.geminiLive.first())
     }
 
     @Test fun aPlanSignInIsUntouched() = runBlocking {
@@ -272,7 +286,6 @@ class RetiredSignInTest {
             prefs.edit { it[modeKey] = name }
             assertEquals(AuthMode.CHATGPT, settings.authMode.first())
             assertTrue(settings.model.first().isNotBlank())
-            assertTrue(settings.routineModel.first().isNotBlank())
             assertNull(settings.chosenBackend(planAuth))
             assertFalse(loadAccount(settings).chatGptSignedIn)
         }

@@ -7,8 +7,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
 /**
- * Chat pane state that must outlive the pane leaving composition: flex mode (tabletop) draws no chat, and
- * coming back must keep the scroll position and the attach sheet. Held by the activity's root above the fold layouts.
+ * Chat pane state that must outlive the pane leaving composition: switching between the fold layouts (folding,
+ * unfolding, split screen) recomposes the chat, and it must keep the scroll position and the attach sheet. Held by the activity's root above the fold layouts.
  */
 @Stable
 class ChatPaneState {
@@ -38,7 +38,7 @@ class ChatPaneState {
 
 /**
  * Decides when the chat jumps to the newest message: once per new key (conversation, newest message, live),
- * not again when the same pane comes back into composition after flex mode.
+ * not again when the same pane comes back into composition after a layout change.
  */
 class ScrollFollow {
     private var seen = false

@@ -43,6 +43,14 @@ object Licenses {
         return LicenseNotices(libraries, texts)
     }
 
+    /** Adds Freefall, whose code is ported into `skydive/` instead of bundled as a library, so the plugin does not list it. */
+    fun withFreefall(notices: LicenseNotices, text: String): LicenseNotices = LicenseNotices(
+        (notices.libraries + LicensedLibrary("Freefall", "96edb63", "Ivan Malison", listOf(FREEFALL))).sortedBy { it.name.lowercase() },
+        (notices.texts + LicenseText(FREEFALL, "MIT License (Freefall)", "https://github.com/colonelpanic8/freefall", text.trim())).sortedBy { it.name.lowercase() },
+    )
+
+    private const val FREEFALL = "MIT-freefall"
+
     @Serializable
     private class File(val libraries: List<Library> = emptyList(), val licenses: Map<String, License> = emptyMap())
 

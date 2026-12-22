@@ -9,6 +9,7 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowManager
@@ -24,6 +25,9 @@ import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.lifecycle.setViewTreeViewModelStoreOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.phoneuse.app.AppGraph
+import com.phoneuse.live.LiveDock
+import com.phoneuse.live.LiveMarker
+import com.phoneuse.live.LivePanel
 import com.phoneuse.app.ThemeMode
 import com.phoneuse.assist.AssistVoiceActivity
 import com.phoneuse.assist.VoiceBridge
@@ -87,8 +91,8 @@ class OverlayManager(private val service: PhoneUseAccessibilityService) : Overla
     private var handoffWindows = HandoffWindows()
     private var handoffSize by mutableStateOf<IntSize?>(null)
 
-    /** The dock folded to one line (#18); kept across runs until the app process ends. */
-    private var dockCollapsed by mutableStateOf(false)
+    /** The dock starts as one line so the app being operated stays in view (#18); the choice is kept until the process ends. */
+    private var dockCollapsed by mutableStateOf(true)
     private var dockAtTop by mutableStateOf(false)
     private val dockGravity get() = if (dockAtTop) Gravity.TOP else Gravity.BOTTOM
     private var passDepth = 0
@@ -109,26 +113,42 @@ class OverlayManager(private val service: PhoneUseAccessibilityService) : Overla
         }
     }
 
+    @Volatile private var livePanel: LivePanel? = null
+
+    internal fun showLive(panel: LivePanel, stop: () -> Unit) {
+        check(!shown && !isClosed && Looper.myLooper() == Looper.getMainLooper())
+        livePanel = panel
+        onStop = stop
+        onClosed = stop
+        setBlocking(false)
+        show()
+    }
+
     /**
-     * Adds the overlay's windows. Throws when the system refuses them (BadTokenException while the service is
-     * between connections); then nothing stays added and a later show() tries again.
+     * A failed attach leaves no windows behind so a later show can retry. The dock's unsent words go back to the one
+     * composer draft whatever [conversationId] the run is in (PanelDraft).
      */
-    fun show(conversationId: Long? = null) = onMain {
+    fun show(@Suppress("UNUSED_PARAMETER") conversationId: Long? = null) = onMain {
         if (shown || isClosed) return@onMain
         shown = true
         closing = false
         owner.resume()
         try {
-            addWindows(conversationId)
+            addWindows()
         } catch (e: RuntimeException) {
             hide()
             throw e
         }
     }
 
-    private fun addWindows(conversationId: Long?) {
+    private fun addWindows() {
+        val live = livePanel
         val bp = fullScreenParams(touchable = true)
-        val blockerView = View(service).apply { setOnTouchListener { _, _ -> true } }
+        val blockerView = View(service).apply { setOnTouchListener { _, event ->
+                // Someone touching the locked screen gets the full panel, which says why nothing happens.
+                if (event.actionMasked == MotionEvent.ACTION_UP) dockCollapsed = false
+                true
+            } }
         wm.addView(blockerView, bp)
         blocker = blockerView
         blockerParams = bp
@@ -137,7 +157,7 @@ class OverlayManager(private val service: PhoneUseAccessibilityService) : Overla
         val borderView = composeView {
             val s by state.collectAsState()
             val marks by touches.collectAsState()
-            BorderGlow(s.phase)
+            if (live == null) BorderGlow(s.phase) else LiveMarker(live)
             TouchMarks(marks)
         }
         wm.addView(borderView, gp)
@@ -156,9 +176,17 @@ class OverlayManager(private val service: PhoneUseAccessibilityService) : Overla
             softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
             title = "PhoneUse dock"
         }
-        val draft = PanelDraft(conversationId)
+        val draft = PanelDraft()
         panelDraft = draft
         val dockView = composeView {
+            if (live != null) {
+                LiveDock(live, dockAtTop, stop = { onStop() }, focus = ::setInputFocusable) {
+                    dockAtTop = !dockAtTop
+                    dp.gravity = dockGravity
+                    applyState()
+                }
+                return@composeView
+            }
             val s by state.collectAsState()
             val clears by focusClears.collectAsState()
             val handoff = s.card as? DockCard.HandOff
@@ -208,6 +236,11 @@ class OverlayManager(private val service: PhoneUseAccessibilityService) : Overla
     fun hide() = onMain {
         if (!shown) return@onMain
         shown = false
+        if (livePanel != null) {
+            livePanel = null
+            onClosed = {}
+            onStop = {}
+        }
         displayManager.unregisterDisplayListener(displayListener)
         for (v in listOfNotNull(dock, border, blocker)) runCatching { wm.removeView(v) }
         dock = null
@@ -306,7 +339,8 @@ class OverlayManager(private val service: PhoneUseAccessibilityService) : Overla
     }
 
     override suspend fun <T> hiddenForCapture(block: suspend () -> T): T {
-        if (!shown) return block()
+        // Keep the live mic indicator and Stop visible during continuous sharing.
+        if (!shown || livePanel != null) return block()
         var entered = false
         try {
             withContext(NonCancellableMain) {
@@ -383,7 +417,7 @@ class OverlayManager(private val service: PhoneUseAccessibilityService) : Overla
         return true
     }
 
-    private fun isInDock(x: Int, y: Int): Boolean {
+    internal fun isInDock(x: Int, y: Int): Boolean {
 
         val d = dock ?: return false
         if (d.visibility != View.VISIBLE) return false

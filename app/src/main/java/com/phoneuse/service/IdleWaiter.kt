@@ -2,6 +2,10 @@ package com.phoneuse.service
 
 import com.phoneuse.screen.TreeCompressor
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * How a settle wait ended (logged with the step timings). ANIMATED: the app keeps animating (a map, a player)
@@ -81,6 +85,22 @@ data class ScreenSample(val hash: Int, val busy: Boolean, val truncated: Boolean
  * break for [ANIMATION_STREAK_MS] (a map camera, a player's clock, a banner): it is animating, not loading.
  */
 class IdleWaiter(private val clock: () -> Long) {
+    // Conflated version, not a queue of accessibility data. Even events in the same millisecond invalidate a read.
+    private val changes = MutableStateFlow(0L)
+    val revision: Long get() = changes.value
+
+    suspend fun awaitChange(since: Long, maxMs: Long) {
+        // Coalesce bursts before reading the tree. Some apps never publish events, so keep a polling deadline.
+        val gap = minOf(40L, maxMs)
+        delay(gap)
+        withTimeoutOrNull(maxMs - gap) { changes.first { it != since } }
+    }
+
+    private fun changed(now: Long) {
+        lastEvent = now
+        changes.update { it + 1 }
+    }
+
     @Volatile
     private var lastEvent = Long.MIN_VALUE
 
@@ -130,7 +150,7 @@ class IdleWaiter(private val clock: () -> Long) {
         // A new window or page always counts, and so does scrolling (a fling ends, and the list must have stopped
         // before it is read); content changes may be an animation.
         if (eventType != TYPE_WINDOW_CONTENT_CHANGED) {
-            lastEvent = now
+            changed(now)
             return
         }
         val cls = className?.toString()
@@ -138,7 +158,7 @@ class IdleWaiter(private val clock: () -> Long) {
             lastAnimated = now
             return
         }
-        lastEvent = now
+        changed(now)
     }
 
     /** Updates the streak of this source; true once it has fired with no gap over [STREAK_GAP_MS] for long. */

@@ -74,7 +74,7 @@ class AttachmentStore(context: Context) {
         }
         if (front == null || front == context.packageName) return Result.Refused(USE_SIDE_BUTTON)
         val bytes = try {
-            AccessibilityDeviceController().screenshot()
+            AccessibilityDeviceController().screenshot()?.jpeg
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

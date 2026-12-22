@@ -30,7 +30,8 @@ class AccessibilityTreeReader(private val service: PhoneUseAccessibilityService)
     ): ScreenSnapshot = snapshot(displayWidth, displayHeight, density, ReadBudget(deadline, maxNodes))
 
     /** As above, with a [budget] that another thread may extend or stop while the read runs. */
-    fun snapshot(displayWidth: Int, displayHeight: Int, density: Float, budget: ReadBudget): ScreenSnapshot {
+    fun snapshot(displayWidth: Int, displayHeight: Int, density: Float, budget: ReadBudget,
+                 previewAreas: List<Bounds> = emptyList()): ScreenSnapshot {
         val windows = service.windows
         // What each window covers, for the windows below it.
         val covers = windows.map { w -> w.layer to (if (coversBelow(w)) regionRects(w) else emptyList()) }
@@ -62,7 +63,7 @@ class AccessibilityTreeReader(private val service: PhoneUseAccessibilityService)
             }
             if (isApp && firstAppPackage == null) firstAppPackage = pkg
             val above = covers.filter { it.first > w.layer }.flatMap { it.second }
-            val node = convert(root, w.id, emptyList(), above, displayWidth, displayHeight, budget)
+            val node = convert(root, w.id, emptyList(), above, displayWidth, displayHeight, budget, previewAreas)
             // App windows first (keeping their order), then system windows such as the status bar.
             if (isApp) {
                 appRoots.add(node)
@@ -81,6 +82,7 @@ class AccessibilityTreeReader(private val service: PhoneUseAccessibilityService)
             density = density,
             systemWindowIds = systemIds,
             ownAppInFront = packageName == null && ownApp,
+            ownAppVisible = ownApp,
             activeIsSystem = activeIsSystem,
             truncated = budget.truncated,
         )
@@ -120,6 +122,7 @@ class AccessibilityTreeReader(private val service: PhoneUseAccessibilityService)
         width: Int,
         height: Int,
         budget: ReadBudget,
+        previewAreas: List<Bounds>,
     ): UiNode {
         val r = Rect()
         n.getBoundsInScreen(r)
@@ -133,7 +136,13 @@ class AccessibilityTreeReader(private val service: PhoneUseAccessibilityService)
             for (i in 0 until n.childCount) {
                 if (budget.truncated) break
                 val c = n.getChild(i) ?: continue
-                children.add(convert(c, windowId, path + i, above, width, height, budget))
+                // Off-region subtrees (including embedded WebViews) may be slow. Only an
+                // advisory preview may prune them. Always descend through unknown bounds.
+                if (previewAreas.isNotEmpty()) {
+                    val area = boundsOf(c)
+                    if (!area.isEmpty && previewAreas.none(area::intersects)) continue
+                }
+                children.add(convert(c, windowId, path + i, above, width, height, budget, previewAreas))
             }
         }
         var uncovered: Bounds? = null
@@ -156,6 +165,8 @@ class AccessibilityTreeReader(private val service: PhoneUseAccessibilityService)
             text = n.text?.toString(),
             contentDescription = n.contentDescription?.toString(),
             hint = n.hintText?.toString(),
+            showingHint = n.isShowingHintText,
+            heading = n.isHeading,
             viewId = n.viewIdResourceName,
             bounds = bounds,
             clickable = n.isClickable,

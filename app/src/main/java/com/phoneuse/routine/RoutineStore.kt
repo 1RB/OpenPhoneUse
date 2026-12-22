@@ -59,9 +59,15 @@ class RoutineStore(private val file: File, private val clock: () -> Long = Syste
 
     fun get(id: Long): Routine? = synchronized(lock) { data.routines.firstOrNull { it.id == id } }
 
-    /** Adds [routine] (id 0) or replaces the one with its id; returns it as stored. */
+    /**
+     * Adds [routine] (id 0) or replaces the one with its id; returns it as stored. A new routine from a chat card
+     * whose card was already saved (a second tap on 루틴 저장) returns the stored one instead of adding a copy.
+     */
     fun save(routine: Routine): Routine = edit { d ->
-        if (routine.id == 0L || d.routines.none { it.id == routine.id }) {
+        val fromSavedCard = routine.cardKey?.takeIf { routine.id == 0L }?.let { k -> d.routines.firstOrNull { it.cardKey == k } }
+        if (fromSavedCard != null) {
+            d to fromSavedCard
+        } else if (routine.id == 0L || d.routines.none { it.id == routine.id }) {
             val stored = routine.copy(id = if (routine.id == 0L) d.nextId else routine.id)
             d.copy(nextId = maxOf(d.nextId, stored.id) + 1, routines = d.routines + stored) to stored
         } else {
@@ -242,6 +248,18 @@ class RoutineStore(private val file: File, private val clock: () -> Long = Syste
     /** Set when an unreadable file could not be moved aside: nothing is written over it. */
     private var readOnly = false
 
+    /**
+     * Deletes every unreadable routines file kept aside (`routines.broken-<time>.json`), for "모든 데이터 지우기".
+     * True when none is left.
+     */
+    fun deleteBrokenCopies(): Boolean {
+        val dir = file.parentFile ?: return true
+        val copies = dir.listFiles { f -> f.isFile && BROKEN.matches(f.name) }.orEmpty()
+        val left = copies.count { !it.delete() }
+        if (left == 0) brokenAside = null
+        return left == 0
+    }
+
     private fun moveAside() {
         val aside = File(file.parentFile, "routines.broken-${clock()}.json")
         val moved = file.renameTo(aside) || try {
@@ -320,5 +338,6 @@ class RoutineStore(private val file: File, private val clock: () -> Long = Syste
 
     companion object {
         const val FILE_NAME = "routines.json"
+        private val BROKEN = Regex("""routines\.broken-.*\.json""")
     }
 }

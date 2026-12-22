@@ -15,8 +15,6 @@ class TimedUserGate(
     private val onWaiting: (String) -> Unit = {},
 ) : UserGate {
     override suspend fun confirm(category: RiskCategory, summary: String): Boolean {
-        // A scheduled task cannot initiate hands-free approval, even if its card is visible.
-        kotlin.coroutines.coroutineContext[com.phoneuse.voice.AlarmTicket]?.disable()
         onWaiting(summary)
         return withTimeoutOrNull(timeoutMs) { inner.confirm(category, summary) } ?: false
     }

@@ -4,6 +4,7 @@ import com.phoneuse.memory.Confidence
 import com.phoneuse.memory.Memory
 import com.phoneuse.memory.MemoryKind
 import com.phoneuse.memory.MemoryRanker
+import com.phoneuse.screen.CoordinateFormat
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -106,12 +107,27 @@ class AgentPromptTest {
         // Safety rules are still there.
         assertTrue("unless the screen is still loading; then call wait" in i)
         for (rule in listOf(
-            "Never type passwords", "user_authorized=true only", "Never guess who receives", "stay_in_app=true only",
-            "Call ask_user only when truly blocked", "Risky actions (sending, paying, deleting, security changes) are confirmed by the app automatically",
-            "Never ask to confirm something the user already asked for", "Messages that start with \"사용자 추가 지시\"",
+            "Never type passwords", "user_authorized: true only if the user's own message asked for exactly this step", "set risk whenever it is more than none", "never makes a step safer", "Never guess who receives", "stay_in_app=true only",
+            "Call ask_user only when truly blocked", "The app asks the user itself", "Messages that start with \"사용자 추가 지시\"",
             "Never for a task you carried out inside an app",
         )) {
             assertTrue(rule, rule in i)
+        }
+    }
+
+    /** Control rules say one format, and only what this run's model gets. */
+    @Test fun theControlRulesFollowTheModel() {
+        val pixels = AgentPrompt.instructions(CoordinateFormat.IMAGE_PIXELS, images = true)
+        assertEquals(AgentPrompt.INSTRUCTIONS, pixels)
+        assertTrue("pixels of the latest screenshot" in pixels && "tap that point with x and y" in pixels)
+        val shares = AgentPrompt.instructions(CoordinateFormat.NORMALIZED_1000, images = true)
+        assertTrue("0 to 1000 across the screen's width" in shares && "pixels of the latest" !in shares)
+        val text = AgentPrompt.instructions(CoordinateFormat.NORMALIZED_1000, images = false)
+        assertTrue("You get no screenshots in this run" in text && "Look at the screenshot" !in text)
+        for (p in listOf(pixels, shares, text)) {
+            assertFalse(p, Regex("""\{(screen|control|risk)}""").containsMatchIn(p))
+            assertFalse(p, "Every screen comes twice" in p)
+            assertTrue(RiskDeclaration.PROMPT in p)
         }
     }
 

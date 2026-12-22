@@ -5,8 +5,8 @@ import com.phoneuse.risk.RiskCategory
 /**
  * The confirmations Settings "메시지 보내기 전 확인" can switch off: SEND (messages, mail, posts) and CHANGE (alarm,
  * wallpaper). MONEY, SECURITY and DELETE are the user's own always-confirm scope and always ask here; the one
- * exception is upstream: ToolExecutor lets a DELETE through without reaching the gate when the user's own words
- * asked for it and the AI judge calls it that single recoverable item (see ToolExecutor.deleteSkips).
+ * exception is upstream: ToolExecutor lets a DELETE through without reaching the gate when the model declares it a
+ * single item that can be undone and that the user asked for (see ToolExecutor.requiredConfirmation).
  */
 object ConfirmPolicy {
     val SWITCHABLE: Set<RiskCategory> = setOf(RiskCategory.SEND, RiskCategory.CHANGE)

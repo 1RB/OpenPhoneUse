@@ -17,8 +17,8 @@ import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 
 /**
- * run_route: replays a saved route as one `batch` through the executor, so every risk check and confirmation works
- * as in a batch the model wrote. A replay that stops counts against the route (two in a row delete it), and the
+ * run_route: replays a saved route as one `batch` through the executor, with the risk each step was declared with, so
+ * every check and confirmation works as in a batch the model wrote. A replay that stops counts against the route (two in a row delete it), and the
  * part that ran goes to the run's [RouteRecorder], so the run that finishes the task by hand learns the route again.
  */
 internal object RouteReplay {
@@ -88,7 +88,7 @@ internal object RouteReplay {
         } else if (done > 0) {
             // The part that ran, so the run that finishes by hand learns the whole way again.
             val ran = buildJsonObject { put("actions", actions) }
-            recorder.step(InputItem.FunctionCall(call.callId, "batch", ran.toString()), current, result.output)
+            recorder.step(InputItem.FunctionCall(call.callId, "batch", ran.toString()), current, result.output, replayed = true)
         }
         val head = if (ok) "Route $id done." else "Route $id stopped; carry on from this screen yourself."
         return result.copy(output = head + "\n" + result.output)

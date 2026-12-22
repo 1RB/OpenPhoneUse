@@ -3,6 +3,8 @@ package com.phoneuse.connectors
 import com.phoneuse.i18n.tr
 import com.phoneuse.agent.ConnectorTools
 import com.phoneuse.agent.ActionFact
+import com.phoneuse.agent.ConfirmPolicyGate
+import com.phoneuse.agent.RiskDeclaration
 import com.phoneuse.agent.ToolResult
 import com.phoneuse.agent.UserGate
 import com.phoneuse.auth.AuthException
@@ -13,6 +15,8 @@ import com.phoneuse.mcp.McpOAuth
 import com.phoneuse.mcp.McpRegistry
 import com.phoneuse.mcp.McpServer
 import com.phoneuse.model.ToolSpec
+import com.phoneuse.risk.RiskCategory
+import com.phoneuse.risk.severer
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
@@ -152,16 +156,22 @@ class Connectors(
 
         override fun handles(name: String): Boolean = name in byName || (google != null && name in google.names)
 
-        override suspend fun call(name: String, args: JsonObject, gate: UserGate): ToolResult {
-            byName[name]?.let { return callMcp(it, args, gate) }
+        override suspend fun call(name: String, args: JsonObject, gate: UserGate, claimCounts: Boolean): ToolResult {
+            byName[name]?.let { return callMcp(it, args, gate, claimCounts) }
             return google?.call(name, args, gate) ?: fail("unknown tool $name")
         }
 
-        private suspend fun callMcp(tool: ExposedTool, args: JsonObject, gate: UserGate): ToolResult {
-            tool.risk?.let { category ->
+        private suspend fun callMcp(tool: ExposedTool, all: JsonObject, gate: UserGate, claimCounts: Boolean): ToolResult {
+            // Throws when it is missing, before anything reaches the server.
+            val declared = RiskDeclaration.parse(all, tool.declarePrefix)
+            val args = JsonObject(all - RiskDeclaration.KEYS.map { tool.declarePrefix + it }.toSet())
+            val claimed = declared.requested && claimCounts
+            val asked = severer(declared.category, tool.risk).takeUnless { it == RiskCategory.CHANGE && claimed }
+            asked?.let { category ->
                 // Server-chosen names go through the same cleaning as tool names, so the card cannot be dressed up.
                 val toolName = McpRegistry.part(tool.tool.name, "tool").take(NAME_PREVIEW)
-                if (!gate.confirm(category, "${tool.server.name} · $toolName: ${argsPreview(args)}")) {
+                val summary = listOfNotNull(declared.effect, "${tool.server.name} · $toolName: ${argsPreview(args)}").joinToString("\n")
+                if (!((gate as? ConfirmPolicyGate)?.forClaim(claimed) ?: gate).confirm(category, summary)) {
                     return ToolResult("CANCELLED by user", null, null, null, fact = ActionFact.Declined)
                 }
             }

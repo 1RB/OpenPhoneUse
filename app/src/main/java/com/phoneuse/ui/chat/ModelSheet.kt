@@ -1,295 +1,221 @@
 package com.phoneuse.ui.chat
 
-import com.phoneuse.i18n.tr
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.phoneuse.app.MODEL_PRESETS
-import com.phoneuse.app.ReasoningEffort
+import com.phoneuse.app.AuthMode
+import com.phoneuse.app.ModelProviders
 import com.phoneuse.app.SettingsStore
-import com.phoneuse.auth.PlanConfig
-import com.phoneuse.ui.theme.ButtonKind
-import com.phoneuse.ui.theme.PlexMono
-import com.phoneuse.ui.theme.PuButton
+import com.phoneuse.auth.PlanSignIn
+import com.phoneuse.auth.SignInState
+import com.phoneuse.i18n.tr
+import com.phoneuse.ui.settings.AccountInfo
+import com.phoneuse.ui.settings.ChipButton
+import com.phoneuse.ui.settings.ChipKind
+import com.phoneuse.ui.settings.ConnectFlow
+import com.phoneuse.ui.settings.ModelOptionList
+import com.phoneuse.ui.settings.ProviderHeader
+import com.phoneuse.ui.settings.SheetChrome
+import com.phoneuse.ui.settings.rememberProviderMenus
 import com.phoneuse.ui.theme.PuIcons
-import com.phoneuse.ui.theme.PuRadio
-import com.phoneuse.ui.theme.PuSwitch
-import com.phoneuse.ui.theme.Segmented
+import com.phoneuse.ui.theme.SheetGrip
+import com.phoneuse.ui.theme.SheetShape
 import com.phoneuse.ui.theme.pu
+import com.phoneuse.ui.usage.PlanUsageBars
+import kotlinx.coroutines.launch
+import okhttp3.OkHttpClient
 
-val EFFORT_OPTIONS get() = listOf(ReasoningEffort.LOW to tr("Low", "낮음"), ReasoningEffort.MEDIUM to tr("Medium", "보통"), ReasoningEffort.HIGH to tr("High", "높음"))
-
-/** The names of these two settings, shared by this sheet and Settings so the two screens cannot drift apart. */
-val FAST_MODE_LABEL get() = tr("Fast mode", "빠른 모드")
-val REASONING_EFFORT_LABEL get() = tr("Reasoning effort", "추론 강도")
+/** The name of fast mode, wherever it is offered. */
+val FAST_MODE_LABEL get() = tr("Fast mode", "Fast 모드")
 
 /**
- * What the model list offers for the chosen provider: [presets] first, then the ids its own models endpoint
- * [listed] for the user's key ([listError] when that failed), whether fast mode applies, and whether requests use
- * the signed-in ChatGPT plan ([planUsage]).
+ * The model sheet, opened from the model name at the top of the chat: every connected AI with its models, the one in
+ * use in bold with a check. One tap switches AI and model together and closes the sheet. Each AI is a quiet name
+ * heading over its rows; OpenAI's carry a small "Fast" toggle (its priority tier, the only fast mode there is), and the
+ * ChatGPT plan its 5-hour and weekly usage. Last, "AI 연결하기". With nothing connected the sheet is the connect flow.
  */
-data class ModelChoices(
-    val presets: List<String> = MODEL_PRESETS,
-    val listed: List<String> = emptyList(),
-    val defaultModel: String = SettingsStore.DEFAULT_MODEL,
-    val fastSupported: Boolean = true,
-    val listError: String? = null,
-    val planUsage: Boolean = false,
-    /** Whether "자동" (follow the newest of the default's family) applies; an OpenAI-compatible server has no default. */
-    val autoSupported: Boolean = true,
-)
-
-/** The ModelSheet board: model presets + custom id, fast mode, reasoning effort. Changes apply at once. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ModelSheet(
-    model: String,
+    settings: SettingsStore,
+    http: OkHttpClient,
+    account: AccountInfo,
     fast: Boolean,
-    effort: ReasoningEffort,
-    onModel: (String) -> Unit,
-    onFast: (Boolean) -> Unit,
-    onEffort: (ReasoningEffort) -> Unit,
+    onAccountChanged: () -> Unit,
     onDismiss: () -> Unit,
-    choices: ModelChoices = ModelChoices(),
-    auto: Boolean = false,
-    onAuto: (() -> Unit)? = null,
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        shape = SheetShape,
         containerColor = pu.surface,
         scrimColor = pu.scrim,
-        dragHandle = {
-            Box(Modifier.padding(top = 10.dp, bottom = 10.dp).size(36.dp, 4.dp).clip(RoundedCornerShape(2.dp)).background(pu.inputBorder))
-        },
+        dragHandle = { SheetGrip() },
     ) {
-        ModelSettingsContent(model, fast, effort, onModel, onFast, onEffort, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 28.dp), choices, auto, onAuto)
+        ModelSheetContent(settings, http, account, fast, onAccountChanged, onDismiss)
     }
 }
 
 @Composable
-fun ModelSettingsContent(
-    model: String,
+private fun ModelSheetContent(
+    settings: SettingsStore,
+    http: OkHttpClient,
+    account: AccountInfo,
     fast: Boolean,
-    effort: ReasoningEffort,
-    onModel: (String) -> Unit,
-    onFast: (Boolean) -> Unit,
-    onEffort: (ReasoningEffort) -> Unit,
-    modifier: Modifier = Modifier,
-    choices: ModelChoices = ModelChoices(),
-    auto: Boolean = false,
-    onAuto: (() -> Unit)? = null,
+    onAccountChanged: () -> Unit,
+    onDismiss: () -> Unit,
 ) {
     val c = pu
-    val context = LocalContext.current
-    val known = (choices.presets + choices.listed).distinct()
-    var custom by remember { mutableStateOf(false) }
-    var customText by remember { mutableStateOf(if (model in known) "" else model) }
-    Column(modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(tr("Model", "모델"), Modifier.padding(start = 4.dp, bottom = 6.dp), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = c.text)
-        if (choices.planUsage) {
-            Text(
-                tr("Using ChatGPT plan · Manage usage", "ChatGPT 요금제 사용 중 · 사용량 관리"),
-                Modifier
-                    .clip(RoundedCornerShape(6.dp))
-                    .clickable(role = Role.Button) {
-                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(PlanConfig.MANAGE_USAGE_URL))) }
-                    }
-                    .padding(start = 4.dp, end = 4.dp, top = 2.dp, bottom = 8.dp),
-                fontSize = 12.5.sp,
-                color = c.textSub,
-                textDecoration = TextDecoration.Underline,
-            )
-        }
-        // "자동": follows the newest of the default's family; any row below pins that model, today's newest too.
-        if (onAuto != null) {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 60.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(if (auto) c.accentSoft else Color.Transparent)
-                    .selectable(selected = auto, role = Role.RadioButton) { onAuto(); custom = false }
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                PuRadio(auto)
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        tr("Auto · always the newest", "자동 · 항상 최신 모델"),
-                        fontSize = 15.sp,
-                        fontWeight = if (auto) FontWeight.Medium else FontWeight.Normal,
-                        color = c.text,
-                        maxLines = 1,
-                    )
-                    Text(tr("Now: ", "지금: ") + modelDisplayName(choices.defaultModel), fontSize = 12.5.sp, color = c.textSub, maxLines = 1)
-                }
-            }
-        }
-        // A blank model (an OpenAI-compatible server before one is picked) is no row of its own.
-        val options = if (model in known || model.isBlank()) known else known + model
-        for (id in options) {
-            val on = id == model && !(onAuto != null && auto)
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .height(52.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(if (on) c.accentSoft else Color.Transparent)
-                    .selectable(selected = on, role = Role.RadioButton) { onModel(id); custom = false }
-                    .padding(horizontal = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                PuRadio(on)
-                Spacer(Modifier.width(12.dp))
-                Text(
-                    modelDisplayName(id),
-                    Modifier.weight(1f),
-                    fontSize = 15.sp,
-                    fontWeight = if (on) FontWeight.Medium else FontWeight.Normal,
-                    color = c.text,
-                    maxLines = 1,
+    val scope = rememberCoroutineScope()
+    var version by remember { mutableIntStateOf(0) }
+    val menus by rememberProviderMenus(settings, http, account, version)
+    // Once in the flow it stays there until it ends, though its first connection fills the list behind it.
+    var connecting by rememberSaveable { mutableStateOf(false) }
+    val list = menus
+    LaunchedEffect(list?.isEmpty()) { if (list?.isEmpty() == true) connecting = true }
+
+    when {
+        list == null -> Box(Modifier.fillMaxWidth().height(160.dp), contentAlignment = Alignment.Center) { com.phoneuse.ui.settings.Spinner() }
+        connecting || list.isEmpty() -> ConnectFlow(
+            settings, http, account, onAccountChanged = { version++; onAccountChanged() },
+            onClose = if (list.isEmpty()) null else ({ connecting = false }),
+            onDone = { connecting = false; onDismiss() },
+            chrome = { title, back, body -> SheetChrome(title, back, body) },
+        )
+        else -> SheetChrome(tr("Model", "모델"), null) {
+            list.forEachIndexed { i, menu ->
+                if (i > 0) Box(Modifier.padding(horizontal = 12.dp, vertical = 6.dp).fillMaxWidth().height(1.dp).background(c.lineSoft))
+                ProviderHeader(
+                    menu,
+                    trailing = if (ModelProviders.supportsFast(menu.mode) && !menu.provider.needsPlanConsent) ({
+                        FastToggle(fast) { v -> scope.launch { settings.setFastMode(v) } }
+                    }) else null,
                 )
-                if (onAuto == null && id == choices.defaultModel) {
-                    Text(
-                        tr("Default", "기본"),
-                        Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(c.surface)
-                            .border(1.dp, c.accentBorder, RoundedCornerShape(6.dp))
-                            .padding(horizontal = 7.dp, vertical = 2.dp),
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = c.accentText,
+                if (menu.provider.needsPlanConsent) PlanConsentRow() else {
+                    if (menu.mode == AuthMode.CHATGPT) PlanUsageBars(Modifier.padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 8.dp))
+                    ModelOptionList(
+                        menu.options,
+                        onPick = { o ->
+                            scope.launch {
+                                settings.useModel(menu.mode, o.model)
+                                onAccountChanged()
+                                onDismiss()
+                            }
+                        },
+                        onCustom = { id ->
+                            scope.launch {
+                                settings.useModel(menu.mode, id)
+                                onAccountChanged()
+                                onDismiss()
+                            }
+                        },
+                        loading = menu.loading,
+                        error = menu.error,
                     )
                 }
             }
-        }
-        if (!custom) {
+            Box(Modifier.padding(horizontal = 12.dp, vertical = 8.dp).fillMaxWidth().height(1.dp).background(c.lineSoft))
             Row(
-                Modifier
-                    .fillMaxWidth()
-                    .height(52.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .clickable(role = Role.Button) { custom = true }
-                    .padding(horizontal = 14.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) { connecting = true }
+                    .heightIn(min = 48.dp).padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(PuIcons.Plus, null, tint = c.text2, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(12.dp))
-                Text(tr("Enter manually", "직접 입력"), fontSize = 15.sp, color = c.text2)
-            }
-        } else {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                val save = {
-                    if (customText.isNotBlank()) {
-                        onModel(customText.trim())
-                        custom = false
-                    }
+                Box(Modifier.size(26.dp).clip(CircleShape).background(c.segmentBg), contentAlignment = Alignment.Center) {
+                    Icon(PuIcons.Plus, null, tint = c.text, modifier = Modifier.size(15.dp))
                 }
-                Box(
-                    Modifier
-                        .weight(1f)
-                        .height(44.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .border(1.dp, c.inputBorder, RoundedCornerShape(14.dp))
-                        .padding(horizontal = 14.dp),
-                    contentAlignment = Alignment.CenterStart,
-                ) {
-                    if (customText.isEmpty()) {
-                        val example = choices.defaultModel.ifBlank { null }
-                        Text(if (example != null) tr("Model ID (e.g. $example)", "모델 ID (예: $example)") else tr("Model ID", "모델 ID"), fontSize = 14.sp, color = c.textSub)
-                    }
-                    BasicTextField(
-                        customText,
-                        { customText = it },
-                        singleLine = true,
-                        textStyle = TextStyle(fontFamily = PlexMono, fontSize = 14.sp, color = c.text),
-                        cursorBrush = SolidColor(c.accent),
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                        keyboardActions = KeyboardActions(onDone = { save() }),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-                PuButton(tr("Save", "저장"), save, height = 44.dp, radius = 12.dp, enabled = customText.isNotBlank(), kind = ButtonKind.PRIMARY, fontSize = 14)
+                Spacer(Modifier.size(12.dp))
+                Text(tr("Connect an AI", "AI 연결하기"), fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium, color = c.text)
             }
         }
+    }
+}
 
-        choices.listError?.let { Text(it, Modifier.padding(horizontal = 14.dp), fontSize = 12.5.sp, color = c.textSub) }
+/**
+ * A ChatGPT sign-in that wasn't granted plan use can't run a task, so in place of its models: why, and
+ * "요금제 사용 허용", which asks the same account for the permission in the browser.
+ */
+@Composable
+private fun PlanConsentRow() {
+    val c = pu
+    val login by PlanSignIn.state.collectAsState()
+    val busy = login == SignInState.Waiting || login == SignInState.Verifying
+    Row(
+        Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            tr("Plan use isn't allowed for this sign-in, so it can't run tasks yet.", "이 로그인은 요금제 사용이 허용되지 않아 아직 작업에 쓸 수 없어요."),
+            Modifier.weight(1f).padding(end = 8.dp), fontSize = 13.sp, lineHeight = 18.sp, color = c.textSub,
+        )
+        if (busy) com.phoneuse.ui.settings.Spinner()
+        else ChipButton(tr("Allow plan use", "요금제 사용 허용"), { PlanSignIn.start(null, true) }, kind = ChipKind.PRIMARY)
+    }
+}
 
-        Box(Modifier.padding(horizontal = 4.dp, vertical = 10.dp).fillMaxWidth().height(1.dp).background(c.lineSoft))
-
-        // Fast mode is OpenAI's priority tier; other providers have none.
-        if (choices.fastSupported) Row(
-            Modifier.fillMaxWidth().padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+/**
+ * OpenAI's fast mode as a small pill beside its heading: "⚡ Fast", filled while on. It applies whenever an OpenAI
+ * sign-in or key runs the chat; other AIs have no such tier.
+ */
+@Composable
+private fun FastToggle(on: Boolean, onChange: (Boolean) -> Unit) {
+    val c = pu
+    val description = FAST_MODE_LABEL + tr(": about 1.5x faster, uses your plan or credits faster", ": 약 1.5배 빠르게, 요금제나 크레딧을 더 빨리 써요")
+    Row(
+        Modifier
+            .heightIn(min = 36.dp)
+            .clip(CircleShape)
+            .toggleable(value = on, role = Role.Switch, onValueChange = onChange)
+            .semantics { contentDescription = description }
+            .padding(vertical = 4.dp, horizontal = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(
+            Modifier
+                .clip(CircleShape)
+                .background(if (on) c.primary else androidx.compose.ui.graphics.Color.Transparent)
+                .border(1.dp, if (on) c.primary else c.inputBorder, CircleShape)
+                .padding(start = 8.dp, end = 10.dp, top = 4.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(
-                Modifier.size(32.dp).clip(RoundedCornerShape(10.dp)).background(c.accentSoft),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(PuIcons.Bolt, null, tint = c.text, modifier = Modifier.size(16.dp))
-            }
-            Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                Text(FAST_MODE_LABEL, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = c.text)
-                Text(tr("About 1.5x faster · uses your plan or credits faster", "약 1.5배 빠르게 · 요금제나 크레딧을 더 빨리 써요"), fontSize = 12.5.sp, color = c.textSub)
-            }
-            PuSwitch(fast, onFast, FAST_MODE_LABEL, width = 52.dp, height = 32.dp)
-        }
-
-        Column(Modifier.padding(start = 14.dp, end = 4.dp, top = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(REASONING_EFFORT_LABEL, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = c.text)
-            Segmented(EFFORT_OPTIONS, effort, onEffort)
-            Text(tr("Lower is faster. If complex tasks keep going astray, turn it up.", "낮을수록 빨라요. 복잡한 작업이 자꾸 헤매면 올려 보세요."), fontSize = 12.5.sp, lineHeight = 18.sp, color = c.textSub)
+            Icon(PuIcons.Bolt, null, tint = if (on) c.onPrimary else c.textSub, modifier = Modifier.size(12.dp))
+            Spacer(Modifier.size(3.dp))
+            Text("Fast", fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold, color = if (on) c.onPrimary else c.textSub)
         }
     }
 }

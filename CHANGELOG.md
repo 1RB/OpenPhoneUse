@@ -4,10 +4,71 @@ All notable changes to OpenPhoneUse are listed here, newest first. The format fo
 
 ## [Unreleased]
 
+### Fixed
+
+- When two fields on the screen share a hint, such as two "City" fields, a saved route could type into the wrong one and report success. The app now skips saving an ambiguous route or stops replay before typing. (#72)
+
+## [1.0.0-beta.1] - 2026-12-20
+
+A pre-release of 1.0.0 for testing and feedback. It brings together everything planned for 1.0.0 so far. Expect rough edges; please report them on GitHub. The main download stays 0.0.10 until 1.0.0 is published.
+
+### New
+
+- **New design.** The app is built around the agent: a new theme, chat, cards, overlay and settings, with the agent's character at the centre of an empty chat. It is black and white throughout, with no violet accent.
+- **One conversation.** You see one conversation. The app keeps track of separate topics inside it on its own and never shows them. A task started from Skydive, a routine or the side button appears in the same conversation. Older messages load as you scroll.
+- **Four tabs:** Chat, Routines, Memory and Settings. The selected tab shows its label.
+- **Memory tab.** See, search, confirm, edit and delete what the app remembers. The **Use memory** and **Remember from chats automatically** switches are here. Skydive also uses confirmed memories.
+- **Routines without fixed templates.** Write a routine in a sentence and the AI drafts it, or start from a fill-in template: at a time, when you arrive somewhere, when a notification comes, or when something connects. **추천 받기** (Suggest) asks the connected model for three suggestions made for you; it sends only confirmed memories, your routine names and recent chat titles. Routine cards are simpler.
+- **Model sheet in the chat.** Switch the AI and the model in one tap. Fast mode is there for OpenAI. With a ChatGPT plan, the 5-hour and weekly usage show as bars when the service reports them.
+- **Connect an AI, grouped by company.** OpenAI with a ChatGPT plan sign-in or an API key; Anthropic Claude, Google Gemini and xAI Grok with an API key; or your own server. Claude and Gemini subscriptions cannot be used to sign in, because their terms do not allow other apps to use them.
+- **Settings** has search, and is grouped into Personalization, AI models (connected AIs, connecting an AI, web search), Connections (Connectors, Skydive), Permissions, Phone control, Privacy and data, and the app's own sections.
+- **Permissions page.** It lists the phone permissions the app has and the accounts and keys you connected, and lets you revoke each one.
+- **Export chats** as JSON, Markdown or plain text, for all time or the last 7 or 30 days, with or without attachments (in a ZIP). Privacy and data also sets how long chats are kept and deletes everything.
+- **Chat.** The steps of a task fold under **작업 N단계** (N steps) and scroll inside the fold when the list is long. A saved memory shows as a quiet **기억 저장됨** (Memory saved) fold with undo. A Skydive session started by talking shows as **Skydive 시작** (Skydive started) instead of "말로 지시할게요", and Skydive's earlier remarks fold under its last reply. **+** opens a bottom sheet to attach Photos, Camera, the current screen or Files.
+- **Skydive:** use OpenAI Skydive as a floating orb over your other apps, by voice or typing. The session survives the phone turning or folding, it can double-tap, and its taps keep working after the phone has slept for a long time. See [docs/SKYDIVE.md](docs/SKYDIVE.md) for what it sends and its risks.
+- **Gemini Live (experimental)**: talk to Gemini Live about the screen you are on. It is hidden by default; turn it on under **Settings → Advanced → Experimental features**, and only then does it appear in the chat's ⋯ menu.
+
+### Changed
+
+- **The agent taps what it sees.** With a model that takes images, the agent looks at the screenshot and touches that point, so it can use icons, maps, games and drawings the element list does not describe. Each model family gets coordinates in its own format (pixels for Claude and GPT, 0 to 1000 for Gemini; the same is assumed for Grok, Qwen and other servers). Before each touch the app checks that the same thing is still there.
+- **The model judges risk, not a word list.** Every action can say what it will do; one that says nothing counts as harmless. Opening your order history, a post office page or clearing a search no longer brings up a card. Money, security, and permanent or bulk deletion always ask. A setting change or a single deletion asks unless you asked for it. The "AI safety check" setting is gone, since the check is always on. Skydive also leaves the judgment to its model.
+- **The model always sees the whole screen.** The setting that limited what is sent to the model is gone.
+- **Fewer model settings.** Reasoning effort, the fast helper and "routines on a light model" are no longer settings: the main model thinks at medium effort, the helper is used where the provider has a light model, and routines use the model you chose.
+- The default for ChatGPT and OpenAI API accounts is GPT-6.3 Astra with fast mode on.
+- Saved routes from earlier versions are removed, because they do not say how risky each step is. The agent saves them again as it works.
+
+### Removed
+
+- Everything around the chat that is not the agent. The home screen's Today tiles, shortcuts and suggestion cards, the notification summary screen, the daily summary, proactive help, background notification analysis and the home-screen widgets are gone. A new chat shows one line and the composer. What these features had saved on the phone, such as payments and parcels read from notifications, is deleted on update. You can still ask for a notification summary in chat; the model then reads the notifications for that request only.
+- The voice approval for alarm cards. Alarm cards are approved by tapping, like the other cards.
+- The foldable result pane and the tabletop (Flex) screen, with the **On the unfolded screen** setting. Unfolded and tabletop screens show the one chat in the middle, with the tab bar. The small progress window in split screen stays.
+- The route and parcel cards. Route and parcel cards in older chats now show as a plain list.
+- The Outlook and Spotify connectors that were marked "coming soon".
+
+### Fixed
+
+- Signing in to an MCP connector such as Notion no longer runs twice.
+
+## [0.0.11-beta.3]
+
+- The agent keeps a short trail of observed apps and can resume earlier screens during a transfer. Ambiguous launcher names require a specific destination.
+- Batched actions stop if a different app appears unexpectedly, an input label matches multiple editors, or the next screen fails to show the complete edit in the original field.
+- A missing editor triggers one independent observation inside the existing timeout. A stopped sequence reports how far it got and blocks immediate replays of the same dispatched prefix containing edits or taps.
+
+## [0.0.11-beta.2]
+
+- Fixed an issue where changing apps could silently cut the end off a number or identifier. The summary keeps the first eight labels as shown to the model, including any existing truncation marks.
+
+## [0.0.11-beta.1]
+
+- **Early access.** Review the screen before approving consequential actions. A change of instructions cannot undo actions that Android or another app has already received.
+- A correction sent during a task now appears in the same conversation as a user message. Follow-up questions can use the revised details, even after a normal stop and restart.
+- Pending corrections block stale actions before dispatch, including a tap chosen while the model was thinking and later actions in a batch. The assistant keeps observations of steps it already completed.
+- The assistant now prioritizes the response format you request over its default Markdown styling.
+
 - OpenCode Go and Zen work as an **Other (OpenAI-compatible)** server. A chat request now carries the per-conversation `x-opencode-session` header those gateways require, so it answers instead of failing with `400 MissingSessionID`.
 - Tap the search summary under an answer to see the queries and cited pages. Searches with the same queries share a heading. Pages already listed on a results card stay on the card. When there are no other citations, the summary shows just the search count and opens the queries if available. When the sheet lists pages, the source count includes all distinct citations in the answer. Pages without a matching search appear under "Sources cited". (#36)
 - Source links on results cards now open even when the address starts with uppercase `HTTPS://`. A link without a title shows its site name.
-- Choose which tiles appear on Today and where they sit. Hold and drag a tile to move it, or drag a corner to resize it. Other tiles shift to make room. In the editor, TalkBack move actions and Alt + arrow keys can swap tiles even on a full board. Today remembers your layout between launches. (#47)
 - Tap an action in a live or saved chat to see what the phone did. When OpenPhoneUse couldn't confirm the outcome it says so, and the assistant's own sentence about the following screen can appear below, marked "The assistant saw:". Link steps can name the intended action in plain language and show the destination's host. Volume steps name the control and show the level the phone reported. Each plan update appears where it happened among the steps. Expand it to see the checklist recorded at that point. (#36)
 - In an answer that used web search, a source reference the model put in the middle of a line, for example between two sentences, no longer leaves a double space.
 - Routes: a task that worked is saved as a route the next run can replay in one step, so a request done before (for example searching an app for articles about something) skips most model calls. Each step is found by its label on screen, and what you typed is kept as a blank to fill, never saved. A replay that gets stuck hands over to the agent, which finishes the task and learns the way again; a route that fails twice in a row is dropped. Routes are kept with the app tips, under the same memory switch, and never include steps that pay, send, delete or change settings.
@@ -18,7 +79,7 @@ All notable changes to OpenPhoneUse are listed here, newest first. The format fo
 - A tap the app reports as done but that changes nothing is touched once more for real, and a step that leaves the screen exactly as it was says "no visible change", so the agent stops repeating it. A step that only changes a number, like a quantity going up, counts as a change.
 - The agent opens an app fresh only the first time in a task, checks results on the screen it is on instead of leaving and reopening, and asks when the screen cannot show which item you meant.
 
-- The default model is GPT-6.2 Sol, in place of GPT-6.1 Terra, for the ChatGPT plan and an OpenAI API key. A model you picked yourself stays as it is; with **Auto**, the app moves to GPT-6.2 Sol.
+- The built-in default for ChatGPT and OpenAI API accounts is GPT-6.3 Astra. An explicit model selection stays in place. Auto can follow the model list available to your account.
 
 - More AI providers under **Other (OpenAI-compatible)**: Cerebras, Fireworks, Kimi, Z.ai (GLM), Qwen, MiniMax, Hugging Face, NVIDIA, SambaNova, DeepInfra, Nebius, SiliconFlow, Cohere, Upstage and CLOVA Studio online, and vLLM, llama.cpp and Jan on the phone. Settings shows online services and servers on the phone as two groups.
 - A server that refuses the usage request in the stream (CLOVA Studio, SambaNova) is asked again without it instead of failing.
@@ -98,6 +159,7 @@ First release.
 
 Anyone with an earlier test build must uninstall it first: those were signed with a different key and carry a higher version code.
 
-[0.0.3]: https://github.com/joungminsung/openphoneuse/releases/tag/v0.0.3
-[0.0.2]: https://github.com/joungminsung/openphoneuse/releases/tag/v0.0.2
-[0.0.1]: https://github.com/joungminsung/openphoneuse/releases/tag/v0.0.1
+[1.0.0-beta.1]: https://github.com/joungminsung/OpenPhoneUse/releases/tag/v1.0.0-beta.1
+[0.0.3]: https://github.com/joungminsung/OpenPhoneUse/releases/tag/v0.0.3
+[0.0.2]: https://github.com/joungminsung/OpenPhoneUse/releases/tag/v0.0.2
+[0.0.1]: https://github.com/joungminsung/OpenPhoneUse/releases/tag/v0.0.1
