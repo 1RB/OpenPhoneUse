@@ -488,9 +488,11 @@ class AccessibilityDeviceController(
                         else -> it.text?.toString().orEmpty()
                     }
                 },
+                focusable = live.isFocusable,
                 open = {
                     val bounds = Rect()
-                    if (!live.refresh() || !matches(live) || !empty(live)) return@setHintedText false
+                    if (!live.refresh() || !matches(live)) return@setHintedText false
+                    if (!empty(live) && (live.isFocusable || live.isFocused || live.text?.toString() != text)) return@setHintedText false
                     live.getBoundsInScreen(bounds)
                     bounds.contains(point.centerX, point.centerY) &&
                         tap(point.centerX, point.centerY)
@@ -839,13 +841,15 @@ internal suspend fun <T : Any> setHintedText(
     read: (T) -> String?,
     open: suspend () -> Boolean,
     focused: () -> T?,
+    focusable: Boolean = true,
 ): Boolean? {
     if (!write(field)) return null
     delay(200)
     // An accepted value may have been formatted, capitalized or truncated by the app.
     val value = read(field) ?: return false
-    if (value.isNotEmpty()) return true
-    if (!open()) return false
+    // A non-focusable placeholder can echo the exact draft until expansion replaces it with an empty editor.
+    if (value.isNotEmpty() && (focusable || value != text)) return true
+    if (!open()) return value.isNotEmpty()
     repeat(12) {
         delay(100)
         val editor = focused() ?: return@repeat
@@ -855,5 +859,5 @@ internal suspend fun <T : Any> setHintedText(
         delay(200)
         return read(editor) == text
     }
-    return false
+    return value.isNotEmpty() && !read(field).isNullOrEmpty()
 }

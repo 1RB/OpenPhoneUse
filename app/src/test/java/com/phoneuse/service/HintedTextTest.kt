@@ -19,10 +19,24 @@ class HintedTextTest {
         assertEquals(2, polls)
     }
 
+    @Test fun placeholderEchoesDraftUntilExpansionReplacesItWithAnEmptyEditor() = runTest {
+        val writes = mutableListOf<String>()
+        var expanded = false
+        assertEquals(true, setHintedText(
+            "placeholder", "draft",
+            write = writes::add,
+            read = { if (it in writes) "draft" else "" },
+            open = { expanded = true; true },
+            focused = { if (expanded) "editor" else null },
+            focusable = false,
+        ))
+        assertEquals(listOf("placeholder", "editor"), writes)
+    }
+
     @Test fun acceptedFormattedNumberDoesNotRetry() = runTest {
         val formatted = "010-1234-5678"
         assertEquals(true, setHintedText(
-            1, "01012345678", { true }, { formatted }, { error("tap") }, { null },
+            1, "01012345678", { true }, { formatted }, { error("tap") }, { null }, focusable = false,
         ))
     }
 
