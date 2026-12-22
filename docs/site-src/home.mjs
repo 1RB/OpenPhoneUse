@@ -198,15 +198,15 @@ ${buddyDefs}
     <p class="lead">${t('안드로이드 폰을 대신 조작하는 오픈소스 AI 에이전트. <br>PC나 루팅 없이 폰에서 바로 쓰세요.', 'An open-source AI agent that controls your Android phone: it reads the screen and works across apps. No PC or root.', '画面を読み取り、アプリを操作するオープンソースのスマホ AI エージェント。<br>PC なしで Android スマホだけで使えます。', '读取屏幕、操作应用的开源手机 AI 智能体。<br>不用电脑，安卓手机上直接用。')}</p>
     <p class="cta"><a class="btn" href="${BETA_APK}">${icon('down')}${t('APK 다운로드', 'Download APK', 'APK をダウンロード', '下载 APK')}</a><a class="btn ghost" href="${REPO}">${t('GitHub', 'GitHub', 'GitHub', 'GitHub')}${icon('out')}</a></p>
     <div class="demo-controls" hidden>
-      <button type="button" aria-controls="order" data-play="${t('꽃 주문 시연 보기', 'Watch the flower order', '花の注文デモを見る', '观看订花演示')}" data-pause="${t('일시정지', 'Pause', '一時停止', '暂停')}" data-replay="${t('다시 보기', 'Replay', 'もう一度見る', '重播')}">
-        ${icon('play')}${icon('pause')}<span>${t('꽃 주문 시연 보기', 'Watch the flower order', '花の注文デモを見る', '观看订花演示')}</span>
+      <button type="button" aria-controls="order" data-play="${t('배민에서 피자 찾는 영상', 'Watch it get ready for bed', '寝る前の設定デモを見る', '观看睡前设置演示')}" data-pause="${t('일시정지', 'Pause', '一時停止', '暂停')}" data-replay="${t('다시 보기', 'Replay', 'もう一度見る', '重播')}">
+        ${icon('play')}${icon('pause')}<span>${t('배민에서 피자 찾는 영상', 'Watch it get ready for bed', '寝る前の設定デモを見る', '观看睡前设置演示')}</span>
       </button>
-      <input type="range" min="0" max="${media === 'ko' ? 16 : 17}" value="0" step="0.1" aria-label="${t('시연 재생 위치', 'Demo playback position', 'デモの再生位置', '演示播放进度')}">
-      <time>0:${media === 'ko' ? 16 : 17}</time>
+      <input type="range" min="0" max="${media === 'ko' ? 13 : 21}" value="0" step="0.1" aria-label="${t('시연 재생 위치', 'Demo playback position', 'デモの再生位置', '演示播放进度')}">
+      <time>0:${media === 'ko' ? 13 : 21}</time>
     </div>
-    <p class="cap" id="demo-note">${t(`${beta} 앱을 에뮬레이터에서 녹화했습니다. 가상 꽃집과 시연용 모델을 사용했습니다.`, `Recorded in an Android emulator with ${beta}, a simulated flower shop and a demo model.`, `${beta} のアプリ（英語表示）を Android エミュレーターで録画しました。架空の花屋とデモ用モデルを使っています。`, `在安卓模拟器中录制的 ${beta}（英文界面），使用虚构的花店和演示模型。`)}</p>
+    <p class="cap" id="demo-note">${t(`실제 배민 앱에서 GPT-6.3 Astra로 찍었습니다. 기다리는 부분은 잘랐고, 실제로는 21초 걸렸습니다. 에뮬레이터, ${beta}.`, `A real run with GPT-6.3 Astra. The waiting is cut out; it took 45 seconds. Android emulator, ${beta}.`, `GPT-6.3 Astra による実際の動作です。待ち時間はカットしており、実際は 45 秒かかりました。Android エミュレーター、${beta}（英語表示）。`, `GPT-6.3 Astra 的真实运行。剪掉了等待部分，实际用时 45 秒。安卓模拟器，${beta}（英文界面）。`)}</p>
   </div>
-  <video id="order" controls playsinline muted preload="metadata" width="720" height="1600" poster="${base}site/app/order-${media}.webp" src="${base}site/app/order-${media}.mp4" aria-describedby="demo-note" aria-label="${t('엄마에게 꽃을 보내 달라는 요청부터 결제 승인과 주문 완료까지', 'Ordering flowers for Mom, from the request through payment approval to delivery details', '母に花を贈る依頼から、支払いの承認、注文完了まで', '从“给妈妈送花”的请求，到批准付款、下单完成')}"></video>
+  <video id="order" controls playsinline muted preload="metadata" width="720" height="1440" poster="${base}site/app/demo-${media}.webp" src="${base}site/app/demo-${media}.mp4" aria-describedby="demo-note" aria-label="${t('배달의민족을 열고 피자를 눌러 최소주문 없는 메뉴 두 개와 가격을 찾아 답하는 화면 녹화', 'Screen recording: asked to get ready for bed, it sets a 6:40 alarm, turns on Do Not Disturb and dark mode, then reports back', '寝る前の設定を頼むと、6:40 のアラームを設定し、サイレントモードとダークモードをオンにして結果を伝える画面録画', '录屏：收到睡前设置的请求后，设好 6:40 的闹钟，打开勿扰和深色模式，然后汇报结果')}"></video>
 </section>
 
 <section class="halt" id="control">
@@ -344,7 +344,7 @@ ${buddyDefs}
   <div class="wrap">
     <a class="brand" href="#main">${mark}<span>OpenPhoneUse</span></a>
     <nav aria-label="${t('아래 메뉴', 'Footer', 'フッター', '页脚')}"><a href="${readme}">${t('문서', 'Docs', 'ドキュメント', '文档')}</a><a href="${REPO}">GitHub</a><a href="${privacy}">${t('개인정보 처리방침', 'Privacy', 'プライバシー', '隐私')}</a>${Object.entries(LANGS).filter(([k]) => k !== lang).map(([, l]) => `<a href="${base}${l.path}" lang="${l.html}" hreflang="${l.html}">${l.name}</a>`).join('')}</nav>
-    <p>${t('MIT 라이선스의 독립 프로젝트입니다. OpenAI, Anthropic, xAI, Google, Samsung과 제휴하거나 보증받지 않았습니다.', 'An independent project under the MIT license. Not affiliated with or endorsed by OpenAI, Anthropic, xAI, Google or Samsung.', 'MIT ライセンスの独立したプロジェクトです。OpenAI、Anthropic、xAI、Google、Samsung とは提携しておらず、保証も受けていません。', 'MIT 许可证下的独立项目，与 OpenAI、Anthropic、xAI、Google、Samsung 无关联，也未获其背书。')}</p>
+    <p>${t('MIT 라이선스의 독립 프로젝트입니다. OpenAI, Anthropic, xAI, Google, Samsung, 배달의민족과 제휴하거나 보증받지 않았습니다.', 'An independent project under the MIT license. Not affiliated with or endorsed by OpenAI, Anthropic, xAI, Google or Samsung.', 'MIT ライセンスの独立したプロジェクトです。OpenAI、Anthropic、xAI、Google、Samsung とは提携しておらず、保証も受けていません。', 'MIT 许可证下的独立项目，与 OpenAI、Anthropic、xAI、Google、Samsung 无关联，也未获其背书。')}</p>
   </div>
 </footer>
 <script src="${base}site/site.js" defer></script>

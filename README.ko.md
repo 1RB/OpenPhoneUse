@@ -46,20 +46,19 @@
 
 ## 앱에서는 이렇게 보여요
 
-엄마에게 꽃을 보내 달라고 하면 꽃집을 열고, 결제 전에 멈춰서 물어본 다음, 언제 도착하는지 알려 줘요.
+배민에서 피자를 찾아 달라고 하면 배민을 열고 피자를 누른 다음, 최소주문 없는 메뉴 두 개와 가격을 알려 줘요.
 
 <p align="center">
-  <picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/media/readme/app-running-ko-light.webp"><img src="docs/media/readme/app-demo-ko.webp" alt="OpenPhoneUse 화면 녹화: 요청을 입력하면 에이전트가 꽃집을 열고, 결제 전에 물어보고, 주문한 뒤 결과를 알려 줘요." width="264"></picture>
-  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/app-chat-ko-dark.webp"><img src="docs/media/readme/app-chat-ko-light.webp" alt="채팅에서 끝난 작업: 봄 꽃다발을 주문했고 내일 오전 11시에 도착해요." width="264"></picture>
+  <picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/media/readme/app-running-ko-light.webp"><img src="docs/media/readme/app-demo-ko.webp" alt="OpenPhoneUse 화면 녹화: 요청을 입력하면 배달의민족을 열고 피자를 누르고, 메뉴 두 개와 가격을 찾아 답해요." width="264"></picture>
+  <img src="docs/media/readme/app-chat-ko-light.webp" alt="채팅에서 끝난 작업: 최소주문 없는 피자 메뉴 두 개와 가격 12,000원" width="264">
 </p>
 
-<sub>여기와 다음 섹션의 폰 화면은 에뮬레이터에서 찍은 1.0.0 베타 1의 실제 화면이에요. 꽃집은 지어낸 곳이고 답은 시연용 모델이 했으니, 실제 모델의 속도나 실력을 보여 주는 영상은 아니에요. 이 페이지의 다른 그림은 일러스트예요.</sub>
+<sub>1.0.0 베타 1과 GPT-6.3 Astra로 에뮬레이터에서 실제로 돌린 화면이에요. 기다리는 부분은 잘랐고, 실제로는 21초 걸렸어요. 주문은 하지 않았고, 배달의민족과 제휴한 것은 아니에요. 다음 섹션의 결제 화면은 지어낸 가게이고, 이 페이지의 다른 그림은 일러스트예요.</sub>
 
 ## 결정은 내가 해요
 
 <p align="center">
   <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/app-confirm-ko-dark.webp"><img src="docs/media/readme/app-confirm-ko-light.webp" alt="결제 전 확인 화면: 거부와 결제 허용 버튼" width="264"></picture>
-  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/app-running-ko-dark.webp"><img src="docs/media/readme/app-running-ko-light.webp" alt="Chrome에서 작업 중인 에이전트와 화면에 떠 있는 중단 버튼" width="264"></picture>
 </p>
 
 - **결제 전에 물어봐요.** 결제나 보안 설정 변경이라고 알아보면 항상 물어보고, 이 확인은 끌 수 없어요. 다만 이름을 읽을 수 없는 버튼처럼 알아보지 못하는 경우가 있으니, 쇼핑 앱과 은행 앱에서는 지켜봐 주세요.
@@ -114,8 +113,6 @@ AI는 실수할 수 있고, 어떤 검사도 모든 것을 잡아내지는 못�
 
 <!-- RELEASE 1.0.0 -->
 이 페이지는 **1.0.0**을 소개해요. 첫 시험판인 **1.0.0 베타 1**이 사전 배포판으로 나왔어요: [OpenPhoneUse-v1.0.0-beta.1.apk 내려받기](https://github.com/joungminsung/OpenPhoneUse/releases/download/v1.0.0-beta.1/OpenPhoneUse-v1.0.0-beta.1.apk) ([체크섬](https://github.com/joungminsung/OpenPhoneUse/releases/download/v1.0.0-beta.1/OpenPhoneUse-v1.0.0-beta.1.apk.sha256), [릴리스 노트](https://github.com/joungminsung/OpenPhoneUse/releases/tag/v1.0.0-beta.1)). Skydive와 새 디자인이 들어 있어요. 시험용 버전이라 다듬어지지 않은 부분이 있을 수 있어요.
-
-위쪽 버튼과 QR 코드도 이 베타를 받아요. 이전 정식 버전인 **0.0.10**은 화면이 다르고 Skydive가 없어요: [0.0.10 내려받기](https://github.com/joungminsung/OpenPhoneUse/releases/download/v0.0.10/OpenPhoneUse.apk).
 
 <table>
 <tr>

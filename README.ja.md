@@ -46,20 +46,19 @@
 
 ## 実際のアプリの画面
 
-母に花を贈ってと頼むと、花屋を開き、支払いの前に止まって確認し、いつ届くかを知らせます。
+寝る前の設定を頼むと、アラームを設定し、サイレントモードとダークモードをオンにして、アラームが鳴ることも確かめてから結果を伝えます。
 
 <p align="center">
-  <picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/media/readme/app-running-en-light.webp"><img src="docs/media/readme/app-demo-en.webp" alt="OpenPhoneUse の画面録画：依頼を入力すると、エージェントが花屋を開き、支払いの前に確認し、注文して結果を知らせる。" width="264"></picture>
-  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/app-chat-en-dark.webp"><img src="docs/media/readme/app-chat-en-light.webp" alt="チャットで完了したタスク：春の花束を注文し、明日の午前 11 時に届く。" width="264"></picture>
+  <picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/media/readme/app-running-en-light.webp"><img src="docs/media/readme/app-demo-en.webp" alt="OpenPhoneUse の画面録画：寝る前の設定を頼むと、6:40 のアラームを設定し、サイレントモードとダークモードをオンにして結果を知らせる。" width="264"></picture>
+  <img src="docs/media/readme/app-chat-en-light.webp" alt="チャットで完了したタスク：ダークモードとサイレントモードがオンになり、アラームは午前 6:40 に設定済み。" width="264">
 </p>
 
-<sub>ここと次のセクションのスマホ画面は、エミュレーターで撮影した 1.0.0 Beta 1 の実際の画面です（アプリの表示は英語と韓国語のため、ここでは英語表示）。花屋は架空で、答えているのはデモ用のモデルなので、実際のモデルの速さや性能を示すものではありません。このページのほかの絵はイラストです。</sub>
+<sub>1.0.0 Beta 1 と GPT-6.3 Astra を Android エミュレーターで実際に動かした画面です（アプリの表示は英語と韓国語のため、ここでは英語表示）。待ち時間はカットしており、実際は 45 秒かかりました。次のセクションの支払い画面は架空の店で、このページのほかの絵はイラストです。</sub>
 
 ## 決めるのは、いつもあなた
 
 <p align="center">
   <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/app-confirm-en-dark.webp"><img src="docs/media/readme/app-confirm-en-light.webp" alt="支払い前の確認画面：拒否（Deny）と支払いを許可（Allow payment）のボタン" width="264"></picture>
-  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/app-running-en-dark.webp"><img src="docs/media/readme/app-running-en-light.webp" alt="Chrome で作業中のエージェントと、画面に出ている停止（Stop）ボタン" width="264"></picture>
 </p>
 
 - **支払いの前に確認します。** 支払いやセキュリティ設定の変更だと認識すると必ず確認し、この確認はオフにできません。ただし、名前を読み取れないボタンなど、認識できないこともあります。買い物や銀行のアプリでは動きを見守ってください。
@@ -114,8 +113,6 @@ AI は間違えることがあり、どんなチェックもすべては防げ�
 
 <!-- RELEASE 1.0.0 -->
 このページは **1.0.0** を紹介しています。最初のテスト版 **1.0.0 Beta 1** をプレリリースとして公開しました：[OpenPhoneUse-v1.0.0-beta.1.apk をダウンロード](https://github.com/joungminsung/OpenPhoneUse/releases/download/v1.0.0-beta.1/OpenPhoneUse-v1.0.0-beta.1.apk)（[チェックサム](https://github.com/joungminsung/OpenPhoneUse/releases/download/v1.0.0-beta.1/OpenPhoneUse-v1.0.0-beta.1.apk.sha256)、[リリースノート](https://github.com/joungminsung/OpenPhoneUse/releases/tag/v1.0.0-beta.1)）。Skydive と新しいデザインが入っています。テスト版なので、粗いところがあるかもしれません。
-
-上のボタンと QR コードからもこのベータを入手できます。以前の安定版 **0.0.10** は画面が異なり、Skydive はありません：[0.0.10 をダウンロード](https://github.com/joungminsung/OpenPhoneUse/releases/download/v0.0.10/OpenPhoneUse.apk)。
 
 <table>
 <tr>

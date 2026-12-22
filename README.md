@@ -46,20 +46,19 @@ You can also ask for the fastest way across town by transit, or have every YouTu
 
 ## See it in the app
 
-Asked to order flowers for Mom, it opens the shop, stops to ask before paying, then tells you when they arrive.
+Asked to get the phone ready for bed, it sets the alarm, turns on Do Not Disturb and dark mode, checks that the alarm can still ring, and reports back.
 
 <p align="center">
-  <picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/media/readme/app-running-en-light.webp"><img src="docs/media/readme/app-demo-en.webp" alt="Screen recording of OpenPhoneUse: the request is typed, the agent opens a flower shop, asks before paying, places the order and reports back." width="264"></picture>
-  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/app-chat-en-dark.webp"><img src="docs/media/readme/app-chat-en-light.webp" alt="The finished task in the chat: the spring bouquet is ordered and arrives tomorrow at 11 AM." width="264"></picture>
+  <picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/media/readme/app-running-en-light.webp"><img src="docs/media/readme/app-demo-en.webp" alt="Screen recording of OpenPhoneUse: asked to get ready for bed, it sets a 6:40 alarm, turns on Do Not Disturb, switches to dark mode and reports back." width="264"></picture>
+  <img src="docs/media/readme/app-chat-en-light.webp" alt="The finished task in the chat: dark mode and Do Not Disturb are on and the alarm is set for 6:40 AM." width="264">
 </p>
 
-<sub>The phones here and in the next section show real screens of 1.0.0 Beta 1 on an emulator. The shop is made up and a stand-in model gives the answers, so the recording does not show how fast or how well a real model works. The other pictures on this page are drawings.</sub>
+<sub>A real run of 1.0.0 Beta 1 with GPT-6.3 Astra, on an Android emulator. The waiting is cut out; it took 45 seconds. The payment screen in the next section uses a made-up shop, and the other pictures on this page are drawings.</sub>
 
 ## You stay in control
 
 <p align="center">
   <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/app-confirm-en-dark.webp"><img src="docs/media/readme/app-confirm-en-light.webp" alt="The confirmation before a payment, with Deny and Allow payment" width="264"></picture>
-  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/app-running-en-dark.webp"><img src="docs/media/readme/app-running-en-light.webp" alt="The agent working in Chrome, with the Stop button on screen" width="264"></picture>
 </p>
 
 - **It asks before it pays.** When it recognises a payment or a security change, it always asks, and you cannot turn that off. It can miss one, for example a button with no readable name, so watch it in shopping and banking apps.
@@ -114,8 +113,6 @@ It is optional, and nothing connects until you sign in and give it an instructio
 
 <!-- RELEASE 1.0.0 -->
 This page describes **1.0.0**. Its first test version, **1.0.0 Beta 1**, is out as a pre-release: [download OpenPhoneUse-v1.0.0-beta.1.apk](https://github.com/joungminsung/OpenPhoneUse/releases/download/v1.0.0-beta.1/OpenPhoneUse-v1.0.0-beta.1.apk) ([checksum](https://github.com/joungminsung/OpenPhoneUse/releases/download/v1.0.0-beta.1/OpenPhoneUse-v1.0.0-beta.1.apk.sha256), [release notes](https://github.com/joungminsung/OpenPhoneUse/releases/tag/v1.0.0-beta.1)). It brings Skydive and the new design. It is a test version, so expect rough edges.
-
-The QR code and the button at the top give this beta too. The previous stable release, **0.0.10**, looks different and has no Skydive: [download 0.0.10](https://github.com/joungminsung/OpenPhoneUse/releases/download/v0.0.10/OpenPhoneUse.apk).
 
 <table>
 <tr>

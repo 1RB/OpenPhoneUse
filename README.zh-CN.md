@@ -46,20 +46,19 @@
 
 ## 看看真实的应用
 
-让它给妈妈订花，它会打开花店，在付款前停下来问你，然后告诉你什么时候送到。
+让它做好睡前设置，它会设好闹钟，打开勿扰和深色模式，确认闹钟仍会响，然后告诉你结果。
 
 <p align="center">
-  <picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/media/readme/app-running-en-light.webp"><img src="docs/media/readme/app-demo-en.webp" alt="OpenPhoneUse 的屏幕录像：输入要求后，智能体打开花店，付款前先询问，下单后汇报结果。" width="264"></picture>
-  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/app-chat-en-dark.webp"><img src="docs/media/readme/app-chat-en-light.webp" alt="聊天中已完成的任务：春日花束已下单，明天上午 11 点送达。" width="264"></picture>
+  <picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/media/readme/app-running-en-light.webp"><img src="docs/media/readme/app-demo-en.webp" alt="OpenPhoneUse 的屏幕录像：收到睡前设置的请求后，设好 6:40 的闹钟，打开勿扰和深色模式，然后汇报结果。" width="264"></picture>
+  <img src="docs/media/readme/app-chat-en-light.webp" alt="聊天中已完成的任务：深色模式和勿扰已打开，闹钟设为早上 6:40。" width="264">
 </p>
 
-<sub>这里和下一节的手机画面，都是在模拟器上截取的 1.0.0 Beta 1 真实界面（应用界面只有英文和韩文，这里显示英文）。花店是虚构的，回答来自演示用模型，因此不能说明真实模型的速度或能力。本页其他图片是插画。</sub>
+<sub>这是 1.0.0 Beta 1 搭配 GPT-6.3 Astra 在 Android 模拟器上的真实运行（应用界面只有英文和韩文，这里显示英文）。剪掉了等待部分，实际用时 45 秒。下一节的付款界面是虚构的商店，本页其他图片是插画。</sub>
 
 ## 决定权始终在你
 
 <p align="center">
   <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/app-confirm-en-dark.webp"><img src="docs/media/readme/app-confirm-en-light.webp" alt="付款前的确认界面：拒绝（Deny）和允许付款（Allow payment）按钮" width="264"></picture>
-  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/app-running-en-dark.webp"><img src="docs/media/readme/app-running-en-light.webp" alt="智能体在 Chrome 中操作，屏幕上显示停止（Stop）按钮" width="264"></picture>
 </p>
 
 - **付款之前先问你。** 只要识别出是付款或更改安全设置，它每次都会问，而且这项确认无法关闭。但它也可能识别不出来，例如按钮没有可读取的名称，所以在购物和银行应用中请看着它操作。
@@ -114,8 +113,6 @@ AI 仍然可能出错，任何检查都无法做到万无一失。在重要账�
 
 <!-- RELEASE 1.0.0 -->
 本页介绍的是 **1.0.0**。它的第一个测试版 **1.0.0 Beta 1** 已作为预发布版发布：[下载 OpenPhoneUse-v1.0.0-beta.1.apk](https://github.com/joungminsung/OpenPhoneUse/releases/download/v1.0.0-beta.1/OpenPhoneUse-v1.0.0-beta.1.apk)（[校验和](https://github.com/joungminsung/OpenPhoneUse/releases/download/v1.0.0-beta.1/OpenPhoneUse-v1.0.0-beta.1.apk.sha256)、[发布说明](https://github.com/joungminsung/OpenPhoneUse/releases/tag/v1.0.0-beta.1)）。它带有 Skydive 和新设计。这是测试版本，可能还有不完善的地方。
-
-顶部按钮和二维码下载的也是这个测试版。之前的稳定版 **0.0.10** 界面不同，也没有 Skydive：[下载 0.0.10](https://github.com/joungminsung/OpenPhoneUse/releases/download/v0.0.10/OpenPhoneUse.apk)。
 
 <table>
 <tr>
