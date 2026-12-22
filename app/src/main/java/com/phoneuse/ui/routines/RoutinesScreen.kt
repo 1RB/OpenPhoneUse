@@ -1,12 +1,10 @@
 package com.phoneuse.ui.routines
 
-import com.phoneuse.i18n.tr
 import android.content.Context
 import android.content.Intent
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,17 +15,18 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -41,45 +40,69 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.phoneuse.agent.ModelRetry
+import com.phoneuse.app.AppGraph
+import com.phoneuse.i18n.tr
+import com.phoneuse.model.ModelException
+import com.phoneuse.model.ModelOptions
 import com.phoneuse.routine.Routine
-import kotlinx.coroutines.launch
+import com.phoneuse.routine.PlaceEdge
 import com.phoneuse.routine.RoutineDraft
 import com.phoneuse.routine.RoutinePermissions
+import com.phoneuse.routine.RoutineSuggester
+import com.phoneuse.routine.RoutineSuggestion
 import com.phoneuse.routine.RoutineSystem
 import com.phoneuse.routine.RoutineTemplate
-import com.phoneuse.routine.RoutineTemplates
 import com.phoneuse.routine.RoutineText
 import com.phoneuse.routine.Trigger
-import com.phoneuse.ui.cards.CardButton
+import com.phoneuse.routine.TriggerKind
 import com.phoneuse.ui.cards.PermissionCardView
 import com.phoneuse.ui.cards.rememberCardActionRunner
-import com.phoneuse.ui.theme.IconBtn
-import com.phoneuse.ui.theme.MonoStyle
+import com.phoneuse.ui.theme.GroupShape
+import com.phoneuse.ui.theme.PuButton
 import com.phoneuse.ui.theme.PuIcons
 import com.phoneuse.ui.theme.PuSwitch
+import com.phoneuse.ui.theme.ScreenBar
+import com.phoneuse.ui.theme.TabTitle
+import com.phoneuse.ui.theme.floating
 import com.phoneuse.ui.theme.pu
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.TextStyle
-import java.util.Locale
+import com.phoneuse.ui.theme.scrollFade
+import java.time.ZonedDateTime
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+
+/** How long the one suggestion call may take. */
+private const val SUGGEST_TIMEOUT_MS = 60_000L
 
 /**
- * Board Routines: a sentence box (sent to the chat, where make_routine shows a preview), a suggestion, the routines
- * with their switches, last result and "지금 실행", and the eight templates. Tapping a routine or a template opens
- * the builder (board RoutineBuilder). [resumeTick] re-reads permissions when the user comes back from settings.
+ * Board Routines: the sentence box (drafted by the model in the builder, see [RoutineComposer]), "틀에서 시작하기"
+ * (a few fill-in starts, no model call, see [RoutineTemplate]), "맞춤 추천" (three suggestions from the user's model,
+ * only on a tap) and the routines, each a title, a "언제 → 무엇" line and its switch. Tapping a routine opens the
+ * builder. [resumeTick] re-reads permissions when the user comes back from settings.
  */
 @Composable
 fun RoutinesScreen(
-    onBack: () -> Unit,
-    /** False when the sentence could not start a run now (one is going); the field keeps it. */
-    onMakeFromSentence: (String) -> Boolean,
+    onBack: (() -> Unit)?,
+    /**
+     * Kept for the caller's signature: the sentence used to go to a new chat (make_routine). It is now drafted
+     * in the builder with the model directly, so this is no longer called.
+     */
+    @Suppress("UNUSED_PARAMETER") onMakeFromSentence: (String) -> Boolean,
     onOpenConversation: (Long) -> Unit,
     resumeTick: Int,
     modifier: Modifier = Modifier,
@@ -91,29 +114,93 @@ fun RoutinesScreen(
     val routines by system.store.routines.collectAsState()
     val placesOk = remember(context) { system.geofences.available() }
     var editing by remember { mutableStateOf<RoutineDraft?>(null) }
+    // The sentence the builder drafts from as it opens; null for a template, a suggestion and editing.
+    var request by remember { mutableStateOf<String?>(null) }
     var sentence by rememberSaveable { mutableStateOf("") }
-    var suggestionDismissed by rememberSaveable { mutableStateOf(false) }
+    var template by remember { mutableStateOf<RoutineTemplate?>(null) }
+    // "맞춤 추천": the last suggestions, and the one the builder is open for (removed once it is saved).
+    var suggestions by remember { mutableStateOf<List<RoutineSuggestion>>(emptyList()) }
+    var suggesting by remember { mutableStateOf(false) }
+    var suggestError by remember { mutableStateOf<String?>(null) }
+    var openSuggestion by remember { mutableStateOf<RoutineSuggestion?>(null) }
     // After a permission is allowed, register geofences again instead of starting an agent run.
     val onCardAction = rememberCardActionRunner { system.changed() }
     val placesPaused by system.store.paused.collectAsState()
     // Back from Settings (a permission or location turned on there): register geofences if anything changed.
     LaunchedEffect(resumeTick) { system.changed() }
 
+    fun suggest() {
+        if (suggesting) return
+        suggesting = true
+        suggestError = null
+        scope.launch {
+            val result: Pair<List<RoutineSuggestion>?, String?> = try {
+                val backend = AppGraph.runner.resolveBackend()
+                if (backend == null) {
+                    null to tr("Connect a model in Settings first, then try again.", "먼저 설정에서 모델을 연결한 뒤 다시 시도해 주세요.")
+                } else {
+                    val signals = withContext(Dispatchers.IO) {
+                        RoutineSuggester.signals(
+                            memories = AppGraph.memories.observe().first(),
+                            memoryOn = AppGraph.settings.memoryEnabled.first(),
+                            routines = routines,
+                            conversations = AppGraph.chats.conversations().first(),
+                        )
+                    }
+                    // The plan's light model when it has one, at low effort: a few hundred tokens, once per tap.
+                    val model = backend.client(ModelOptions(backend.selection.quick, fast = false, effort = "low"), AppGraph.http)
+                    try {
+                        val list = withTimeout(SUGGEST_TIMEOUT_MS) {
+                            withContext(Dispatchers.IO) { RoutineSuggester.suggest(model, signals, routines.map { it.title }, ZonedDateTime.now()) }
+                        }
+                        if (list.isEmpty()) null to tr("Couldn't come up with suggestions. Please try again.", "추천을 만들지 못했어요. 다시 시도해 주세요.") else list to null
+                    } finally {
+                        model.endRun()
+                    }
+                }
+            } catch (e: TimeoutCancellationException) {
+                null to tr("The model took too long. Please try again.", "모델 응답이 너무 오래 걸려요. 다시 시도해 주세요.")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: ModelException) {
+                null to ModelRetry.message(e)
+            } catch (e: Exception) {
+                null to tr("Couldn't come up with suggestions. Please try again.", "추천을 만들지 못했어요. 다시 시도해 주세요.")
+            }
+            suggesting = false
+            result.first?.let { suggestions = it }
+            suggestError = result.second
+        }
+    }
+
     editing?.let { draft ->
-        BackHandler { editing = null }
+        BackHandler { editing = null; openSuggestion = null }
         RoutineBuilderScreen(
             initial = draft,
             placesSupported = placesOk,
-            onClose = { editing = null },
-            onSaved = { editing = null },
+            onClose = { editing = null; openSuggestion = null },
+            onSaved = {
+                openSuggestion?.let { s -> suggestions = suggestions - s }
+                openSuggestion = null
+                editing = null
+            },
             modifier = modifier,
+            request = request,
         )
         return
     }
 
-    // Templates not made yet; the first one is the suggestion.
-    val unused = RoutineTemplates.all.filter { t -> routines.none { it.title == t.draft.title } }
-    val suggestion = unused.firstOrNull()?.takeIf { !suggestionDismissed }
+    template?.let { t ->
+        TemplateDialog(
+            t,
+            onDismiss = { template = null },
+            onDone = { draft ->
+                template = null
+                request = null
+                editing = draft
+            },
+        )
+    }
 
     Column(
         modifier
@@ -121,250 +208,287 @@ fun RoutinesScreen(
             .background(c.bg)
             .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars).only(WindowInsetsSides.Bottom)),
     ) {
-        Row(Modifier.fillMaxWidth().height(56.dp).padding(start = 6.dp, end = 6.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconBtn(PuIcons.Back, tr("Back", "뒤로"), onBack)
-            Text(tr("Routines", "루틴"), Modifier.weight(1f), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.text, textAlign = TextAlign.Center)
-            IconBtn(PuIcons.Plus, tr("New routine", "새 루틴"), { editing = RoutineDraft() })
-        }
+        if (onBack != null) ScreenBar(tr("Routines", "루틴"), onBack) else TabTitle(tr("Routines", "루틴"))
         LazyColumn(
-            Modifier.fillMaxSize(),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 24.dp),
+            Modifier.fillMaxSize().scrollFade(),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             item(key = "input") {
                 SentenceBox(sentence, { sentence = it }) {
                     val text = sentence.trim()
                     if (text.isNotEmpty()) {
-                        if (onMakeFromSentence(text)) sentence = ""
+                        request = text
+                        editing = RoutineDraft()
+                        sentence = ""
                     }
-                }
-            }
-            if (suggestion != null) {
-                item(key = "suggestion") {
-                    Suggestion(suggestion, onMake = { editing = suggestion.draft }, onDismiss = { suggestionDismissed = true })
                 }
             }
             system.store.brokenAside?.let { aside ->
                 item(key = "broken") {
-                    Text(system.brokenText(aside), Modifier.padding(horizontal = 4.dp, vertical = 8.dp), fontSize = 13.5.sp, color = c.textSub)
+                    Text(system.brokenText(aside), Modifier.padding(horizontal = 8.dp, vertical = 8.dp), fontSize = 15.sp, lineHeight = 22.sp, color = c.textSub)
                 }
             }
-            if (routines.isEmpty()) {
-                item(key = "empty") {
-                    Text(
-                        tr("No routines yet. Say it in a sentence or pick a template below.", "아직 루틴이 없어요. 문장으로 말하거나 아래 템플릿에서 골라 보세요."),
-                        Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
-                        fontSize = 13.5.sp,
-                        color = c.textSub,
-                    )
+            item(key = "templates") {
+                Column {
+                    Caption(tr("Start from a template", "틀에서 시작하기"))
+                    TemplateGrid(RoutineTemplate.entries.filter { it != RoutineTemplate.ARRIVE || placesOk }) { template = it }
                 }
+            }
+            item(key = "suggest") {
+                SuggestSection(
+                    suggestions = suggestions,
+                    loading = suggesting,
+                    error = suggestError,
+                    onSuggest = ::suggest,
+                    onAdd = { s ->
+                        openSuggestion = s
+                        request = null
+                        editing = s.draft
+                    },
+                    appName = { appLabel(context, it) },
+                )
+            }
+            if (routines.isNotEmpty()) {
+                item(key = "mine") { Caption(tr("My routines", "내 루틴")) }
             }
             items(routines, key = { "r${it.id}" }) { r ->
                 // Re-read with resumeTick: the user may have just granted a permission in settings.
                 val missing = remember(r, resumeTick) { if (r.enabled) system.missingPermission(r) else null }
                 // A routine that cannot fire even so (accessibility service off, location off) says why.
                 val warning = remember(r, resumeTick, placesPaused) { if (r.enabled) system.warning(r) else null }
-                RoutineRow(
-                    r,
-                    placesOk = placesOk,
-                    onToggle = { on ->
-                        scope.launch {
-                            if (!system.edit { update(r.id) { it.copy(enabled = on) } }) Toast.makeText(context, tr("Couldn't save", "저장하지 못했어요"), Toast.LENGTH_SHORT).show()
-                        }
-                    },
-                    onOpen = { editing = RoutineDraft.from(r) },
-                    onRunNow = {
-                        system.runNow(r.id)
-                        Toast.makeText(context, tr("Running it", "실행할게요"), Toast.LENGTH_SHORT).show()
-                    },
-                    onOpenConversation = r.conversationId?.let { id -> { onOpenConversation(id) } },
-                )
-                if (warning != null && (r.trigger !is Trigger.Place || placesOk)) {
-                    Text(warning, Modifier.padding(start = 4.dp, end = 4.dp, top = 6.dp), fontSize = 12.5.sp, color = c.textSub)
-                }
-                if (missing != null && (r.trigger !is Trigger.Place || placesOk)) {
-                    Column(Modifier.padding(top = 6.dp)) {
-                        PermissionCardView(missing, onCardAction)
-                        if (missing.label == RoutinePermissions.ALWAYS_LABEL) {
-                            Text(RoutinePermissions.ALWAYS_HINT, Modifier.padding(4.dp), fontSize = 12.5.sp, color = c.textSub)
+                Column {
+                    RoutineRow(
+                        r,
+                        placesOk = placesOk,
+                        onToggle = { on ->
+                            scope.launch {
+                                if (!system.edit { update(r.id) { it.copy(enabled = on) } }) Toast.makeText(context, tr("Couldn't save", "저장하지 못했어요"), Toast.LENGTH_SHORT).show()
+                            }
+                        },
+                        onOpen = { request = null; editing = RoutineDraft.from(r) },
+                        onOpenConversation = r.conversationId?.let { id -> { onOpenConversation(id) } },
+                    )
+                    if (warning != null && (r.trigger !is Trigger.Place || placesOk)) {
+                        Text(warning, Modifier.padding(start = 8.dp, end = 8.dp, top = 6.dp), fontSize = 13.sp, lineHeight = 18.sp, color = c.textSub)
+                    }
+                    if (missing != null && (r.trigger !is Trigger.Place || placesOk)) {
+                        Column(Modifier.padding(top = 6.dp)) {
+                            PermissionCardView(missing, onCardAction)
+                            if (missing.label == RoutinePermissions.ALWAYS_LABEL) {
+                                Text(RoutinePermissions.ALWAYS_HINT, Modifier.padding(4.dp), fontSize = 13.sp, lineHeight = 18.sp, color = c.textSub)
+                            }
                         }
                     }
                 }
             }
-            item(key = "templates-cap") { Cap(tr("Templates", "템플릿"), Modifier.padding(top = 10.dp)) }
-            items(RoutineTemplates.all, key = { "t-${it.title}" }) { t ->
-                TemplateRow(t) { editing = t.draft }
-            }
         }
     }
+}
+
+/** A small muted heading over a part of the screen. */
+@Composable
+private fun Caption(text: String) {
+    Text(
+        text,
+        Modifier.padding(start = 8.dp, end = 8.dp, top = 14.dp, bottom = 8.dp).semantics { heading() },
+        fontSize = 13.5.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, color = pu.textSub,
+    )
 }
 
 @Composable
 private fun SentenceBox(value: String, onChange: (String) -> Unit, onMake: () -> Unit) {
     val c = pu
-    val shape = RoundedCornerShape(16.dp)
+    val shape = RoundedCornerShape(30.dp)
     Row(
         Modifier
             .fillMaxWidth()
-            .padding(bottom = 6.dp)
+            .floating(shape)
             .clip(shape)
             .background(c.surface)
-            .border(1.5.dp, c.primary, shape)
-            .padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+            .padding(start = 20.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.weight(1f)) {
-            if (value.isEmpty()) Text(tr("e.g. Silence my phone when I get to work", "예: 회사 도착하면 무음으로"), fontSize = 15.5.sp, color = c.textSub)
+        Box(Modifier.weight(1f).padding(end = 8.dp), contentAlignment = Alignment.CenterStart) {
+            if (value.isEmpty()) {
+                Text(tr("Describe a routine in your own words", "원하는 루틴을 말로 적어 보세요"), fontSize = 16.sp, lineHeight = 22.sp, color = c.textSub, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
             androidx.compose.foundation.text.BasicTextField(
                 value,
                 onChange,
                 singleLine = true,
-                textStyle = androidx.compose.ui.text.TextStyle(fontFamily = com.phoneuse.ui.theme.PlexSans, fontSize = 15.5.sp, color = c.text),
-                cursorBrush = androidx.compose.ui.graphics.SolidColor(c.accent),
-                modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
+                textStyle = androidx.compose.ui.text.TextStyle(fontFamily = com.phoneuse.ui.theme.PuSans, fontSize = 16.sp, color = c.text),
+                cursorBrush = SolidColor(c.text),
+                modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
             )
         }
-        Box(
-            Modifier
-                .height(40.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(c.primary)
-                .clickable(role = Role.Button, onClick = onMake)
-                .padding(horizontal = 14.dp),
-            contentAlignment = Alignment.Center,
+        PuButton(tr("Draft", "만들기"), onMake, height = 44.dp, fontSize = 14, enabled = value.isNotBlank())
+    }
+}
+
+private fun RoutineTemplate.icon(): ImageVector = when (this) {
+    RoutineTemplate.AT_TIME -> PuIcons.Clock
+    RoutineTemplate.ARRIVE -> PuIcons.Pin
+    RoutineTemplate.NOTIFICATION -> PuIcons.Bell
+    RoutineTemplate.DEVICE -> PuIcons.Plug
+}
+
+/** The templates two to a row: quiet tiles, an icon, the name and what it asks for. */
+@Composable
+private fun TemplateGrid(templates: List<RoutineTemplate>, onPick: (RoutineTemplate) -> Unit) {
+    val c = pu
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (pair in templates.chunked(2)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (t in pair) {
+                    Column(
+                        Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(c.bubble)
+                            .clickable(role = Role.Button, onClickLabel = tr("Start from this", "이 틀로 시작")) { onPick(t) }
+                            .heightIn(min = 76.dp)
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                    ) {
+                        Icon(t.icon(), null, tint = c.textSub, modifier = Modifier.size(18.dp))
+                        Text(t.label, Modifier.padding(top = 8.dp), fontSize = 14.5.sp, lineHeight = 19.sp, fontWeight = FontWeight.SemiBold, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(t.hint, fontSize = 12.5.sp, lineHeight = 17.sp, color = c.textSub, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+/** "맞춤 추천": what it uses in one muted line, the button, then up to three suggestions with "추가". */
+@Composable
+private fun SuggestSection(
+    suggestions: List<RoutineSuggestion>,
+    loading: Boolean,
+    error: String?,
+    onSuggest: () -> Unit,
+    onAdd: (RoutineSuggestion) -> Unit,
+    appName: (String) -> String?,
+) {
+    val c = pu
+    Column {
+        Caption(tr("Suggested for you", "맞춤 추천"))
+        Column(
+            Modifier.fillMaxWidth().clip(GroupShape).background(c.bubble).padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text(tr("Create", "만들기"), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = c.onPrimary)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    tr(
+                        "Sends your connected model only your confirmed memories, routine names and recent chat titles.",
+                        "연결된 모델에 확인된 기억, 루틴 이름, 최근 대화 제목만 보내요.",
+                    ),
+                    Modifier.weight(1f).padding(end = 10.dp),
+                    fontSize = 12.5.sp, lineHeight = 17.sp, color = c.textSub,
+                )
+                PuButton(
+                    if (suggestions.isEmpty()) tr("Suggest", "추천 받기") else tr("Again", "다시 추천"),
+                    onSuggest,
+                    height = 38.dp,
+                    fontSize = 13,
+                    maxLines = 1,
+                    enabled = !loading,
+                    loading = loading,
+                )
+            }
+            if (error != null && !loading) Text(error, fontSize = 13.sp, lineHeight = 18.sp, color = c.textSub)
+            for (s in suggestions) SuggestionRow(s, { onAdd(s) }, appName)
         }
     }
 }
 
 @Composable
-private fun Suggestion(t: RoutineTemplate, onMake: () -> Unit, onDismiss: () -> Unit) {
+private fun SuggestionRow(s: RoutineSuggestion, onAdd: () -> Unit, appName: (String) -> String?) {
     val c = pu
-    val shape = RoundedCornerShape(18.dp)
-    Column(
-        Modifier.fillMaxWidth().clip(shape).background(c.accentSoft).border(1.dp, c.accentBorder, shape).padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+    val routine = remember(s) { (s.draft.toRoutineOrNull()) }
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.surface).padding(start = 14.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(tr("How about this", "이런 건 어때요"), fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = c.accentText)
-        Text(tr("${t.title} — ${t.description}. Make it a routine?", "${t.title} — ${t.description}. 루틴으로 만들어 둘까요?"), fontSize = 14.5.sp, lineHeight = 22.sp, color = c.text)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            CardButton(tr("Make it a routine", "루틴으로 만들기"), onMake, primary = true, height = 40.dp)
-            CardButton(tr("No thanks", "괜찮아요"), onDismiss, height = 40.dp)
+        Column(Modifier.weight(1f)) {
+            Text(s.title, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val line = routine?.let { RoutineText.summary(it, appName) } ?: s.draft.sketchWhen()
+            Text(line, fontSize = 13.sp, lineHeight = 18.sp, color = c.textSub, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            s.why?.let { Text(it, fontSize = 12.5.sp, lineHeight = 17.sp, color = c.textSub, maxLines = 2, overflow = TextOverflow.Ellipsis) }
         }
+        Text(
+            tr("Add", "추가"),
+            Modifier.clip(RoundedCornerShape(16.dp)).clickable(role = Role.Button, onClickLabel = tr("Review and add", "확인하고 추가"), onClick = onAdd)
+                .heightIn(min = 40.dp).padding(horizontal = 12.dp, vertical = 10.dp),
+            fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = c.text,
+        )
     }
 }
 
+/** The draft as a routine for its summary line; a place not picked yet has no routine. */
+private fun RoutineDraft.toRoutineOrNull(): Routine? =
+    (toRoutine() as? com.phoneuse.routine.RoutineParse.Ok)?.routine
+
+/** A draft's "when" without checks (a place named but not picked). */
+private fun RoutineDraft.sketchWhen(): String = when (trigger) {
+    TriggerKind.PLACE -> (
+        if (edge == PlaceEdge.EXIT) tr("When I leave ${placeName}", "${placeName}${RoutineText.objectParticle(placeName)} 떠나면") else tr("When I arrive at ${placeName}", "${placeName}에 도착하면")
+    ) + " → " + effectivePrompt.take(40)
+    else -> effectivePrompt.take(40)
+}
+
+/**
+ * One routine: the title, "언제 → 무엇" on one muted line and the switch. Tapping opens the builder. The last run
+ * shows only when it failed, as a small muted line (with the conversation one tap away).
+ */
 @Composable
 private fun RoutineRow(
     r: Routine,
     placesOk: Boolean,
     onToggle: (Boolean) -> Unit,
     onOpen: () -> Unit,
-    onRunNow: () -> Unit,
     onOpenConversation: (() -> Unit)?,
 ) {
     val c = pu
     val context = LocalContext.current
-    val shape = RoundedCornerShape(18.dp)
     val unsupported = r.trigger is Trigger.Place && !placesOk
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(c.surface)
-            .border(1.dp, c.line, shape)
-            .clickable(role = Role.Button, onClickLabel = tr("Edit routine", "루틴 고치기"), onClick = onOpen)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-    ) {
-        Row(verticalAlignment = Alignment.Top) {
-            Column(Modifier.weight(1f)) {
-                WhenLine(r.trigger, context)
-                Text(r.title, Modifier.padding(top = 2.dp, bottom = 6.dp), fontSize = 15.5.sp, fontWeight = FontWeight.SemiBold, color = c.text)
-                ActTags(RoutineText.steps(r.action) { appLabel(context, it) }.map { it.text } + RoutineText.conditionChips(r.conditions))
-            }
-            Spacer(Modifier.width(12.dp))
-            PuSwitch(
-                r.enabled && !unsupported,
-                onToggle,
-                tr("${r.title} routine ${if (r.enabled) "on" else "off"}", "${r.title} 루틴 ${if (r.enabled) "켜짐" else "꺼짐"}"),
-                Modifier.padding(top = 2.dp),
-                width = 48.dp,
-                height = 28.dp,
-                enabled = !unsupported,
-            )
-        }
-        if (unsupported) {
-            Text(tr("Not available on this device · place routines need Google Play services", "이 기기에서 못 씀 · 장소 루틴은 Google Play 서비스가 필요해요"), Modifier.padding(top = 8.dp), fontSize = 12.5.sp, color = c.danger)
-        }
-        val last = r.lastRunAt
-        if (last != null || onOpenConversation != null) {
-            Box(Modifier.fillMaxWidth().padding(top = 10.dp).height(1.dp).background(c.lineSoft))
-            Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    last?.let { tr("Last run ${whenRan(it)}", "마지막 실행 ${whenRan(it)}") + (r.lastResult?.let { res -> " · $res" } ?: "") } ?: tr("Hasn't run yet", "아직 실행 안 됨"),
-                    Modifier.weight(1f),
-                    fontSize = 12.5.sp,
-                    color = c.textSub,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (onOpenConversation != null) {
-                    Text(tr("Chat", "대화"), Modifier.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button, onClick = onOpenConversation).padding(8.dp), fontSize = 13.sp, fontWeight = FontWeight.Medium, color = c.text)
-                }
-            }
-        }
-        Row(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-            CardButton(tr("Run now", "지금 실행"), onRunNow, height = 36.dp)
-        }
-    }
-}
-
-@Composable
-private fun WhenLine(t: Trigger, context: Context) {
-    val c = pu
-    if (t is Trigger.Time) {
-        Row {
-            Text(RoutineText.clock(t.hour, t.minute), fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = c.textSub, style = MonoStyle)
-            Text(" · ${RoutineText.days(t.days)}", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = c.textSub)
-        }
-    } else {
-        Text(RoutineText.whenText(t) { appLabel(context, it) }, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = c.textSub)
-    }
-}
-
-@Composable
-private fun TemplateRow(t: RoutineTemplate, onClick: () -> Unit) {
-    val c = pu
-    val shape = RoundedCornerShape(14.dp)
+    val active = r.enabled && !unsupported
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(shape)
-            .background(c.sunken)
-            .border(1.dp, c.line, shape)
-            .clickable(role = Role.Button, onClickLabel = tr("Make from template", "템플릿으로 만들기"), onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .clip(RoundedCornerShape(20.dp))
+            .background(c.bubble)
+            .clickable(role = Role.Button, onClickLabel = tr("Edit routine", "루틴 고치기"), onClick = onOpen)
+            .padding(start = 16.dp, end = 14.dp, top = 14.dp, bottom = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.weight(1f)) {
-            Text(t.title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = c.text)
-            Text(t.description, fontSize = 12.5.sp, color = c.textSub, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(
+                r.title, fontSize = 16.sp, lineHeight = 22.sp, letterSpacing = (-0.2).sp, fontWeight = FontWeight.Bold,
+                color = if (active) c.text else c.textSub, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                RoutineText.summary(r) { appLabel(context, it) },
+                Modifier.padding(top = 2.dp),
+                fontSize = 13.5.sp, lineHeight = 19.sp, color = c.textSub, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+            if (unsupported) {
+                Text(tr("Needs Google Play services on this device", "이 기기에선 Google Play 서비스가 있어야 해요"), Modifier.padding(top = 2.dp), fontSize = 12.5.sp, lineHeight = 17.sp, color = c.textSub)
+            } else if (RoutineText.failed(r.lastResult)) {
+                Text(
+                    tr("Last run: ", "마지막 실행: ") + r.lastResult.orEmpty(),
+                    Modifier.padding(top = 2.dp).then(if (onOpenConversation != null) Modifier.clickable(role = Role.Button, onClick = onOpenConversation) else Modifier),
+                    fontSize = 12.5.sp, lineHeight = 17.sp, color = c.textSub, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
-        Text(tr("Add", "추가"), fontSize = 13.sp, fontWeight = FontWeight.Medium, color = c.text)
-    }
-}
-
-/** "오늘 08:00", "11월 2일 08:00". */
-private fun whenRan(at: Long): String {
-    val zone = ZoneId.systemDefault()
-    val t = Instant.ofEpochMilli(at).atZone(zone)
-    val today = Instant.now().atZone(zone).toLocalDate()
-    val clock = RoutineText.clock(t.hour, t.minute)
-    return when (t.toLocalDate()) {
-        today -> tr("Today $clock", "오늘 $clock")
-        today.minusDays(1) -> tr("Yesterday $clock", "어제 $clock")
-        else -> tr("${t.month.getDisplayName(TextStyle.SHORT, Locale.ENGLISH)} ${t.dayOfMonth} $clock", "${t.monthValue}월 ${t.dayOfMonth}일 $clock")
+        PuSwitch(
+            active,
+            onToggle,
+            tr("${r.title} routine ${if (r.enabled) "on" else "off"}", "${r.title} 루틴 ${if (r.enabled) "켜짐" else "꺼짐"}"),
+            enabled = !unsupported,
+        )
     }
 }
 

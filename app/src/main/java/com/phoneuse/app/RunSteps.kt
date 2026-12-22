@@ -3,7 +3,7 @@ package com.phoneuse.app
 import com.phoneuse.chat.StepLog
 import com.phoneuse.i18n.tr
 
-/** The run and steer() share these rows. Publish under the same lock so live snapshots stay in order. */
+/** Publish under the same lock so live snapshots stay in order. */
 internal class RunSteps(private val publish: (List<StepLog>) -> Unit) {
     private class Action(val row: Int, var direct: String? = null, var awaitingObservation: Boolean = false)
 

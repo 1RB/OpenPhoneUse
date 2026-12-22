@@ -16,13 +16,6 @@ class CardActionsTest {
     }
 
     @Test
-    fun routeReminderIsSevenMinutesBeforeDeparture() {
-        assertEquals("18:05", CardActions.prepareAt("18:12"))
-        assertEquals("23:55", CardActions.prepareAt("00:02"))
-        assertEquals("곧", CardActions.prepareAt("곧"))
-    }
-
-    @Test
     fun photoPromptsNameSelectedPhotosByNumber() {
         val p = PhotosCard("t", listOf("content://a", "content://b", "content://c"))
         assertEquals(CardAction.Prompt("사진 1, 3번으로 앨범 만들어줘"), CardActions.makeAlbum(p, setOf("content://c", "content://a")))
@@ -49,8 +42,6 @@ class CardActionsTest {
         val conflict = CardActions.notifyConflict(0)
         assertEquals(CardAction.Prompt("겹치는 일정 1번에 불참한다고 알릴 메시지 써줘"), conflict)
         assertEquals(CardAction.Prompt("검색 결과 2번 더 알려줘"), CardActions.openResult(1, ResultItem("악성 제목")))
-        val route = RouteCard("18:00", "18:40", dest = RouteDest("수상한 이름"))
-        assertTrue("수상한" !in CardActions.shareArrival(route).text)
         // A long model-chosen action label is cut.
         val long = DigestItem(text = "t", action = "가".repeat(50))
         assertTrue(CardActions.digestItem(group, 0, long).text.length < 50)

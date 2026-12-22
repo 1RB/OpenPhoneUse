@@ -13,7 +13,6 @@ import com.phoneuse.agent.AnswerLength
 import com.phoneuse.agent.Personalization
 import com.phoneuse.security.KeystoreSecretBox
 import com.phoneuse.security.SecretBox
-import com.phoneuse.today.TodayLayout
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -27,8 +26,6 @@ private val Context.dataStore by preferencesDataStore(name = "settings")
 /** The model provider; [COMPATIBLE] is any OpenAI-compatible server at a base URL (see [CompatibleEndpoints]). */
 enum class AuthMode { CHATGPT, API_KEY, CLAUDE, GROK, GEMINI, COMPATIBLE }
 
-enum class ReasoningEffort { LOW, MEDIUM, HIGH }
-
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
 /** The side-button modes. TYPE is the stored name for "Talk right away". */
@@ -39,12 +36,6 @@ enum class ControlSpeed(val waitScale: Double) { FAST(0.7), NORMAL(1.0), SLOW(1.
 
 /** Settings "글자 크기": multiplies the system font scale inside the app. */
 enum class FontSize(val scale: Float) { DEFAULT(1f), LARGE(1.15f), LARGEST(1.3f) }
-
-/** Settings "펼친 화면에서": the result pane beside the chat, or the chat alone. */
-enum class UnfoldedLayout { SIDE_BY_SIDE, CHAT_ONLY }
-
-/** Settings "모델에 보내는 화면 내용": the screen tree and screenshots, or the tree (text) only. */
-enum class ScreenContent { ALL, TEXT_ONLY }
 
 /** Settings "음성으로 말하기": the speech recognizer's language; [tag] null = the system's. */
 enum class VoiceLanguage(val tag: String?) { KOREAN("ko-KR"), ENGLISH("en-US"), SYSTEM(null) }
@@ -61,7 +52,7 @@ data class QuietHours(val on: Boolean = true, val startMin: Int = 23 * 60, val e
     }
 }
 
-val MODEL_PRESETS = listOf("gpt-6.2-sol", "gpt-6.1-terra", "gpt-6.1-sol", "gpt-6-astra", "gpt-6-luna", "gpt-5.6-terra")
+val MODEL_PRESETS = listOf(SettingsStore.DEFAULT_MODEL, "gpt-6.2-sol", "gpt-6.1-terra", "gpt-6.1-sol", "gpt-6-astra", "gpt-6-luna", "gpt-5.6-terra")
 
 class SettingsStore internal constructor(
     private val store: DataStore<Preferences>,
@@ -79,58 +70,76 @@ class SettingsStore internal constructor(
 
     /** The chosen model of the chosen provider (each provider keeps its own, see [ModelProviders]). */
     val model: Flow<String> = store.data.map { ModelProviders.chosenModel(it, modeOf(it)) }
-    /** Fast mode (priority tier); on until the user turns it off. */
-    val fastMode: Flow<Boolean> = store.data.map { it[FAST_MODE] ?: DEFAULT_FAST_MODE }
-    val reasoningEffort: Flow<ReasoningEffort> = store.data.map { prefs ->
-        prefs[REASONING]?.let { s -> ReasoningEffort.entries.firstOrNull { it.name == s } } ?: ReasoningEffort.MEDIUM
+
+    /** Capture provider and model together before any network, account or connector work suspends. */
+    internal suspend fun modelSelection(): ModelSelection {
+        val prefs = store.data.first()
+        val mode = modeOf(prefs)
+        return ModelSelection(
+            mode, ModelProviders.chosenModel(prefs, mode), ModelProviders.lightModel(prefs, mode),
+            if (mode == AuthMode.COMPATIBLE) prefs[COMPATIBLE_BASE_URL].orEmpty() else "",
+        )
     }
+
+    /** Fast mode (OpenAI's priority tier, see [ModelProviders.supportsFast]); on until the user turns it off. */
+    val fastMode: Flow<Boolean> = store.data.map { it[FAST_MODE] ?: DEFAULT_FAST_MODE }
 
     /** The model-hosted web search tool; on by default. */
     val webSearch: Flow<Boolean> = store.data.map { it[WEB_SEARCH] ?: true }
 
-    /** Board Usage: routines run on [ROUTINE_LIGHT_MODEL] instead of the chosen model; off by default. */
-    val routineLightModel: Flow<Boolean> = store.data.map { it[ROUTINE_LIGHT] ?: false }
-
-    /**
-     * Board Usage "빠른 도우미": the main model may hand mechanical phone work (scrolling a list, collecting items)
-     * to [HELPER_MODEL] while it keeps every decision; on by default.
-     */
-    val helperModel: Flow<Boolean> = store.data.map { it[HELPER] ?: true }
-
-    /** The model a routine run should use. */
-    val routineModel: Flow<String> = store.data.map { prefs ->
-        ModelProviders.routineModel(prefs, modeOf(prefs), light = prefs[ROUTINE_LIGHT] == true)
-    }
-
     /** The API key of [mode] (Claude, Grok, Gemini or OpenAI); empty when none is saved. */
     fun providerKey(mode: AuthMode): Flow<String> {
         val name = ModelProviders.secretName(mode) ?: return flowOf("")
-        return if (name == KEY_API) apiKey else store.data.map { prefs -> prefs[secretKey(name)]?.let { secrets.open(it) } ?: "" }
+        return if (name == KEY_API) apiKey else store.data.map { prefs -> prefs[secretKey(name)]?.let { openSecret(it) } ?: "" }
     }
 
     /** [AuthMode.COMPATIBLE]'s server, a base URL ending with a slash; empty until one is saved. */
     val compatibleBaseUrl: Flow<String> = store.data.map { it[COMPATIBLE_BASE_URL] ?: "" }
 
-    /**
-     * Saves [baseUrl] (already [CompatibleEndpoints.parse]d). Another server has other model ids, so the model
-     * picked for the old one and the one its list offered are dropped.
-     */
+    // Remember manual choices per normalized endpoint. Never retain old credentials or catalog guesses.
+    private fun serverPin(url: String): Preferences.Key<String> {
+        val digest = java.security.MessageDigest.getInstance("SHA-256").digest(url.toByteArray())
+        return stringPreferencesKey("model_server_" + java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(digest))
+    }
+
     suspend fun saveCompatibleServer(baseUrl: String, apiKey: String) {
         val key = secretKey(ModelProviders.KEY_COMPATIBLE)
         val sealed = apiKey.trim().takeIf { it.isNotEmpty() }?.let { sealSecret(it) }
         store.edit { prefs ->
             if (sealed == null) prefs.remove(key) else prefs[key] = sealed
-            if (prefs[COMPATIBLE_BASE_URL] == baseUrl) return@edit
+            val previous = prefs[COMPATIBLE_BASE_URL]
+            if (previous == baseUrl) return@edit
+            val currentPin = ModelProviders.modelPref(AuthMode.COMPATIBLE)
+            val previousModel = prefs.remove(currentPin)
+            if (previous != null && !previousModel.isNullOrBlank()) prefs[serverPin(previous)] = previousModel
             prefs[COMPATIBLE_BASE_URL] = baseUrl
-            prefs.remove(ModelProviders.modelPref(AuthMode.COMPATIBLE))
+            prefs.remove(serverPin(baseUrl))?.let { prefs[currentPin] = it }
             prefs.remove(ModelProviders.autoPref(AuthMode.COMPATIBLE))
             prefs.remove(ModelProviders.autoLightPref(AuthMode.COMPATIBLE))
         }
     }
 
+    /** Forgets [AuthMode.COMPATIBLE]'s server, its key and every model chosen for it. */
+    suspend fun clearCompatibleServer() {
+        store.edit { prefs ->
+            prefs.remove(secretKey(ModelProviders.KEY_COMPATIBLE))
+            prefs.remove(COMPATIBLE_BASE_URL)
+            prefs.remove(ModelProviders.modelPref(AuthMode.COMPATIBLE))
+            prefs.remove(ModelProviders.autoPref(AuthMode.COMPATIBLE))
+            prefs.remove(ModelProviders.autoLightPref(AuthMode.COMPATIBLE))
+            prefs.asMap().keys.filter { it.name.startsWith("model_server_") }.forEach { prefs.remove(it) }
+        }
+    }
+
+    /** The model [mode] would use (its pin, else its default), whichever provider is chosen now. */
+    fun modelFor(mode: AuthMode): Flow<String> = store.data.map { ModelProviders.chosenModel(it, mode) }
+
+    /** [mode] follows its newest supported model (nothing pinned). */
+    fun modelAutoFor(mode: AuthMode): Flow<Boolean> = store.data.map { ModelProviders.pin(it, mode) == null }
+
     internal suspend fun compatibleCredentials(): Pair<String, String> {
         val prefs = store.data.first()
-        val key = prefs[secretKey(ModelProviders.KEY_COMPATIBLE)]?.let { secrets.open(it) }
+        val key = prefs[secretKey(ModelProviders.KEY_COMPATIBLE)]?.let { openSecret(it) }
         return prefs[COMPATIBLE_BASE_URL].orEmpty() to key.orEmpty()
     }
 
@@ -159,23 +168,6 @@ class SettingsStore internal constructor(
         prefs[THEME]?.let { s -> ThemeMode.entries.firstOrNull { it.name == s } } ?: ThemeMode.SYSTEM
     }
 
-    /** Null until the first layout change. The home uses its default grid until then. */
-    val todayLayout: Flow<TodayLayout?> = store.data.map { prefs -> prefs.savedTodayLayout() }
-
-    private fun Preferences.savedTodayLayout(): TodayLayout? = when (val value = asMap()[TODAY_LAYOUT]) {
-        null -> null
-        is String -> TodayLayout.decode(value)
-        else -> TodayLayout(emptyList())
-    }
-
-    suspend fun updateTodayLayout(initial: TodayLayout, change: (TodayLayout) -> TodayLayout) {
-        store.edit { prefs ->
-            val current = prefs.savedTodayLayout() ?: initial
-            val updated = change(current)
-            if (updated != current) prefs[TODAY_LAYOUT] = updated.encode()
-        }
-    }
-
     /** Settings "대화 기록 보관": days to keep a conversation after its last message; 0 = forever (the default). */
     val retentionDays: Flow<Int> = store.data.map { prefs -> prefs[RETENTION]?.takeIf { it in RETENTION_OPTIONS } ?: 0 }
 
@@ -185,20 +177,8 @@ class SettingsStore internal constructor(
      */
     val confirmSend: Flow<Boolean> = store.data.map { it[CONFIRM_SEND] ?: true }
 
-    /**
-     * Settings "AI 안전 검사": the acting model's own declaration of what a tap or typing will do counts on top of the
-     * keyword checks (see agent/RiskJudge.kt); read at run start; on by default. Off = keywords only.
-     */
-    val riskJudge: Flow<Boolean> = store.data.map { it[RISK_JUDGE] ?: true }
-
-    /** Settings "알림 내용 분석": notification text goes to the model to sort payments, parcels and replies (on by default). */
-    val understandNotifications: Flow<Boolean> = store.data.map { it[UNDERSTAND_NOTIFICATIONS] ?: true }
-
     val assistAction: Flow<AssistAction> = store.data.map { prefs -> enumOf(prefs[ASSIST_ACTION], DEFAULT_ASSIST_ACTION) }
     val controlSpeed: Flow<ControlSpeed> = store.data.map { prefs -> enumOf(prefs[CONTROL_SPEED], ControlSpeed.NORMAL) }
-
-    /** Settings "오늘 요약 받기": minute of the day for the daily digest notification; -1 = off. */
-    val summaryMinute: Flow<Int> = store.data.map { prefs -> prefs[SUMMARY_MINUTE]?.takeIf { it in -1 until DAY_MINUTES } ?: DEFAULT_SUMMARY_MINUTE }
 
     val quietHours: Flow<QuietHours> = store.data.map { prefs ->
         QuietHours(
@@ -209,7 +189,6 @@ class SettingsStore internal constructor(
     }
 
     val fontSize: Flow<FontSize> = store.data.map { prefs -> enumOf(prefs[FONT_SIZE], FontSize.DEFAULT) }
-    val unfoldedLayout: Flow<UnfoldedLayout> = store.data.map { prefs -> enumOf(prefs[UNFOLDED], UnfoldedLayout.SIDE_BY_SIDE) }
     val voiceLanguage: Flow<VoiceLanguage> = store.data.map { prefs -> enumOf(prefs[VOICE_LANG], DEFAULT_VOICE_LANGUAGE) }
 
     /** Settings "받아쓰기 대기 시간": how long the mic waits for the first word and through a pause, in seconds. */
@@ -219,7 +198,9 @@ class SettingsStore internal constructor(
 
     /** Settings "답 소리 내어 읽기": replies are read aloud when a run ends; off by default. */
     val readAloud: Flow<Boolean> = store.data.map { it[READ_ALOUD] ?: false }
-    val screenContent: Flow<ScreenContent> = store.data.map { prefs -> enumOf(prefs[SCREEN_CONTENT], ScreenContent.ALL) }
+
+    /** Settings "고급 › 실험 기능 › Gemini Live (실험)": shows Gemini Live in the chat's ⋯ menu; off by default. */
+    val geminiLive: Flow<Boolean> = store.data.map { it[GEMINI_LIVE] ?: false }
 
     val notificationsAsked: Flow<Boolean> = store.data.map { it[NOTIF_ASKED] ?: false }
 
@@ -296,34 +277,41 @@ class SettingsStore internal constructor(
     }
 
     /** Keeps [v] as the chosen model, also when it is today's newest; empty = back to [setModelAuto]. */
-    suspend fun setModel(v: String) {
+    suspend fun setModel(v: String, mode: AuthMode? = null) {
         store.edit { prefs ->
-            val key = ModelProviders.modelPref(modeOf(prefs))
-            val id = v.trim()
-            if (id.isEmpty()) prefs.remove(key) else prefs[key] = id
+            prefs[ModelProviders.modelPref(mode ?: modeOf(prefs))] = v.trim()
         }
     }
 
-    /** "자동": no model is kept, so the newest of the default's family is used (see [ModelUpgrade]). */
-    suspend fun setModelAuto() {
-        store.edit { prefs -> prefs.remove(ModelProviders.modelPref(modeOf(prefs))) }
+    suspend fun setModelAuto(mode: AuthMode) = setModel("", mode)
+
+    /**
+     * The model sheet's one tap: [mode] becomes the AI every task uses and [model] its model, together in one write,
+     * so nothing can run on the new provider with the old one's model. [model] null = "자동" (follow its newest).
+     */
+    suspend fun useModel(mode: AuthMode, model: String?) {
+        store.edit { prefs ->
+            prefs[AUTH_MODE] = mode.name
+            prefs[ModelProviders.modelPref(mode)] = model?.trim().orEmpty()
+        }
     }
 
-    /** True while no model is chosen and the newest is followed. */
-    val modelAuto: Flow<Boolean> = store.data.map { it[ModelProviders.modelPref(modeOf(it))].isNullOrBlank() }
+    val modelAuto: Flow<Boolean> = store.data.map { ModelProviders.pin(it, modeOf(it)) == null }
+
+    suspend fun automaticModel(mode: AuthMode) = ModelProviders.defaultModel(store.data.first(), mode)
 
     /** Keeps the newest default and light model of [mode] that its own model list [listed] holds. */
-    suspend fun rememberListedModels(mode: AuthMode, listed: List<String>) {
+    suspend fun rememberListedModels(mode: AuthMode, listed: List<String>, baseUrl: String = "") {
         if (listed.isEmpty()) return
         val (default, light) = ModelProviders.upgrades(mode, listed)
         store.edit { prefs ->
-            if (default != null) prefs[ModelProviders.autoPref(mode)] = default else prefs.remove(ModelProviders.autoPref(mode))
+            if (mode == AuthMode.COMPATIBLE && prefs[COMPATIBLE_BASE_URL].orEmpty() != baseUrl) return@edit
+            // An incomplete GPT catalog (e.g. only specialist models) must not discard the last usable pick.
+            if (default != null) prefs[ModelProviders.autoPref(mode)] = default
+            else if (mode != AuthMode.CHATGPT && mode != AuthMode.API_KEY) prefs.remove(ModelProviders.autoPref(mode))
             if (light != null) prefs[ModelProviders.autoLightPref(mode)] = light else prefs.remove(ModelProviders.autoLightPref(mode))
         }
     }
-
-    /** The quick model of the chosen provider, following its newest; null = it has none. */
-    val lightModel: Flow<String?> = store.data.map { ModelProviders.lightModel(it, modeOf(it)) }
 
     private fun modeOf(prefs: Preferences): AuthMode =
         prefs[AUTH_MODE]?.let { s -> AuthMode.entries.firstOrNull { it.name == s } } ?: AuthMode.CHATGPT
@@ -332,35 +320,8 @@ class SettingsStore internal constructor(
         store.edit { it[FAST_MODE] = v }
     }
 
-    suspend fun setReasoningEffort(v: ReasoningEffort) {
-        store.edit { it[REASONING] = v.name }
-    }
-
     suspend fun setWebSearch(v: Boolean) {
         store.edit { it[WEB_SEARCH] = v }
-    }
-
-    suspend fun setRoutineLightModel(v: Boolean) {
-        store.edit { it[ROUTINE_LIGHT] = v }
-    }
-
-    suspend fun setHelperModel(v: Boolean) {
-        store.edit { it[HELPER] = v }
-    }
-
-    /** Whether the one-time notice about notification analysis was shown. */
-    val understandNoticeShown: Flow<Boolean> = store.data.map { it[UNDERSTAND_NOTICE] ?: false }
-
-    suspend fun markUnderstandNoticeShown() {
-        store.edit { it[UNDERSTAND_NOTICE] = true }
-    }
-
-    suspend fun setUnderstandNotifications(v: Boolean) {
-        store.edit { it[UNDERSTAND_NOTIFICATIONS] = v }
-    }
-
-    suspend fun setRiskJudge(v: Boolean) {
-        store.edit { it[RISK_JUDGE] = v }
     }
 
     suspend fun setMemoryEnabled(v: Boolean) {
@@ -401,10 +362,6 @@ class SettingsStore internal constructor(
         store.edit { it[CONTROL_SPEED] = v.name }
     }
 
-    suspend fun setSummaryMinute(v: Int) {
-        store.edit { it[SUMMARY_MINUTE] = v.coerceIn(-1, DAY_MINUTES - 1) }
-    }
-
     suspend fun setQuietHours(v: QuietHours) {
         store.edit {
             it[QUIET_ON] = v.on
@@ -415,10 +372,6 @@ class SettingsStore internal constructor(
 
     suspend fun setFontSize(v: FontSize) {
         store.edit { it[FONT_SIZE] = v.name }
-    }
-
-    suspend fun setUnfoldedLayout(v: UnfoldedLayout) {
-        store.edit { it[UNFOLDED] = v.name }
     }
 
     suspend fun setVoiceLanguage(v: VoiceLanguage) {
@@ -434,8 +387,8 @@ class SettingsStore internal constructor(
         store.edit { it[READ_ALOUD] = v }
     }
 
-    suspend fun setScreenContent(v: ScreenContent) {
-        store.edit { it[SCREEN_CONTENT] = v.name }
+    suspend fun setGeminiLive(v: Boolean) {
+        store.edit { it[GEMINI_LIVE] = v }
     }
 
     // Keystore AES-GCM is a Binder call (keystore2 / StrongBox): never on the caller's thread, which may be Main.
@@ -454,16 +407,21 @@ class SettingsStore internal constructor(
     }
 
     companion object {
-        const val DEFAULT_MODEL = "gpt-6.2-sol"
+        const val DEFAULT_MODEL = "gpt-6.3-astra"
         const val DEFAULT_FAST_MODE = true
         /** "Ideas for this screen" until the user picks "Talk right away", which may open the microphone by itself. */
         val DEFAULT_ASSIST_ACTION: AssistAction = AssistAction.SUGGEST
         /** Dictation follows the device language until the user picks one. */
         val DEFAULT_VOICE_LANGUAGE: VoiceLanguage = VoiceLanguage.SYSTEM
-        /** The lighter preset routines use when "루틴은 가벼운 모델로" is on. */
+        /** OpenAI's light model: the fast helper and side calls (see [ModelProviders.lightModel]). */
         const val ROUTINE_LIGHT_MODEL = "gpt-6-luna"
         /** The fast helper's model: quick, with a large quota. */
         const val HELPER_MODEL = ROUTINE_LIGHT_MODEL
+        /**
+         * How long the main model thinks. No longer a setting: medium keeps simple tasks quick, and the fast helper
+         * and lookups already run at low on their own.
+         */
+        const val REASONING_EFFORT = "medium"
         const val KEY_API = "api_key"
         /** Sign in with ChatGPT plan usage: the sign-in, each account's registration and this install's host id. */
         const val KEY_PLAN_TOKENS = "chatgpt_plan_tokens"
@@ -475,20 +433,28 @@ class SettingsStore internal constructor(
         private val LEGACY_API_KEY = stringPreferencesKey("api_key")
         /** The older ChatGPT sign-in's tokens; see [dropRetiredSecrets]. */
         private val RETIRED_SECRETS = listOf(stringPreferencesKey("secret_chatgpt_tokens"))
-        /** The usage limit's alert and fast-mode cut switches; see [dropRetiredPrefs]. */
-        private val RETIRED_PREFS = listOf(booleanPreferencesKey("usage_alert_80"), booleanPreferencesKey("usage_auto_fast_off"))
+        /** The usage limit's switches, the home tiles, notification analysis and the daily summary; see [dropRetiredPrefs]. */
+        private val RETIRED_PREFS: List<Preferences.Key<*>> = listOf(
+            booleanPreferencesKey("usage_alert_80"), booleanPreferencesKey("usage_auto_fast_off"), stringPreferencesKey("today_layout"),
+            booleanPreferencesKey("understand_notifications"), booleanPreferencesKey("understand_notice_shown"), intPreferencesKey("summary_minute"),
+            // "AI 안전 검사": the model always declares each step's risk now.
+            booleanPreferencesKey("risk_judge"),
+            // "모델에 보내는 화면 내용": the model always gets the whole screen, screenshots included.
+            stringPreferencesKey("screen_content"),
+            // "펼친 화면에서": unfolded screens show the single chat now.
+            stringPreferencesKey("unfolded_layout"),
+            // "추론 강도", "빠른 도우미" and "루틴은 가벼운 모델로": automatic now (medium effort, the helper always on
+            // where the provider has a light model, routines on the chosen model).
+            stringPreferencesKey("reasoning_effort"), booleanPreferencesKey("helper_model"), booleanPreferencesKey("routine_light_model"),
+        )
         private val NOTIF_ASKED = booleanPreferencesKey("notifications_asked")
         private val PLAN_WELCOME = booleanPreferencesKey("plan_welcome_shown")
         private val PLAN_PAUSED_UNTIL = longPreferencesKey("plan_paused_until")
         private val AUTH_MODE = stringPreferencesKey("auth_mode")
         private val COMPATIBLE_BASE_URL = stringPreferencesKey("compatible_base_url")
         private val FAST_MODE = booleanPreferencesKey("fast_mode")
-        private val REASONING = stringPreferencesKey("reasoning_effort")
         private val THEME = stringPreferencesKey("theme_mode")
-        private val TODAY_LAYOUT = stringPreferencesKey("today_layout")
         private val WEB_SEARCH = booleanPreferencesKey("web_search")
-        private val ROUTINE_LIGHT = booleanPreferencesKey("routine_light_model")
-        private val HELPER = booleanPreferencesKey("helper_model")
         private val MEMORY_ON = booleanPreferencesKey("memory_enabled")
         private val AUTO_REMEMBER = booleanPreferencesKey("auto_remember")
         private val CALL_NAME = stringPreferencesKey("call_name")
@@ -502,27 +468,20 @@ class SettingsStore internal constructor(
         /** "받아쓰기 대기 시간" choices in seconds. */
         const val DEFAULT_DICTATION_WAIT_SECONDS = 6
         val DICTATION_WAIT_OPTIONS = listOf(3, DEFAULT_DICTATION_WAIT_SECONDS, 10)
-        // 20:00, an hour before the DELIVERY nudge's 21:00 spending total, so the two never arrive together.
-        const val DEFAULT_SUMMARY_MINUTE = 20 * 60
         const val DAY_MINUTES = 24 * 60
 
         private val RETENTION = intPreferencesKey("retention_days")
         private val CONFIRM_SEND = booleanPreferencesKey("confirm_send")
-        private val RISK_JUDGE = booleanPreferencesKey("risk_judge")
-        private val UNDERSTAND_NOTIFICATIONS = booleanPreferencesKey("understand_notifications")
-        private val UNDERSTAND_NOTICE = booleanPreferencesKey("understand_notice_shown")
         private val ASSIST_ACTION = stringPreferencesKey("assist_action")
         private val CONTROL_SPEED = stringPreferencesKey("control_speed")
-        private val SUMMARY_MINUTE = intPreferencesKey("summary_minute")
         private val QUIET_ON = booleanPreferencesKey("quiet_on")
         private val QUIET_START = intPreferencesKey("quiet_start")
         private val QUIET_END = intPreferencesKey("quiet_end")
         private val FONT_SIZE = stringPreferencesKey("font_size")
-        private val UNFOLDED = stringPreferencesKey("unfolded_layout")
         private val VOICE_LANG = stringPreferencesKey("voice_language")
         private val DICTATION_WAIT_SECONDS = intPreferencesKey("dictation_wait_seconds")
         private val READ_ALOUD = booleanPreferencesKey("read_aloud")
-        private val SCREEN_CONTENT = stringPreferencesKey("screen_content")
+        private val GEMINI_LIVE = booleanPreferencesKey("experimental_gemini_live")
 
         private inline fun <reified E : Enum<E>> enumOf(name: String?, default: E): E =
             name?.let { n -> enumValues<E>().firstOrNull { it.name == n } } ?: default

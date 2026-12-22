@@ -46,7 +46,7 @@ class ChatCompletionsClientTest {
     @Test fun geminiAndCompatibleBackendsForwardTheirOwnKeyToChatPosts() = runBlocking {
         for (mode in listOf(com.phoneuse.app.AuthMode.GEMINI, com.phoneuse.app.AuthMode.COMPATIBLE)) {
             val key = "sample-" + mode.name
-            val backend = com.phoneuse.app.ModelBackend.Chat(mode, endpoint(), key)
+            val backend = com.phoneuse.app.ModelBackend.Chat(com.phoneuse.app.ModelSelection(mode, "test", null), endpoint(), key)
             val model = backend.client(ModelOptions("gemini-test", fast = false, effort = "low"), http)
             server.enqueue(sse("""{"choices":[{"delta":{"content":"ok"},"finish_reason":"stop"}]}"""))
             model.next("be helpful", listOf(InputItem.UserText("hello")), listOf(tool)) {}
@@ -125,7 +125,7 @@ class ChatCompletionsClientTest {
         // The agent loop's order: call, output, image, call, output.
         val input = listOf(
             InputItem.UserText("go"),
-            first.calls[0], InputItem.FunctionOutput("a", "OK 1"), InputItem.UserImage("SU1H", "image/jpeg"),
+            first.calls[0], InputItem.FunctionOutput("a", "OK 1"), InputItem.UserImage("SU1H", "image/jpeg", detail = "original"),
             first.calls[1], InputItem.FunctionOutput("b", "OK 2"),
         )
         c.next("i", input, listOf(tool)) {}
@@ -135,6 +135,8 @@ class ChatCompletionsClientTest {
         val image = messages[5]["content"]!!.jsonArray[0].jsonObject
         assertEquals("image_url", image["type"]!!.jsonPrimitive.content)
         assertTrue(image["image_url"]!!.jsonObject["url"]!!.jsonPrimitive.content.startsWith("data:image/jpeg;base64,SU1H"))
+        // OpenAI's own argument: other servers may refuse it.
+        assertTrue("detail" !in image["image_url"]!!.jsonObject)
     }
 
     @Test fun geminiThoughtSignaturesComeBackWithTheirCall() = runBlocking {

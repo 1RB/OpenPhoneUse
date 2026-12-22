@@ -1,9 +1,7 @@
 package com.phoneuse.ui.chat
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -46,6 +44,8 @@ import com.phoneuse.model.citationUrlKey
 import com.phoneuse.model.indexByUrl
 import com.phoneuse.ui.cards.footerSources
 import com.phoneuse.ui.theme.PuIcons
+import com.phoneuse.ui.theme.SheetGrip
+import com.phoneuse.ui.theme.SheetShape
 import com.phoneuse.ui.theme.pu
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
@@ -154,14 +154,12 @@ private fun SourcesSheet(summary: SearchSummary, onCardAction: (CardAction) -> U
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        shape = SheetShape,
         containerColor = pu.surface,
         scrimColor = pu.scrim,
-        dragHandle = {
-            Box(Modifier.padding(top = 10.dp, bottom = 10.dp).size(36.dp, 4.dp).clip(RoundedCornerShape(2.dp)).background(pu.inputBorder))
-        },
+        dragHandle = { SheetGrip() },
     ) {
-        Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 28.dp).verticalScroll(rememberScrollState())) {
+        Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 28.dp).verticalScroll(rememberScrollState())) {
             SheetTitle(summary.sheetTitle)
             if (summary.hasPages) {
                 for (group in summary.groups) {
@@ -186,12 +184,12 @@ private fun SourcesSheet(summary: SearchSummary, onCardAction: (CardAction) -> U
 
 @Composable
 private fun SheetTitle(text: String) {
-    Text(text, Modifier.semantics { heading() }.padding(start = 4.dp, bottom = 6.dp), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = pu.text)
+    Text(text, Modifier.semantics { heading() }.padding(start = 4.dp, bottom = 6.dp), fontSize = 21.sp, fontWeight = FontWeight.Bold, color = pu.text)
 }
 
 @Composable
 private fun SectionHeading(text: String) {
-    Text(text, Modifier.semantics { heading() }.padding(start = 4.dp, top = 14.dp, bottom = 4.dp), fontSize = 12.5.sp, color = pu.textSub)
+    Text(text, Modifier.semantics { heading() }.padding(start = 4.dp, top = 14.dp, bottom = 4.dp), fontSize = 13.5.sp, color = pu.textSub)
 }
 
 /** The queries above a group of cited pages, read as one heading. */
@@ -203,7 +201,7 @@ private fun QueryHeading(queries: List<String>) {
         Icon(PuIcons.Search, null, tint = pu.textSub, modifier = Modifier.padding(top = 2.dp).size(14.dp))
         Spacer(Modifier.width(8.dp))
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            for (query in queries) Text(query, fontSize = 12.5.sp, lineHeight = 17.sp, color = pu.textSub)
+            for (query in queries) Text(query, fontSize = 13.5.sp, lineHeight = 17.sp, color = pu.textSub)
         }
     }
 }
@@ -223,7 +221,7 @@ private fun SourceRow(source: SourceLink, onCardAction: (CardAction) -> Unit) {
         Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).then(link).heightIn(min = 48.dp).padding(horizontal = 4.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.Center,
     ) {
-        if (title != null && site.isNotEmpty()) Text(site, fontSize = 12.sp, color = pu.textSub)
-        Text(title ?: site.ifEmpty { source.url }, fontSize = 14.5.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, color = pu.text)
+        if (title != null && site.isNotEmpty()) Text(site, fontSize = 13.sp, color = pu.textSub)
+        Text(title ?: site.ifEmpty { source.url }, fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold, color = pu.text)
     }
 }

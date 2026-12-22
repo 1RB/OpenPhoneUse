@@ -486,6 +486,7 @@ class PlanLogin(
     /** The loopback port; 0 picks a free one. A saved account moves to a free one if this is taken. */
     private val port: Int = PlanConfig.LOOPBACK_PORT,
     private val replacedSessions: CoroutineScope = REPLACED_SESSIONS,
+    private val onCallback: () -> Unit = {},
 ) {
     /**
      * Signs in to the saved [account], or with null registers a new one: another ChatGPT account has its own client id.
@@ -525,6 +526,8 @@ class PlanLogin(
         try {
             openBrowser(PlanConfig.authorizeUrl(saved, hostId, redirect, pkce, state, nonce, idTokenHint, account?.email, consent))
             val params = callback.await()
+            // The state-checked redirect ends the browser step. Only a validated, stored session ends sign-in.
+            onCallback()
             val issued = params["client_id"]?.takeIf { it.isNotBlank() && it != PlanConfig.DYNAMIC_CLIENT }
             val clientId = when {
                 saved == null -> issued ?: throw AuthException(tr("The app registration didn't finish. Please try again", "앱 등록이 끝나지 않았어요. 다시 시도해 주세요"))
@@ -545,6 +548,10 @@ class PlanLogin(
                     val replaced = store.load()
                     store.saveRegistration(PlanRegistration(clientId, t.subject, t.email))
                     store.save(t)
+                    if (store.load() != t) throw AuthException(
+                        tr("Could not read the saved session. Unlock the phone and try again.", "저장한 로그인 정보를 읽지 못했어요. 기기 잠금을 해제한 뒤 다시 시도해 주세요."),
+                        code = "session_unreadable",
+                    )
                     // Off the store now, so nothing else can spend this token. In the background: offline it takes
                     // about 52 s (see signOut), and the new sign-in is done. If it fails, the old session only stays open.
                     if (replaced != null && endsWith(replaced, t)) {
@@ -572,11 +579,22 @@ class PlanLogin(
 object PlanModels {
     private val json = Json { ignoreUnknownKeys = true }
 
+    /**
+     * Throws [ModelException]: with the HTTP status when the server refused (401/403 a rejected token or key), with
+     * no status and [com.phoneuse.model.ModelFailure.NETWORK] when it couldn't be reached.
+     */
     suspend fun list(http: OkHttpClient, accessToken: String, baseUrl: String = PlanConfig.BASE_URL): List<String> = withContext(Dispatchers.IO) {
         val request = Request.Builder().url(baseUrl + "models").header("Authorization", "Bearer $accessToken").build()
-        http.newCall(request).execute().use { r ->
-            if (!r.isSuccessful) throw IOException("HTTP ${r.code}")
-            parse(r.body?.string().orEmpty())
+        try {
+            http.newCall(request).execute().use { r ->
+                if (!r.isSuccessful) {
+                    val body = r.body?.string().orEmpty().take(500)
+                    throw ModelException(r.code, if (r.code == 401 || r.code == 403) "Unauthorized (HTTP ${r.code})" else "HTTP ${r.code} $body".trim(), retryable = false)
+                }
+                parse(r.body?.string().orEmpty())
+            }
+        } catch (e: IOException) {
+            throw ModelException(null, "Network error: ${e.message}", failure = com.phoneuse.model.ModelFailure.NETWORK)
         }
     }
 

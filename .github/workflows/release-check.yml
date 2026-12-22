@@ -28,17 +28,22 @@ jobs:
     steps:
       - name: Download the release files
         run: |
-          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" \
-            --pattern OpenPhoneUse.apk --pattern OpenPhoneUse.apk.sha256
+          # Final releases keep the plain name (the README links releases/latest/download/OpenPhoneUse.apk);
+          # pre-releases may carry the version, such as OpenPhoneUse-v1.0.0-beta.1.apk.
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern 'OpenPhoneUse*.apk*'
+          ls -l
+          apk="$(ls OpenPhoneUse*.apk | head -n 1)"
+          test -f "$apk.sha256"
+          echo "APK=$apk" >> "$GITHUB_ENV"
 
       - name: Checksum file matches the APK
-        run: sha256sum --check --strict OpenPhoneUse.apk.sha256
+        run: sha256sum --check --strict "$APK.sha256"
 
       - name: APK is signed with the project's key
         run: |
           tools="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)"
           echo "BUILD_TOOLS=$tools" >> "$GITHUB_ENV"
-          "$tools/apksigner" verify --print-certs OpenPhoneUse.apk > certs.txt 2>&1
+          "$tools/apksigner" verify --print-certs "$APK" > certs.txt 2>&1
           cat certs.txt
           cert="$(grep -m1 -oE 'certificate SHA-256 digest: [0-9a-f]{64}' certs.txt | grep -oE '[0-9a-f]{64}' || true)"
           echo "certificate: $cert"
@@ -46,7 +51,7 @@ jobs:
 
       - name: Version matches the tag
         run: |
-          version="$("$BUILD_TOOLS/aapt2" dump badging OpenPhoneUse.apk \
+          version="$("$BUILD_TOOLS/aapt2" dump badging "$APK" \
             | sed -n "s/^package: .* versionName='\([^']*\)'.*/\1/p")"
           echo "versionName: $version, tag: $TAG"
           test "v$version" = "$TAG"

@@ -24,6 +24,13 @@ class MessageRowsTest {
         assertEquals(pending.key, next[2].key)
     }
 
+    @Test fun adjacentTopicsNeverShareTheLiveReplyKey() {
+        val request = message(1, MessageRole.USER)
+        val foreign = message(2, MessageRole.ASSISTANT).copy(conversationId = 2)
+        assertNotEquals(messageRows(listOf(request), true).first().key,
+            messageRows(listOf(request, foreign), false).first().key)
+    }
+
     @Test fun historicalAnswersWithoutAPairedRequestGetIndependentKeys() {
         val history = listOf(message(1, MessageRole.ASSISTANT), message(2, MessageRole.USER),
             message(3, MessageRole.ASSISTANT), message(4, MessageRole.ASSISTANT))

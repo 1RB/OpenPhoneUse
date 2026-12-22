@@ -34,6 +34,8 @@ object ArabicStrings {
         Template(Regex("(\\d{1,9}) seconds")) {
             plural(it.groupValues[1].toInt(), "ثانية واحدة", "ثانيتان", "ثوانٍ", "ثانية")
         },
+        Template(Regex("Working · step (\\d{1,9})")) { "جارٍ العمل · الخطوة ${it.groupValues[1]}" },
+        Template(Regex("(\\d{1,9}) on")) { "${it.groupValues[1]} مفعّلة" },
     )
 
     fun translate(en: String): String {

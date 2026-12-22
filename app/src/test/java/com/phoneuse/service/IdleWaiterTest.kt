@@ -362,4 +362,21 @@ class IdleWaiterTest {
         assertTrue("returned at $currentTime", currentTime in 1500..1800)
         t.cancel()
     }
+
+    @Test fun changesWakeReadersWithoutLosingSameTickEvents() = runTest {
+        val w = waiter()
+        val start = w.revision
+        w.onEvent("com.phoneuse", IdleWaiter.TYPE_WINDOW_CONTENT_CHANGED)
+        assertEquals(start, w.revision)
+        w.onEvent()
+        w.onEvent()
+        assertEquals(start + 2, w.revision)
+        w.awaitChange(start, 150)
+        assertEquals(40L, currentTime)
+        launch { delay(65); w.onEvent() }
+        w.awaitChange(w.revision, 150)
+        assertEquals(105L, currentTime)
+        w.awaitChange(w.revision, 150)
+        assertEquals(255L, currentTime)
+    }
 }

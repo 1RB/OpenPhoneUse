@@ -19,7 +19,7 @@ class ScreenSafetyTest {
     )
     private fun button(t: String, y: Int) = node(t, y, clickable = true)
     private fun text(t: String, y: Int) = node(t, y, clickable = false)
-    private fun call(name: String, args: String) = InputItem.FunctionCall("c1", name, args)
+    private fun call(name: String, args: String) = InputItem.FunctionCall("c1", name, declared(name, args))
 
     /** Counts voice sessions; [voiceOnTap] starts one during every tap, [throwOnTap] makes the tap wait-and-fail. */
     private class VoiceDevice(val inner: FakeDeviceController) : DeviceController by inner {
@@ -41,29 +41,12 @@ class ScreenSafetyTest {
         return Triple(dev, gate, ToolExecutor(dev, gate))
     }
 
-    @Test fun searchWordInDialogTextDoesNotExemptADelete() = runTest {
-        val dialog = ScreenSnapshot("com.app", 1080, 2400, listOf(text("최근 검색어를 모두 삭제하시겠어요?", 100), button("취소", 200), button("확인", 300)))
-        val (dev, gate, ex) = setup(dialog)
-        gate.confirmResult = false
-        val r = ex.execute(call("tap", """{"index":3}"""), TreeCompressor.compress(dialog))
-        assertEquals("CANCELLED by user", r.output)
-        assertEquals(RiskCategory.DELETE, gate.confirms.single().first)
-        assertTrue(dev.inner.calls.none { it.startsWith("tap") })
-    }
-
-    @Test fun clearingTheSearchFieldItselfStillPasses() = runTest {
-        val s = ScreenSnapshot("com.app", 1080, 2400, listOf(button("검색어 지우기", 100), button("B", 200)))
-        val (_, gate, ex) = setup(s)
-        ex.execute(call("tap", """{"index":1}"""), TreeCompressor.compress(s))
-        assertTrue(gate.confirms.isEmpty())
-    }
-
     @Test fun confirmedTapUsesTheIndexOnTheScreenThatWasApproved() = runTest {
         val delete = button("사진 삭제", 300)
         val seen = ScreenSnapshot("com.app", 1080, 2400, listOf(delete))
         val renumbered = seen.copy(roots = listOf(button("Details", 100), delete))
         val (dev, gate, ex) = setup(renumbered)
-        val result = ex.execute(call("tap", """{"index":1}"""), TreeCompressor.compress(seen))
+        val result = ex.execute(call("tap", """{"index":1,"risk":"delete","user_authorized":false}"""), TreeCompressor.compress(seen))
         assertEquals(RiskCategory.DELETE, gate.confirms.single().first)
         assertTrue(result.output, result.output.startsWith("OK"))
         assertEquals(listOf("tap(200,330)"), dev.inner.calls.filter { it.startsWith("tap(") })
@@ -76,19 +59,11 @@ class ScreenSafetyTest {
         val (dev, gate, ex) = setup(before)
         dev.inner.snapshotHook = { if (gate.confirms.isEmpty()) before else after }
 
-        val result = ex.execute(call("tap", """{"index":1}"""), TreeCompressor.compress(before))
+        val result = ex.execute(call("tap", """{"index":1,"risk":"delete","user_authorized":false}"""), TreeCompressor.compress(before))
 
         assertEquals(RiskCategory.DELETE, gate.confirms.single().first)
         assertEquals(ActionFact.TargetMissing, result.fact)
         assertTrue(dev.inner.calls.none { it.startsWith("tap(") })
-    }
-
-    @Test fun englishAllowUsesTheConsentText() = runTest {
-        val s = ScreenSnapshot("com.app", 1080, 2400, listOf(text("Notes wants to access your Google Account", 100), button("Cancel", 200), button("Allow", 300)))
-        val (_, gate, ex) = setup(s)
-        gate.confirmResult = false
-        ex.execute(call("tap", """{"index":3}"""), TreeCompressor.compress(s))
-        assertEquals(RiskCategory.SECURITY, gate.confirms.single().first)
     }
 
     private val screen = ScreenSnapshot("com.app", 1080, 2400, listOf(button("A", 100), button("B", 200)))

@@ -40,6 +40,9 @@ interface ToolContext {
     /** The screen the model last saw, or null when it has not read one. */
     val screen: CompressedScreen?
 
+    /** An additional live target constraint supplied by the caller, never by a tool argument. */
+    val targetCheck: ((CompressedScreen) -> Int?)? get() = null
+
     /** Publish a known result before a later screen read or verification can be interrupted. */
     suspend fun recordFact(fact: ActionFact) {}
 
@@ -74,13 +77,12 @@ class ToolDeps internal constructor(
     val context: Context?,
     /** Whether the user's own words this run name both this recipient and exactly this text (see ToolExecutor.userFixedSend). */
     val userFixedSend: (to: String, body: String) -> Boolean = { _, _ -> false },
-    /** Whether the user's own words this run ask for a deletion (see ToolExecutor.userAskedDelete). */
-    val userAskedDelete: () -> Boolean = { false },
-    /** Whether the user's own words this run ask to call this recipient (see ToolExecutor.userAskedCall). */
-    val userAskedCall: (names: List<String>, number: String) -> Boolean = { _, _ -> false },
-    /** Whether the user's own words this run ask for an alarm / a timer (see ToolExecutor.userAskedAlarm). */
-    val userAskedAlarm: () -> Boolean = { false },
-    val userAskedTimer: () -> Boolean = { false },
+    /** Whether the call's user_authorized says the user asked for this, in a run that may take it (see ToolExecutor.userAsked). */
+    val userAsked: (args: JsonObject) -> Boolean = { false },
+    /** Whether the user's own words this run name this recipient exactly (see ToolExecutor.userNamed). */
+    val userNamed: (names: List<String>, number: String) -> Boolean = { _, _ -> false },
+    /** Whether any claim that the user asked may count now, for tools that name the argument themselves. */
+    val claimCounts: () -> Boolean = { false },
     /** Whether the user's own words this run give this contact's number, name and email (see ToolExecutor.userGaveContact). */
     val userGaveContact: (name: String, number: String, email: String?) -> Boolean = { _, _, _ -> false },
 )

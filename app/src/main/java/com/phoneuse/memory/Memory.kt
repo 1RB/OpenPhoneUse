@@ -85,15 +85,25 @@ interface MemoryStore {
     suspend fun deleteAll()
 
     /**
-     * At most [limit] memories that match [query], best first: full-text matches plus, for Korean words inside
-     * compounds, substring matches, ranked before the limit is applied. A blank query lists the most recent.
+     * At most [limit] matching memories, ranked before applying the limit. Includes unconfirmed
+     * rows for the memory editor. For model input use [confirmed] or [promptMatches].
      */
     suspend fun candidates(query: String, limit: Int = CANDIDATES): List<Memory>
 
+    /** Eligibility is applied before the limit for both prompt injection and explicit recall. */
+    suspend fun confirmed(query: String, limit: Int): List<Memory> =
+        MemoryIndex(observeOnce()).matches(query, limit, confirmedOnly = true)
+
+    suspend fun promptMatches(query: String): List<MemoryRanker.Scored> {
+        if (MemoryText.terms(query).isEmpty()) return emptyList()
+        return MemoryRanker.top(query, confirmed(query, 36))
+    }
+
     /** The best [limit] matches for [query]; a blank query lists the most recent memories. */
-    suspend fun search(query: String, limit: Int = 10): List<Memory> {
-        if (MemoryText.terms(query).isEmpty()) return observeOnce().take(limit)
-        return MemoryRanker.rank(query, candidates(query)).filter { it.score > 0 }.take(limit).map { it.memory }
+    suspend fun search(query: String, limit: Int = 10, kind: MemoryKind? = null): List<Memory> {
+        val rows = observeOnce().filter { kind == null || it.kind == kind }
+        if (MemoryText.terms(query).isEmpty()) return rows.take(limit)
+        return MemoryRanker.rank(query, rows).filter { it.score > 0 }.take(limit).map { it.memory }
     }
 
     /** Puts back a memory that was forgotten or deleted (same text, kind, confidence, dates and origin). */

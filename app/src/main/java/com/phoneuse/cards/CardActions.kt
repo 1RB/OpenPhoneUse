@@ -30,36 +30,9 @@ sealed interface CardAction {
 
 /** The buttons of each card, kept out of the UI so the wording and targets are testable. */
 object CardActions {
-    private const val PREPARE_MINUTES = 7
-
     fun forPlace(place: Place): List<CardAction> = buildList {
         place.phone?.takeIf { it.isNotBlank() }?.let { add(CardAction.Dial(it)) }
         add(CardAction.Navigate(place.lat, place.lng, place.name))
-    }
-
-    /** Opens the destination in a map app; without coordinates, a web map search for its name. */
-    fun openRoute(card: RouteCard): CardAction {
-        val d = card.dest
-        return if (d.lat != null && d.lng != null) {
-            CardAction.Navigate(d.lat, d.lng, d.name)
-        } else {
-            CardAction.OpenUrl("https://www.google.com/maps/search/?api=1&query=" + java.net.URLEncoder.encode(d.name, "UTF-8"))
-        }
-    }
-
-    /** HH:mm a few minutes before [departAt], wrapping past midnight; a malformed time (old stored card) comes back unchanged. */
-    fun prepareAt(departAt: String): String {
-        if (!isClock(departAt)) return departAt.trim()
-        val (h, m) = departAt.trim().split(":").map { it.toInt() }
-        val total = Math.floorMod(h * 60 + m - PREPARE_MINUTES, 24 * 60)
-        return "%02d:%02d".format(total / 60, total % 60)
-    }
-
-    fun routeReminder(card: RouteCard) = CardAction.Prompt(tr("Remind me to get ready to leave at ${prepareAt(card.departAt)}", "${prepareAt(card.departAt)}에 나갈 준비 알림 맞춰줘"))
-
-    fun shareArrival(card: RouteCard): CardAction.Prompt {
-        val at = card.arriveAt.takeIf { isClock(it) }?.let { "($it)" }.orEmpty()
-        return CardAction.Prompt(tr("Write a text telling them my arrival time for this route$at", "이 경로의 도착 시간${at}을 알릴 문자 써줘"))
     }
 
     fun saveEvent() = CardAction.Prompt(tr(SAVE_EVENT_EN, SAVE_EVENT_KO))
@@ -120,10 +93,6 @@ object CardActions {
     }
 
     fun requestPermission(card: PermissionCard) = CardAction.RequestPermission(card.permissions, card.label, card.settings)
-
-    fun parcelLeaveAtDoor() = CardAction.Prompt(tr("Ask them to leave this parcel at the door", "이 택배 문 앞에 두라고 요청해줘"))
-
-    fun parcelNotifyArrival() = CardAction.Prompt(tr("Tell me when this parcel arrives", "이 택배 도착하면 알려줘"))
 
     /** Sent after the user allowed a permission, so the task that needed it carries on. */
     fun permissionGranted(label: String) = CardAction.Prompt(tr("I allowed the $label permission. Please continue what you were doing", "$label 권한을 허용했어요. 아까 하던 것 이어서 해줘"))

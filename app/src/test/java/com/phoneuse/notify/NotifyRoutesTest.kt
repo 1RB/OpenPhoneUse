@@ -18,8 +18,6 @@ class NotifyRoutesTest {
         assertEquals(Tap.Conversation(3, reveal = true), Taps.routine(3))
         assertEquals(Tap.Screen(AppScreen.ROUTINES), Taps.routine(null))
         assertEquals(Tap.Conversation(5), Taps.needsOk(5))
-        assertEquals(Tap.Screen(AppScreen.HOME), Taps.dailySummary)
-        assertEquals(Tap.Screen(AppScreen.DIGEST), Taps.digest)
     }
 
     @Test

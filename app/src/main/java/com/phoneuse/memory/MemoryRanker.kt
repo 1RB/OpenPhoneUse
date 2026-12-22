@@ -14,10 +14,14 @@ object MemoryText {
         "해줘", "알려줘", "어때", "그리고", "근데", "the", "a", "an", "and", "or", "to", "of", "is", "in",
     )
 
+    private val separator = Regex("""[^\p{L}\p{N}]+""")
+
+    internal fun words(text: String) = MemoryMatch.normalize(text).split(separator).filter { it.isNotEmpty() }
+
     /** Distinct lowercase stems of [text], in order; one-letter words (except digits) are dropped. */
     fun terms(text: String): List<String> {
         val out = LinkedHashSet<String>()
-        for (raw in text.lowercase().split(Regex("[^\\p{L}\\p{N}]+"))) {
+        for (raw in MemoryMatch.normalize(text).split(separator)) {
             if (raw.isEmpty() || raw in STOP) continue
             val stem = stem(raw)
             if (stem in STOP) continue
@@ -52,17 +56,17 @@ object MemoryText {
  * come from text the agent read rather than from the user) stays out until the user confirms it.
  */
 object MemoryRanker {
+    internal const val MAX_LINES = 12
+    internal const val MAX_CHARS = 2000
     data class Scored(val memory: Memory, val score: Int)
 
     fun score(memory: Memory, terms: List<String>): Int {
-        if (terms.isEmpty()) return 0
-        val hay = memory.text.lowercase()
-        return terms.count { it in hay }
+        return MemoryMatch.Query(terms).score(MemoryMatch.key(memory))
     }
 
     fun rank(query: String, memories: List<Memory>): List<Scored> {
-        val terms = MemoryText.terms(query)
-        return memories.map { Scored(it, score(it, terms)) }
+        val match = MemoryMatch.Query(MemoryText.terms(query).take(MemoryText.MAX_TERMS))
+        return memories.map { Scored(it, match.score(MemoryMatch.key(it))) }
             .sortedWith(
                 compareByDescending<Scored> { it.score }
                     .thenByDescending { it.memory.updatedAt }
@@ -74,14 +78,23 @@ object MemoryRanker {
      * At most [n] matching SURE memories whose [block] is at most [budgetChars] long. A line that does not fit
      * is skipped.
      */
-    fun top(userText: String, memories: List<Memory>, n: Int = 12, budgetChars: Int = 2000): List<Scored> {
+    fun top(userText: String, memories: List<Memory>, n: Int = MAX_LINES, budgetChars: Int = MAX_CHARS): List<Scored> {
         val out = ArrayList<Scored>()
         var used = 0
+        val query = MemoryMatch.Query(MemoryText.terms(userText).take(MemoryText.MAX_TERMS))
+        val covered = mutableSetOf<String>()
         for (s in rank(userText, memories.filter { it.confidence == Confidence.SURE })) {
             if (out.size >= n || s.score <= 0) break
+            // Keep complementary facts (e.g. a budget alongside a birthday). Drop weaker
+            // repeats that add no query terms. Equally specific alternatives remain visible.
+            val best = (out.firstOrNull()?.score ?: 0) / 2
+            val terms = query.matchingTerms(MemoryMatch.key(s.memory))
+            if (terms.size < best && covered.containsAll(terms)) continue
+            if (!s.memory.safeToRecall()) continue
             val cost = line(s.memory).length + if (out.isEmpty()) 0 else 1
             if (used + cost > budgetChars) continue
             out += s
+            covered.addAll(terms)
             used += cost
         }
         return out

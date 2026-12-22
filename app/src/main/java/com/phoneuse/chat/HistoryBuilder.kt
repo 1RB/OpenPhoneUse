@@ -3,6 +3,9 @@ package com.phoneuse.chat
 import com.phoneuse.cards.CardJson
 import com.phoneuse.model.InputItem
 
+/** Up to which stored message a search of this topic may look, never the current request. */
+data class HistoryWindow(val items: List<InputItem> = emptyList(), val lastOmittedId: Long? = null)
+
 /**
  * Turns stored chat messages into model input, keeping the newest messages that fit a character budget.
  * Attachments are sent in full (images, file text) only for the [RECENT_ATTACHMENTS] newest messages that have
@@ -22,13 +25,28 @@ object HistoryBuilder {
         messages: List<ChatMessage>,
         maxChars: Int = 24_000,
         loadImage: (Attachment) -> InputItem.UserImage? = { null },
-    ): List<InputItem> {
-        val recent = messages.asReversed().filter { it.attachments.isNotEmpty() }.take(RECENT_ATTACHMENTS).map { it.id }.toSet()
+    ): List<InputItem> = fromNewest(messages.asReversed().asSequence(), maxChars, loadImage)
+
+    /** Consume a descending database cursor only until the prompt is full. */
+    internal fun fromNewest(
+        messages: Sequence<ChatMessage>,
+        maxChars: Int = 24_000,
+        loadImage: (Attachment) -> InputItem.UserImage? = { null },
+    ): List<InputItem> = window(messages, maxChars, loadImage).items
+
+    internal fun window(
+        messages: Sequence<ChatMessage>,
+        maxChars: Int = 24_000,
+        loadImage: (Attachment) -> InputItem.UserImage? = { null },
+    ): HistoryWindow {
+        var remaining = RECENT_ATTACHMENTS
         val kept = ArrayList<InputItem>()
         var used = 0
-        for (message in messages.asReversed()) {
+        for (message in messages) {
+            val include = message.attachments.isNotEmpty() && remaining > 0
+            if (include) remaining--
             val user = if (message.role == MessageRole.USER) {
-                userItem(message.text, message.attachments, message.id in recent, loadImage)
+                userItem(message.text, message.attachments, include, loadImage)
             } else {
                 null
             }
@@ -39,12 +57,12 @@ object HistoryBuilder {
                     val cut = ELLIPSIS + text.takeLast(maxChars - 1)
                     kept += user?.copy(text = cut) ?: InputItem.AssistantText(cut)
                 }
-                break
+                return HistoryWindow(kept.asReversed(), message.id)
             }
             used += text.length
             kept += user ?: InputItem.AssistantText(text)
         }
-        return kept.reversed()
+        return HistoryWindow(kept.asReversed())
     }
 
     /**

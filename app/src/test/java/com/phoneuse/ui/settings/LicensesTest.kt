@@ -33,6 +33,13 @@ class LicensesTest {
     }
 
     @Test
+    fun `ported Freefall code is listed with its licence text`() {
+        val notices = Licenses.withFreefall(Licenses.parse(sample), "Copyright (c) 2026 Ivan Malison\n")
+        val freefall = notices.libraries.single { it.name == "Freefall" }
+        assertEquals("Copyright (c) 2026 Ivan Malison", notices.texts.single { it.id in freefall.licenseIds }.text)
+    }
+
+    @Test
     fun `author is the first developer, else the organization, else empty`() {
         val byName = Licenses.parse(sample).libraries.associateBy { it.name }
         assertEquals("Square, Inc.", byName.getValue("OkHttp").author)

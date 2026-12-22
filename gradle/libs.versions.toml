@@ -1,5 +1,5 @@
 [versions]
-fragment = "1.9.1"
+fragment = "1.9.2"
 agp = "9.5.3"
 kotlin = "2.5.0"
 composeBom = "2026.09.00"
@@ -14,19 +14,17 @@ junit = "4.13.2"
 exifinterface = "1.4.2"
 osmdroid = "6.1.20"
 sqliteJdbc = "3.55.0.0"
-window = "1.5.0"
 playServicesLocation = "21.4.0"
-glance = "1.2.0"
-work = "2.12.0"
-anthropic = "3.21.0"
+anthropic = "3.25.0"
 aboutlibraries = "15.3.0"
+webrtc = "150.7871.10"
 
 [libraries]
+browser = { module = "androidx.browser:browser", version = "1.10.0" }
 compose-bom = { module = "androidx.compose:compose-bom", version.ref = "composeBom" }
 compose-ui = { module = "androidx.compose.ui:ui" }
 compose-foundation = { module = "androidx.compose.foundation:foundation" }
 compose-material3 = { module = "androidx.compose.material3:material3" }
-compose-ui-text-google-fonts = { module = "androidx.compose.ui:ui-text-google-fonts" }
 activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activityCompose" }
 fragment = { module = "androidx.fragment:fragment", version.ref = "fragment" }
 coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
@@ -42,13 +40,10 @@ junit = { module = "junit:junit", version.ref = "junit" }
 exifinterface = { module = "androidx.exifinterface:exifinterface", version.ref = "exifinterface" }
 osmdroid = { module = "org.osmdroid:osmdroid-android", version.ref = "osmdroid" }
 sqlite-jdbc = { module = "org.xerial:sqlite-jdbc", version.ref = "sqliteJdbc" }
-window = { module = "androidx.window:window", version.ref = "window" }
 play-services-location = { module = "com.google.android.gms:play-services-location", version.ref = "playServicesLocation" }
-glance-appwidget = { module = "androidx.glance:glance-appwidget", version.ref = "glance" }
-glance-material3 = { module = "androidx.glance:glance-material3", version.ref = "glance" }
 anthropic-java = { module = "com.anthropic:anthropic-java", version.ref = "anthropic" }
 kotlin-reflect = { module = "org.jetbrains.kotlin:kotlin-reflect", version.ref = "kotlin" }
-work-runtime = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }
+webrtc = { module = "io.github.webrtc-sdk:android", version.ref = "webrtc" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

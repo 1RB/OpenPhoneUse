@@ -336,15 +336,15 @@ class PersonalToolsTest {
     fun alarmOrTimerTheUserAskedForNeedsNoCard() {
         gate.confirmResult = false
         ex.userSaid("내일 7시에 알람 맞춰줘")
-        assertTrue(run("set_alarm", """{"hour":7,"minute":0}""").output.startsWith("OK"))
-        // Asking for an alarm is not asking for a timer.
+        assertTrue(run("set_alarm", """{"hour":7,"minute":0,"user_authorized":true}""").output.startsWith("OK"))
+        // The model does not claim the user asked for a timer too.
         assertTrue(run("set_timer", """{"seconds":180}""").output.startsWith("CANCELLED"))
         assertEquals(listOf(RiskCategory.CHANGE to AlarmTool.timerSummary(180, "")), gate.confirms)
         assertTrue(timers.isEmpty())
 
         ex = executor()
         ex.userSaid("3분 타이머")
-        val r = run("set_timer", """{"seconds":180,"label":"라면"}""")
+        val r = run("set_timer", """{"seconds":180,"label":"라면","user_authorized":true}""")
         assertTrue(r.output, r.output.startsWith("OK") && "3분" in r.output)
         assertEquals(listOf(180), timers)
         assertTrue(run("set_timer", """{"seconds":0}""").output.startsWith("ERROR"))
@@ -357,19 +357,19 @@ class PersonalToolsTest {
         gate.confirmResult = false
         assertTrue(run("call", """{"to":"김민수"}""").output.startsWith("CANCELLED"))
         assertEquals(listOf(RiskCategory.SEND to CallTool.confirmSummary(Recipient.Found("010", "김민수", "김민수"))), gate.confirms)
-        // Asking for someone's number is not asking to call them.
+        // A name in the request is not the model's word that the user asked to call it.
         ex.userSaid("김민수 전화번호 알려줘")
         assertTrue(run("call", """{"to":"김민수"}""").output.startsWith("CANCELLED"))
         assertTrue(dialled.isEmpty())
 
         ex = executor()
         ex.userSaid("김민수한테 전화해줘")
-        val r = run("call", """{"to":"김민수"}""")
+        val r = run("call", """{"to":"김민수","user_authorized":true}""")
         assertTrue(r.output, r.output.startsWith("OK") && "김민수 (010)" in r.output)
         assertEquals(listOf("010"), dialled)
         // Another number in the same run still gets the card.
         onCall = false
-        assertTrue(run("call", """{"to":"01099998888"}""").output.startsWith("CANCELLED"))
+        assertTrue(run("call", """{"to":"01099998888","user_authorized":true}""").output.startsWith("CANCELLED"))
         assertEquals(listOf("010"), dialled)
     }
 

@@ -11,7 +11,7 @@ import java.time.DayOfWeek
 import java.time.ZoneId
 import java.time.ZonedDateTime
 
-/** The builder's draft, templates, wording, permissions and routine-run prompt. */
+/** The builder's draft, wording, permissions and routine-run prompt. */
 class RoutineBuilderTest {
     private fun ok(p: RoutineParse): Routine {
         assertTrue("$p", p is RoutineParse.Ok)
@@ -19,23 +19,10 @@ class RoutineBuilderTest {
     }
 
     @Test
-    fun eightTemplatesAndPlaceOnesNeedAPlace() {
-        assertEquals(
-            listOf(
-                "아침 브리핑", "퇴근길 음악", "회사 도착 시 무음", "충전 시작하면 내일 일정 정리",
-                "이어폰 연결하면 플레이리스트", "택배 문자 오면 정리", "일정 1시간 전 출발 알림", "밤 11시 알림 요약",
-            ),
-            RoutineTemplates.all.map { it.title },
-        )
-        for (t in RoutineTemplates.all) {
-            val parsed = t.draft.toRoutine()
-            if (t.draft.trigger == TriggerKind.PLACE) {
-                assertEquals(RoutineParse.Error("장소를 골라 주세요"), parsed)
-                ok(t.draft.copy(lat = 37.5, lng = 127.0).toRoutine())
-            } else {
-                ok(parsed)
-            }
-        }
+    fun placeDraftsNeedAPlace() {
+        val d = RoutineDraft(trigger = TriggerKind.PLACE, placeName = "회사", prompt = "무음")
+        assertEquals(RoutineParse.Error("장소를 골라 주세요"), d.toRoutine())
+        ok(d.copy(lat = 37.5, lng = 127.0).toRoutine())
     }
 
     @Test

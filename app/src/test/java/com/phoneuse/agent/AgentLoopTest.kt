@@ -82,7 +82,7 @@ class AgentLoopTest {
     )
 
     private var seq = 0
-    private fun call(name: String, args: String = "{}") = InputItem.FunctionCall("c${seq++}", name, args)
+    private fun call(name: String, args: String = "{}") = InputItem.FunctionCall("c${seq++}", name, declared(name, args))
     private fun turn(vararg calls: InputItem.FunctionCall, text: String? = null, usage: Usage? = null) =
         ModelTurn(text, calls.toList(), usage)
 
@@ -280,7 +280,7 @@ class AgentLoopTest {
 
     @Test fun aSavedRouteIsOfferedAndReplayedInOneStep() = runTest {
         val routes = com.phoneuse.memory.InMemoryAppRouteStore()
-        val id = routes.addRoute("A 열고 B 누르기", """[{"tool":"tap","args":{"target":"A"}},{"tool":"tap","args":{"target":"B"}}]""", 0, "tap A → tap B")
+        val id = routes.addRoute("A 열고 B 누르기", """[{"tool":"tap","args":{"target":"A","app":"com.app","risk":"none"}},{"tool":"tap","args":{"target":"B","app":"com.app","risk":"none"}}]""", 0, "tap A → tap B")
         val dev = FakeDeviceController(pages)
         val model = FakeModelClient(listOf(turn(call("run_route", """{"id":$id}""")), finish()))
         val events = routeLoop(model, dev, routes).run(emptyList(), "A 열고 B 눌러", observeFirst = true).toList()
@@ -294,9 +294,55 @@ class AgentLoopTest {
         assertEquals(null, events.filterIsInstance<AgentEvent.DeviceTaskDone>().singleOrNull()?.route)
     }
 
+    @Test fun routeMustNotTypeIntoTheOtherCityField() = runTest {
+        // The only visible "City" belongs to the first field, not the one we edited.
+        assertEquals(null, replaySecondCity("", "Paris"))
+        // Here it belongs to the one we edited, but to the other one once their values change.
+        assertEquals(null, replaySecondCity("Paris", ""))
+        // Even with distinct hints, the first field's value can be the only visible "City".
+        assertEquals(null, replaySecondCity("City", "Paris", firstHint = "Country"))
+    }
+
+    @Test fun routeCanTypeWhenTheHintIdentifiesTheEditedField() = runTest {
+        assertEquals(listOf(200), replaySecondCity("France", "", firstHint = "Country"))
+    }
+
+    private suspend fun replaySecondCity(first: String, second: String, firstHint: String = "City"): List<Int>? {
+        fun textField(y: Int, value: String, hint: String) = button(value, y).copy(
+            className = "android.widget.EditText", editable = true, hint = hint,
+        )
+        val page = snap.copy(roots = listOf(textField(100, first, firstHint), textField(200, second, "City")))
+        fun device() = FakeDeviceController(listOf(page)).apply {
+            snapshotHook = {
+                page.copy(roots = page.roots.map { node ->
+                    if (node in setTextNodes) node.copy(text = "London") else node
+                })
+            }
+        }
+
+        val task = "Replace the second city with London"
+        val routes = com.phoneuse.memory.InMemoryAppRouteStore()
+        val original = device()
+        val open = call("open_app", """{"package":"com.app"}""")
+        val fill = call("type_text", """{"index":2,"text":"London"}""")
+        val model = FakeModelClient(listOf(turn(open), turn(fill), finish()))
+        val events = routeLoop(model, original, routes).run(emptyList(), task, observeFirst = false).toList()
+        assertEquals(listOf(200), original.setTextNodes.map { it.bounds.top })
+
+        val route = events.filterIsInstance<AgentEvent.DeviceTaskDone>().single().route ?: return null
+        val id = routes.addRoute(task, route.actions.toString(), route.slots, route.outline)
+        val run = call("run_route", """{"id":$id,"texts":["London"]}""")
+        val replay = FakeModelClient(listOf(turn(run), finish()))
+        val restored = device()
+        routeLoop(replay, restored, routes).run(emptyList(), task, observeFirst = false).toList()
+        val output = replay.inputs.last().filterIsInstance<InputItem.FunctionOutput>().first().output
+        assertTrue(output, output.startsWith("Route $id done."))
+        return restored.setTextNodes.map { it.bounds.top }
+    }
+
     @Test fun aReplayThatStopsCountsAFailureAndTheRunLearnsTheWayAgain() = runTest {
         val routes = com.phoneuse.memory.InMemoryAppRouteStore()
-        val id = routes.addRoute("A 열고 B 누르기", """[{"tool":"tap","args":{"target":"A"}},{"tool":"tap","args":{"target":"없음"}}]""", 0, "tap A → tap 없음")
+        val id = routes.addRoute("A 열고 B 누르기", """[{"tool":"tap","args":{"target":"A","app":"com.app","risk":"none"}},{"tool":"tap","args":{"target":"없음","app":"com.app","risk":"none"}}]""", 0, "tap A → tap 없음")
         val model = FakeModelClient(listOf(turn(call("run_route", """{"id":$id}""")), turn(call("tap", """{"index":2}""")), finish()))
         val events = routeLoop(model, FakeDeviceController(pages), routes).run(emptyList(), "A 열고 B 눌러", observeFirst = true).toList()
         val out = model.inputs[1].filterIsInstance<InputItem.FunctionOutput>().first().output
@@ -383,6 +429,56 @@ class AgentLoopTest {
         val second = model.inputs[1]
         val at = second.indexOf(InputItem.AssistantText("눌러볼게요"))
         assertTrue(at >= 0 && second[at + 1] is InputItem.FunctionCall && second[at + 2] is InputItem.FunctionOutput)
+    }
+
+    @Test fun aCorrectionDuringInferencePreventsTheOldTap() = runTest {
+        lateinit var r: Rig
+        val model = FakeModelClient(listOf(tap(), finish())) { n ->
+            if (n == 1) assertTrue(r.steering.post("Wait, leave it alone."))
+        }
+        r = rig(model)
+        r.loop.run(emptyList(), "select B", observeFirst = true).toList()
+        assertFalse(r.dev.calls.toString(), r.dev.calls.any { it.startsWith("tap(") || it.startsWith("click(") })
+        assertTrue(InputItem.UserText("User instruction: Wait, leave it alone.") in model.inputs[1])
+    }
+
+    @Test fun aNewInstructionDuringTheLiveTargetReadStopsOnlyTheOldTap() = runTest {
+        val model = FakeModelClient(listOf(tap(), turn(call("tap", """{"index":2}""")), finish()))
+        val r = rig(model)
+        var posted = false
+        r.dev.snapshotHook = {
+            if (model.calls == 1 && !posted) posted = r.steering.post("Use the other one.")
+            it
+        }
+        r.loop.run(emptyList(), "select the first", observeFirst = true).toList()
+        assertTrue(posted)
+        assertEquals(listOf("tap(200,230)"), r.dev.calls.filter { it.startsWith("tap(") })
+        assertTrue(model.inputs[1].contains(InputItem.UserText("User instruction: Use the other one.")))
+    }
+
+    @Test fun aChangedInstructionDuringBatchStopsAfterTheDispatchedScroll() = runTest {
+        val batch = call("batch", """{"actions":[{"tool":"scroll","args":{"direction":"down"}},{"tool":"scroll","args":{"direction":"down"}}]}""")
+        val model = FakeModelClient(listOf(turn(batch), finish()))
+        val r = rig(model)
+        var posted = false
+        r.dev.snapshotHook = { screen ->
+            if (!posted && r.dev.calls.any { it.startsWith("scroll") }) posted = r.steering.post("Stay here.")
+            screen
+        }
+        r.loop.run(emptyList(), "Go down twice", observeFirst = true).toList()
+        assertTrue(posted)
+        assertEquals(1, r.dev.calls.count { it.startsWith("scroll") })
+        assertTrue(model.inputs[1].contains(InputItem.UserText("User instruction: Stay here.")))
+    }
+
+    @Test fun aCorrectionWhileOpeningDeviceControlsStopsTheOldAction() = runTest {
+        val model = FakeModelClient(listOf(turn(call("open_app", """{"package":"com.example.old"}""")), finish()))
+        val r = rig(model)
+        r.loop.run(emptyList(), "Open it", observeFirst = false).onEach {
+            if (it == AgentEvent.DeviceUse) assertTrue(r.steering.post("Leave it closed."))
+        }.toList()
+        assertFalse(r.dev.calls.any { "com.example.old" in it })
+        assertTrue(model.inputs[1].contains(InputItem.UserText("User instruction: Leave it closed.")))
     }
 
     @Test fun steeringInjectedNextStep() = runTest {
@@ -898,6 +994,34 @@ class AgentLoopTest {
         )
     }
 
+    @Test fun partialTransferCannotReplayItsDispatchedPrefix() = runTest {
+        val args = """{"actions":[{"tool":"open_app","args":{"package":"com.other"}},
+            {"tool":"tap","args":{"target":"A"}},{"tool":"tap","args":{"target":"Absent"}}]}"""
+        val page = snap.copy(packageName = "com.other")
+        val dev = FakeDeviceController(listOf(snap, page))
+        val model = FakeModelClient(listOf(turn(call("batch", args)), turn(call("get_screen")),
+            turn(call("batch", args)), finish()))
+        rig(model, dev = dev).loop.run(emptyList(), "t", observeFirst = true).toList()
+        assertEquals(1, dev.calls.count { it.startsWith("launchApp") })
+        assertEquals(1, dev.calls.count { it.startsWith("tap(") })
+        val outputs = model.inputs.last().filterIsInstance<InputItem.FunctionOutput>()
+        assertTrue(outputs.first().output, "2/3 dispatched" in outputs.first().output)
+        assertTrue(outputs.last().output, "NOT RUN" in outputs.last().output)
+    }
+
+    @Test fun appReturnIsIdentifiedEvenWhenThePageChanged() = runTest {
+        val model = FakeModelClient(listOf(
+            turn(call("open_app", """{"package":"org.other"}""")),
+            turn(call("open_app", """{"package":"com.app"}""")), finish()))
+        val pages = listOf(snap, snap.copy(packageName = "org.other"), snap.copy(roots = listOf(button("New", 200))))
+        rig(model, dev = FakeDeviceController(pages)).loop.run(emptyList(), "t", observeFirst = true).toList()
+        val last = model.inputs.last().filterIsInstance<InputItem.FunctionOutput>().last().output
+        assertTrue(last, "com.app -> org.other -> com.app" in last)
+        assertTrue(last, "resumed" in last)
+        assertEquals(3, model.calls)
+        assertTrue(model.inputs.last().none { it is InputItem.DeveloperText })
+    }
+
     @Test fun onlyTheLatestScreenIsSentInFull() = runTest {
         val model = FakeModelClient(listOf(tap(), tap(), finish()))
         rig(model).loop.run(emptyList(), "t", observeFirst = true).toList()
@@ -1056,7 +1180,7 @@ class AgentLoopTest {
         val chat = ScreenSnapshot("com.app", 1080, 2400, listOf(button("보내기", 100)))
         val gate = FakeUserGate().apply { confirmResult = false }
         val main = FakeModelClient(listOf(delegate("답장 보내"), finish()))
-        val helper = FakeModelClient(listOf(turn(call("tap", """{"index":1,"user_authorized":true}"""))))
+        val helper = FakeModelClient(listOf(turn(call("tap", """{"index":1,"risk":"send","user_authorized":true}"""))))
         val r = rig(main, dev = FakeDeviceController(listOf(chat)), helper = helper, gate = gate)
         r.loop.run(emptyList(), "답장 보내", observeFirst = true).toList()
         assertEquals(RiskCategory.SEND, gate.confirms.single().first)
@@ -1085,6 +1209,7 @@ class AgentLoopTest {
         r = rig(main, helper = helper)
         r.loop.run(emptyList(), "t", observeFirst = true).toList()
         assertEquals(2, helper.calls)
+        assertEquals(1, r.dev.calls.count { it.startsWith("scroll") })
         val back = main.inputs[1].filterIsInstance<InputItem.FunctionOutput>().last()
         assertTrue(back.output, back.output.contains("the user sent a new instruction"))
         assertTrue(main.inputs[1].any { it is InputItem.UserText && it.text == "User instruction: 그만, 첫 번째로" })
@@ -1167,7 +1292,7 @@ class AgentLoopTest {
         val helper = FakeModelClient(
             listOf(
                 turn(call("open_app", """{"name":"x"}""")),
-                turn(call("tap", """{"index":1}""")),
+                turn(call("tap", """{"index":1,"risk":"money"}""")),
             ),
         )
         val r = rig(main, dev = FakeDeviceController(listOf(pay)), helper = helper, gate = gate)
@@ -1270,7 +1395,7 @@ class AgentLoopTest {
     @Test fun buyingStillAsksFirst() = runTest {
         val coupang = ScreenSnapshot("com.coupang.mobile", 1080, 2400, listOf(button("바로구매", 600)))
         val gate = FakeUserGate().apply { confirmResult = false }
-        val main = FakeModelClient(listOf(tap(), finish()))
+        val main = FakeModelClient(listOf(turn(call("tap", """{"index":1,"risk":"money"}""")), finish()))
         val r = rig(main, dev = FakeDeviceController(listOf(coupang)), gate = gate)
         r.loop.run(emptyList(), "로션 사줘", observeFirst = true).toList()
         assertEquals(1, gate.confirms.size)

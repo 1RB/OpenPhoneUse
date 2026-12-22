@@ -42,7 +42,7 @@ class StepDescriptionLoopTest {
 
     private fun call(name: String) = InputItem.FunctionCall(name, name, buildJsonObject {
         when (name) {
-            "tap" -> put("index", 1)
+            "tap" -> { put("index", 1); put("risk", "none") }
             "finish" -> put("summary", "Done")
         }
     }.toString())
@@ -421,8 +421,8 @@ class StepDescriptionLoopTest {
             val device = FakeDeviceController(listOf(screen("Search")))
             device.snapshotHook = { if (device.calls.any { it.startsWith("tap(") }) screen("First result") else it }
             val steering = SteeringQueue()
-            val firstTap = InputItem.FunctionCall("tap-1", "tap", """{"index":1}""")
-            val secondTap = InputItem.FunctionCall("tap-2", "tap", """{"index":1}""")
+            val firstTap = InputItem.FunctionCall("tap-1", "tap", """{"index":1,"risk":"none"}""")
+            val secondTap = InputItem.FunctionCall("tap-2", "tap", """{"index":1,"risk":"none"}""")
             var firstNote: InputItem.FunctionCall? = null
             val refs = mutableListOf<String?>()
             val model = Script { n, ref ->
@@ -547,7 +547,7 @@ class StepDescriptionLoopTest {
         val device = FakeDeviceController(listOf(screen("Delete all files")))
         val model = Script { n, ref ->
             assertNull(ref)
-            if (n == 1) turn(call("tap")) else turn(note("invented", "The files were deleted."), call("finish"))
+            if (n == 1) turn(InputItem.FunctionCall("tap", "tap", """{"index":1,"risk":"delete","user_authorized":false}""")) else turn(note("invented", "The files were deleted."), call("finish"))
         }
         val executor = ToolExecutor(device, FakeUserGate().apply { confirmResult = false })
         val events = AgentLoop(model, executor, SteeringQueue()).run(emptyList(), "Inspect files", true).toList()
@@ -589,7 +589,7 @@ class StepDescriptionLoopTest {
 
     @Test fun aReplayedRouteGetsOneRowWithTheReplaysOutcome() = runTest {
         val routes = com.phoneuse.memory.InMemoryAppRouteStore()
-        val id = routes.addRoute("Open A then B", """[{"tool":"tap","args":{"target":"A"}},{"tool":"tap","args":{"target":"B"}}]""", 0, "tap A → tap B")
+        val id = routes.addRoute("Open A then B", """[{"tool":"tap","args":{"target":"A","app":"test.app","risk":"none"}},{"tool":"tap","args":{"target":"B","app":"test.app","risk":"none"}}]""", 0, "tap A → tap B")
         fun button(label: String, top: Int) = UiNode(
             0, listOf(top), "android.widget.Button", label, null, null, null, Bounds(0, top, 200, top + 100), clickable = true,
         )
@@ -610,7 +610,7 @@ class StepDescriptionLoopTest {
 
     @Test fun losingTheServiceAfterTheFirstRouteActionKeepsItsCountOnTheRouteRow() = runTest {
         val routes = com.phoneuse.memory.InMemoryAppRouteStore()
-        val actions = """[{"tool":"tap","args":{"target":"A"}},{"tool":"tap","args":{"target":"B"}}]"""
+        val actions = """[{"tool":"tap","args":{"target":"A","app":"test.app","view":"test.app:id/button","risk":"none"}},{"tool":"tap","args":{"target":"B","app":"test.app","risk":"none"}}]"""
         val id = routes.addRoute("Open A then B", actions, 0, "tap A → tap B")
         val device = FakeDeviceController(listOf(screen("A")))
         device.snapshotHook = { snapshot ->
