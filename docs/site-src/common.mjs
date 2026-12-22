@@ -64,6 +64,7 @@ export function head({ lang, title, description, path, base, alternates, og, ogA
 <title>${title}</title>
 <meta name="description" content="${esc(description)}">
 <link rel="canonical" href="${url}">
+<meta name="google-site-verification" content="_p9kGngFzWdKBMV1y0fxH11ZJVqcn0Q6C0E1cItuTJQ">
 ${alternates ? Object.values(LANGS).map((l) => `<link rel="alternate" hreflang="${l.html}" href="${SITE}${l.path}">`).join('\n') + `\n<link rel="alternate" hreflang="x-default" href="${SITE}">` : ''}
 <link rel="alternate" type="text/plain" href="${base}llms.txt" title="llms.txt">
 <meta name="color-scheme" content="light dark">
