@@ -14,7 +14,7 @@
 <p align="center">
   <b>OpenPhoneUse is a free, open-source Android app that lets an AI agent use your phone for you.</b><br>
   Say what you want in plain words. It reads the screen, taps, types and moves between your apps until it is done.<br>
-  This is often called a phone use or mobile use agent. No PC, root or ADB.
+  It is an Android AI agent, also called a phone use or mobile use agent. No PC, root or ADB.
 </p>
 
 <p align="center">
@@ -147,6 +147,31 @@ The QR code and the button at the top give this beta too. The previous stable re
 
 </details>
 
+## How it works
+
+1. **It reads the screen.** Android's AccessibilityService gives it the text and buttons, and a screenshot shows it the layout, icons, maps and games.
+2. **It decides one step.** The AI you chose picks the next action: tap, type, scroll or open an app.
+3. **It checks, then acts.** The app reads the live screen again before touching it. If the step looks like a payment, a security change, a delete or a send, the rules above decide whether to ask you first.
+4. **It repeats** until the task is done, then tells you the result.
+
+Everything except the AI model runs on the phone. [Architecture](docs/ARCHITECTURE.md)
+
+## How it compares
+
+| | OpenPhoneUse | AI agents over ADB | Macro apps |
+|---|---|---|---|
+| Works without a computer | Yes | No, a computer drives the phone | Yes |
+| Needs root, ADB or Shizuku | No | ADB | Not for most actions |
+| You describe the task in plain words | Yes | Yes | No, you set up each step |
+| Handles a screen it has not seen before | Yes | Yes | No, it follows fixed rules |
+| Best for | Everyday tasks on your own phone | Research and running many devices | The same fixed job, over and over |
+
+This compares approaches, not specific products. [The longer comparison](docs/ARCHITECTURE.md#compared-with-other-ways-to-automate-android) also covers Shizuku, root and built-in assistants.
+
+## Benchmark
+
+In our own test, OpenPhoneUse scored **94.5 out of 100 on 31 phone tasks**, with a median of 42 seconds per task. That was one run on an Android emulator on November 3, 2026, with GPT-6.1 Terra and a build from before 1.0.0, so the current version may differ. The weakest task was Minesweeper, at 23. [Every result and how it was graded](docs/BENCHMARK.md)
+
 ## FAQ
 
 ### What is OpenPhoneUse?
@@ -157,6 +182,9 @@ No. OpenPhoneUse runs on the phone by itself. You turn on one Android accessibil
 
 ### How much does OpenPhoneUse cost?
 The app is free. The AI is paid to the provider you choose: a ChatGPT sign-in uses your plan's usage, and an API key is billed for what you use. [Models and cost](docs/MODELS.md)
+
+### Can ChatGPT control my Android phone?
+With OpenPhoneUse, yes. Sign in with your ChatGPT plan, and a GPT model taps, types and scrolls in the apps on your phone. OpenPhoneUse is an independent app, not made by OpenAI, and it also works with Claude, Gemini and Grok.
 
 ### Which apps can it use?
 Almost every app, including games and maps. It does not operate apps that block screen capture, such as some banking, ticketing and payment apps. It tells you to do that part yourself.
@@ -173,7 +201,7 @@ Neither. OpenPhoneUse is for Android 11 and newer, and you install it from GitHu
 ### What is an AI phone agent?
 An AI phone agent is an AI that completes tasks on a smartphone by using its apps the way a person does. It looks at the screen, decides what to tap or type, checks the result and repeats until the task is done. It is also called a mobile use agent or phone use agent.
 
-### Is there an open-source AI agent that can use my Android phone?
+### Is there a free, open-source AI agent that can control my Android phone?
 Yes. OpenPhoneUse is an open-source (MIT) Android app that operates the apps on your own phone, and you choose the AI model it runs on. It works on the phone's screen, so the phone has to be on, and it has no phone number of its own for calls.
 
 ### What is Skydive in OpenPhoneUse?
@@ -187,6 +215,9 @@ It works on the screen in front of you, not hidden in the background. With split
 
 ### How fast is OpenPhoneUse?
 It depends on the task, the AI model and the phone. Each step waits for the model, so a task that moves through several apps takes longer than changing one setting. Our test results, with the date, build, device and model of each run, are in the [benchmark](docs/BENCHMARK.md).
+
+### Is OpenPhoneUse related to OpenPhone?
+No. OpenPhone, the business phone service, and other projects with that name are unrelated to OpenPhoneUse.
 
 ### Which languages does it support?
 The app's menus are in English and Korean. You can ask in your own language, and the agent is told to answer in it.
