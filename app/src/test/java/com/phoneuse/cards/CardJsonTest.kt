@@ -42,11 +42,6 @@ class CardJsonTest {
 
     private val every = listOf(
         places,
-        """{"kind":"route","depart_at":"18:12","arrive_at":"18:52","summary":"여유 8분 · 40분",
-            "legs":[{"at":"18:12","kind":"walk","label":"집에서 출발","detail":"정류장까지 5분"},
-                    {"at":"18:18","kind":"bus","label":"472번 버스","detail":"6정거장"},
-                    {"at":"18:31","kind":"subway","label":"2호선 강남 방면","detail":"5정거장"}],
-            "dest":{"name":"강남역 11번 출구","lat":37.498,"lng":127.027}}""",
         """{"kind":"event","title":"치과","start":"2026-11-10T15:00","end":"2026-11-10T16:00","location":"바른 치과",
             "reminder_min":30,"conflicts":[{"title":"팀 주간 회의","start":"2026-11-10T14:30","end":"2026-11-10T15:30"}]}""",
         """{"kind":"photos","title":"제주 바다","uris":["content://media/external/images/media/1","content://media/external/images/media/2"],
@@ -63,7 +58,7 @@ class CardJsonTest {
         val cards = every.map { ok(it) }
         assertEquals(
             listOf(
-                PlacesCard::class, RouteCard::class, EventCard::class, PhotosCard::class,
+                PlacesCard::class, EventCard::class, PhotosCard::class,
                 ResultsCard::class, DraftCard::class, DigestCard::class, StatCard::class,
             ),
             cards.map { it::class },
@@ -74,8 +69,7 @@ class CardJsonTest {
         assertEquals(280.0, p.items[0].distanceM!!, 0.0)
         assertEquals(4, p.items[0].walkMin)
         assertEquals(LatLng(37.5, 127.0), p.center)
-        assertEquals("bus", (cards[1] as RouteCard).legs[1].kind)
-        assertEquals(30, (cards[2] as EventCard).reminderMin)
+        assertEquals(30, (cards[1] as EventCard).reminderMin)
 
         // Stored with the message and read back unchanged.
         assertEquals(cards, CardJson.decodeList(CardJson.encodeList(cards)))
@@ -205,8 +199,8 @@ class CardJsonTest {
     }
 
     @Test fun listsAndStringsAreCapped() {
-        val legs = (1..21).joinToString(",") { """{"at":"18:00","kind":"walk","label":"l"}""" }
-        assertTrue(error("""{"kind":"route","depart_at":"18:00","arrive_at":"18:40","legs":[$legs],"dest":{"name":"d"}}""").contains("legs"))
+        val conflicts = (1..21).joinToString(",") { """{"title":"c","start":"2026-11-10T14:00","end":"2026-11-10T15:00"}""" }
+        assertTrue(error("""{"kind":"event","title":"t","start":"2026-11-10T15:00","end":"2026-11-10T16:00","conflicts":[$conflicts]}""").contains("conflicts"))
         val items = (1..21).joinToString(",") { """{"text":"t"}""" }
         assertTrue(error("""{"kind":"digest","groups":[{"label":"g","tone":"info","items":[$items]}]}""").contains("items"))
         val body = "가".repeat(2001)
@@ -223,13 +217,11 @@ class CardJsonTest {
     }
 
     @Test fun otherKindsValidateTheirFields() {
-        assertTrue(error("""{"kind":"route","depart_at":"25:00","arrive_at":"18:52","summary":"s","legs":[],"dest":{"name":"d"}}""").contains("depart_at"))
         assertTrue(error("""{"kind":"event","title":"t","start":"내일","end":"2026-11-10T16:00"}""").contains("start"))
         assertTrue(error("""{"kind":"event","title":"t","start":"2026-11-10T16:00","end":"2026-11-10T15:00"}""").contains("end"))
         assertTrue(error("""{"kind":"draft","channel":"fax","body":"b"}""").contains("channel"))
         assertTrue(error("""{"kind":"draft","channel":"sms","body":" "}""").contains("body"))
         assertTrue(error("""{"kind":"digest","groups":[{"label":"g","tone":"loud","items":[]}]}""").contains("tone"))
         assertTrue(error("""{"kind":"results","title":"t","items":[{"title":"a","url":"javascript:alert(1)"}]}""").contains("url"))
-        assertTrue(error("""{"kind":"route","depart_at":"18:00","arrive_at":"18:52","summary":"s","legs":[{"at":"18:00","kind":"boat","label":"l","detail":""}],"dest":{"name":"d"}}""").contains("kind"))
     }
 }

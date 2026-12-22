@@ -25,11 +25,11 @@
 
   <!-- Screen reader -->
   <rect x="320" y="270" width="230" height="86" rx="14" fill="#1C2028" stroke="#3A404B"/>
-  <text x="435" y="300" fill="#FFFFFF" font-size="18" font-weight="700" text-anchor="middle">Screen → list + marks</text>
+  <text x="435" y="300" fill="#FFFFFF" font-size="18" font-weight="700" text-anchor="middle">Screenshot + list</text>
   <text x="435" y="323" fill="#9AA3B2" font-size="13.5" text-anchor="middle" font-family="Consolas, monospace">[3] Button "Search" (540,212)</text>
   <text x="435" y="343" fill="#9AA3B2" font-size="13.5" text-anchor="middle">old screens → one-line digests</text>
 
-  <!-- ToolExecutor + RiskGuard -->
+  <!-- ToolExecutor + risk check -->
   <rect x="580" y="270" width="200" height="86" rx="14" fill="#1C2028" stroke="#3A404B"/>
   <text x="680" y="300" fill="#FFFFFF" font-size="18" font-weight="700" text-anchor="middle">ToolExecutor</text>
   <text x="680" y="323" fill="#9AA3B2" font-size="13.5" text-anchor="middle">re-checks the live screen</text>
@@ -37,7 +37,7 @@
 
   <rect x="580" y="390" width="200" height="86" rx="14" fill="#2A1A14" stroke="#E4572E" stroke-width="2"/>
   <text x="680" y="420" fill="#FFB49C" font-size="18" font-weight="700" text-anchor="middle">Risk check</text>
-  <text x="680" y="443" fill="#E9C9BD" font-size="13.5" text-anchor="middle">model label + RiskGuard</text>
+  <text x="680" y="443" fill="#E9C9BD" font-size="13.5" text-anchor="middle">declared by the model</text>
   <text x="680" y="463" fill="#E9C9BD" font-size="13.5" text-anchor="middle">→ confirm card when needed</text>
 
   <!-- Accessibility service -->

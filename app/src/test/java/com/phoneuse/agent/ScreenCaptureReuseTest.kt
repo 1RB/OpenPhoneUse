@@ -25,7 +25,7 @@ class ScreenCaptureReuseTest {
 
     private val scroll = InputItem.FunctionCall("c1", "scroll", """{"direction":"down"}""")
     private val tapWhenReady = InputItem.FunctionCall(
-        "c1", "batch", """{"actions":[{"tool":"tap","args":{"target":"Continue"}}]}""",
+        "c1", "batch", """{"actions":[{"tool":"tap","args":{"target":"Continue","risk":"none"}}]}""",
     )
 
     private fun FakeDeviceController.capturesAndActions() = calls.filter {
@@ -119,7 +119,7 @@ class ScreenCaptureReuseTest {
     @Test fun aFailedCaptureAtTimeoutWithholdsTheLabelDiagnosisAndKeepsCompletedSteps() = runTest {
         val batch = InputItem.FunctionCall("c1", "batch", """{"actions":[
             {"tool":"wait","args":{"ms":0}},
-            {"tool":"tap","args":{"target":"Continue"}}
+            {"tool":"tap","args":{"target":"Continue","risk":"none"}}
         ]}""")
         for (images in listOf(true, false)) {
             val device = FakeDeviceController(listOf(screen("Home"), screen("Loading")))

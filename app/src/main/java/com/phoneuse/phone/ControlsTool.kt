@@ -128,6 +128,7 @@ class ControlsTool(
         var levelNow: String? = null
         var ringerBeforeFailure: PhoneOutcome? = null
         var reportedLevel: Int? = null
+        var matched = false
         var reportedRinger: RingerMode? = null
         try {
             if (mode != null) {
@@ -151,6 +152,7 @@ class ControlsTool(
                 levelNow = if (now == null) {
                     "${target.label} 음량을 ${percent}%로 설정해 달라고 요청했지만 현재 음량을 확인하지 못했어요"
                 } else {
+                    matched = now == wanted
                     reportedLevel = percentOf(now, max)
                     "${target.label} 음량 ${reportedLevel}% ($now/$max)" +
                         if (now == wanted) "" else " — 요청한 $percent%와 달라요 (이 음량의 허용 범위나 지금 모드 때문일 수 있어요)"
@@ -175,7 +177,7 @@ class ControlsTool(
         }
         return PhoneReply.Ok(
             "OK: " + listOfNotNull(ringerNow, levelNow).joinToString(", "),
-            outcome = PhoneOutcome.volumeReadback(reportedLevel, percent, mode, reportedRinger),
+            outcome = PhoneOutcome.volumeReadback(reportedLevel, percent, mode, reportedRinger, matched),
         )
     }
 

@@ -16,7 +16,7 @@ class ConversationDraftsTest {
     }
 
     @Test fun returnedChatKeepsTypedTextAndTheLatestDictationFromItsDock() {
-        val dock = PanelDraft(11)
+        val dock = PanelDraft()
         dock.value = TextFieldValue("Change the date to")
         val id = VoiceBridge.request { words -> if (words != null) dock.appendSpeech(words) }
         VoiceBridge.update(id, "next")
@@ -25,14 +25,14 @@ class ConversationDraftsTest {
         dock.close()
         VoiceBridge.deliver(id, "duplicate late result")
 
-        val chat = ConversationDrafts.state(11, TextFieldValue("older activity snapshot"))
+        val chat = ConversationDrafts.state(null, TextFieldValue("older activity snapshot"))
         assertEquals("Change the date to next Friday", chat.value.text)
         assertEquals(TextRange(chat.value.text.length), chat.value.selection)
         assertEquals("", ConversationDrafts.state(12).value.text)
     }
 
     @Test fun successivePhrasesAppendOnceAndCancellingTheNextOneKeepsTheDraft() {
-        val dock = PanelDraft(12)
+        val dock = PanelDraft()
         fun listen() = VoiceBridge.request { words -> if (words != null) dock.appendSpeech(words) }
         VoiceBridge.deliver(listen(), "Show directions")
         dock.value = TextFieldValue("Show walking directions\n")
@@ -41,12 +41,12 @@ class ConversationDraftsTest {
         VoiceBridge.update(id, "discard this")
         VoiceBridge.deliver(id, null)
         dock.close()
-        assertEquals("Show walking directions\nto the station", ConversationDrafts.state(12).value.text)
+        assertEquals("Show walking directions\nto the station", ConversationDrafts.state(null).value.text)
     }
 
     @Test fun aPanelStartsEmptyAndSendsOnlyItsOwnWordsEvenWhenAChatHasADraft() {
-        val chat = ConversationDrafts.state(11, TextFieldValue("Unsent chat instruction"))
-        val dock = PanelDraft(11)
+        val chat = ConversationDrafts.state(null).apply { value = TextFieldValue("Unsent chat instruction") }
+        val dock = PanelDraft()
         assertEquals("", dock.value.text)
         dock.appendSpeech("Pan left")
         assertTrue(dock.submit { text -> text == "Pan left" })
@@ -55,10 +55,10 @@ class ConversationDraftsTest {
         assertEquals("Unsent chat instruction", chat.value.text)
     }
 
-    @Test fun refusedPanelSendTransfersOnceToItsChatAlongsideTheCurrentDraft() {
-        val chat = ConversationDrafts.state(11, TextFieldValue("Use"))
+    @Test fun refusedPanelSendTransfersOnceToTheComposerAlongsideTheCurrentDraft() {
+        val chat = ConversationDrafts.state(null).apply { value = TextFieldValue("Use") }
         val other = ConversationDrafts.state(12, TextFieldValue("Other chat"))
-        val dock = PanelDraft(11)
+        val dock = PanelDraft()
         dock.appendSpeech("the train")
         assertFalse(dock.submit { false })
         assertEquals("the train", dock.value.text)
@@ -70,16 +70,26 @@ class ConversationDraftsTest {
         assertEquals("Other chat", other.value.text)
     }
 
-    @Test fun resultAlreadyPostedWhenThePanelClosedGoesToTheOriginalChat() {
-        val dock = PanelDraft(11)
+    @Test fun resultAlreadyPostedWhenThePanelClosedGoesToTheComposer() {
+        val dock = PanelDraft()
         dock.value = TextFieldValue("Zoom")
         dock.close()
-        val next = PanelDraft(12)
+        val next = PanelDraft()
         dock.appendSpeech("out")
-        assertEquals("Zoom out", ConversationDrafts.state(11).value.text)
+        assertEquals("Zoom out", ConversationDrafts.state(null).value.text)
         assertEquals("", next.value.text)
         next.close()
-        assertEquals("", ConversationDrafts.state(12).value.text)
+        assertEquals("Zoom out", ConversationDrafts.state(null).value.text)
+    }
+
+    /** The composer's draft is the null-keyed one, whichever hidden topic the dock's run was in. */
+    @Test fun aDockOfAnyTopicHandsItsWordsToTheOneComposerDraft() {
+        val composer = ConversationDrafts.state(null)
+        val dock = PanelDraft()
+        dock.value = TextFieldValue("Book the table")
+        dock.close()
+        assertEquals("Book the table", composer.value.text)
+        assertEquals("", ConversationDrafts.state(11).value.text)
     }
 
     @Test fun newChatAssignmentKeepsLateSpeechInTheConversationWhenItsDockAlreadyExists() {

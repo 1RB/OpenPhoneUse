@@ -8,10 +8,14 @@ on:
     branches: [main]
     paths:
       - docs/index.html
+      - docs/ko/**
+      - docs/ja/**
+      - docs/zh/**
       - docs/sitemap.xml
       - docs/robots.txt
       - docs/llms.txt
       - docs/media/**
+      - docs/site/**
       - .github/workflows/pages.yml
       - .github/scripts/downloads_badge.py
   release:
@@ -40,11 +44,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Collect the site
         run: |
-          mkdir -p site/media/en
+          mkdir -p site/media/en site/media/ko
           cp docs/index.html docs/sitemap.xml docs/robots.txt docs/llms.txt site/
+          cp -r docs/ko docs/ja docs/zh site/
+          # The landing pages load site/site.css, site.js, fonts and images from here.
+          cp -r docs/site site/
           cp -r docs/media/brand site/media/
-          cp docs/media/icon.png site/media/
+          cp docs/media/icon.png docs/media/download-qr.png docs/media/download-qr-beta.png site/media/
           cp docs/media/en/hero.png site/media/en/
+          cp docs/media/ko/hero.png site/media/ko/
           touch site/.nojekyll
       - name: Download badge
         env:
@@ -56,7 +64,7 @@ jobs:
           echo "downloads: $total"
           find site -type f | sort
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
-      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: site
       - id: deployment

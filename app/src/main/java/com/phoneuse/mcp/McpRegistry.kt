@@ -1,5 +1,6 @@
 package com.phoneuse.mcp
 
+import com.phoneuse.agent.RiskDeclaration
 import com.phoneuse.i18n.tr
 import com.phoneuse.model.ToolSpec
 import com.phoneuse.risk.RiskCategory
@@ -17,14 +18,23 @@ import kotlinx.serialization.json.JsonPrimitive
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import java.security.MessageDigest
 
-/** An MCP tool as the model sees it: [exposedName] (`mcp__<server>__<tool>`), its spec, and the confirmation it needs. */
+/**
+ * An MCP tool as the model sees it: [exposedName] (`mcp__<server>__<tool>`) and its spec, the server's schema plus the
+ * model's own risk declaration (see RiskDeclaration), which is taken out again before the call.
+ */
 data class ExposedTool(
     val exposedName: String,
     val server: McpServer,
     val tool: McpTool,
     val spec: ToolSpec,
-    /** Non-null when the tool's name or description says it sends, deletes or pays: asked before every call. */
+    /**
+     * The least this tool counts as, from the server's own annotations. They are hints from a stranger: a destructive
+     * tool is a DELETE whatever the model declares, while a claim to be read-only, its name and its description
+     * lower nothing and decide nothing.
+     */
     val risk: RiskCategory?,
+    /** What the declaration's argument names start with; not empty only when the server has such names itself. */
+    val declarePrefix: String = "",
 )
 
 /**
@@ -134,14 +144,23 @@ class McpRegistry(
                 if (out.size >= MAX_TOOLS_PER_SERVER) break
                 val name = toolName(server.name, t.name)
                 if (!seen.add(name)) continue
-                val risk = McpRisk.classify(t.name, t.description, t.readOnly, t.destructive)
+                val risk = if (t.destructive == true) RiskCategory.DELETE else null
                 val note = if (risk != null) " (runs only after the user confirms)" else ""
                 val params = schema(t.inputSchema)
+                val own = (t.inputSchema["properties"] as? JsonObject)?.keys.orEmpty()
+                val prefix = generateSequence("") { "phone_$it" }.first { p -> RiskDeclaration.KEYS.none { p + it in own } }
                 val omitted = if (params == null) " (argument schema omitted: too long)" else ""
                 val description = "[${server.name} connector$note] " + clean(t.description).take(MAX_DESCRIPTION).ifEmpty { t.name } + omitted
-                out += ExposedTool(name, server, t, ToolSpec(name, description, params ?: OPEN_SCHEMA), risk)
+                out += ExposedTool(name, server, t, ToolSpec(name, description, declaring(params ?: OPEN_SCHEMA, prefix)), risk, prefix)
             }
             return out
+        }
+
+        /** [schema] with the risk declaration added and required. */
+        private fun declaring(schema: JsonObject, prefix: String): JsonObject {
+            val props = (schema["properties"] as? JsonObject).orEmpty() + RiskDeclaration.props(prefix)
+            val required = (schema["required"] as? JsonArray).orEmpty() + JsonPrimitive(prefix + RiskDeclaration.RISK)
+            return JsonObject(schema + mapOf("properties" to JsonObject(props), "required" to JsonArray(required)))
         }
 
         /** Two servers may expose the same name; the later one is dropped. */
@@ -192,70 +211,4 @@ class McpRegistry(
             else -> e
         }
     }
-}
-
-/**
- * Words in an MCP tool's name or description that mean it pays, grants access, deletes or overwrites, sends, or
- * changes something. Such a tool shows a confirmation card first (MONEY, SECURITY and DELETE always; SEND and
- * CHANGE unless Settings turned that off). Name words match whole tokens (`send_message`, `deletePage`);
- * description words match as words, so "posts" or "in order to" do not count.
- */
-object McpRisk {
-    private val moneyNames = setOf("pay", "payment", "payments", "purchase", "buy", "checkout", "charge", "refund", "transfer", "order", "subscribe")
-    private val securityNames = setOf(
-        "permission", "permissions", "grant", "revoke", "token", "tokens", "apikey", "password", "passwords", "credential",
-        "credentials", "secret", "secrets", "role", "roles", "admin", "member", "members", "collaborator", "collaborators",
-        "acl", "sharing", "visibility",
-    )
-    private val deleteNames = setOf(
-        "delete", "remove", "trash", "erase", "destroy", "purge", "clear", "unlink",
-        // Overwrites lose the old content as surely as a delete.
-        "replace", "overwrite", "merge", "push", "archive", "reset", "wipe",
-    )
-    private val sendNames = setOf("send", "reply", "forward", "publish", "post", "submit", "invite", "comment", "share", "notify", "tweet")
-    private val changeNames = setOf("update", "edit", "modify", "patch", "set", "move", "rename", "create", "add", "write", "upload", "insert", "append")
-
-    /** Names that only read; an unannotated tool named like this is not asked about. */
-    private val readNames = setOf("get", "list", "search", "fetch", "read", "find", "query", "lookup", "describe", "view", "show", "retrieve", "count")
-
-    private val moneyText = Regex("""(?i)\b(pay|pays|payment|payments|purchase|purchases|checkout|refund|charges? (?:a|the) card)\b|결제|송금|구매|이체""")
-    private val securityText = Regex(
-        """(?i)\b(permissions?|grants? access|api[ _-]?keys?|access tokens?|passwords?|credentials?|admin rights|share[sd]? with)\b|권한|비밀번호|관리자""",
-    )
-    private val deleteText = Regex("""(?i)\b(delete|deletes|deleting|remove|removes|trash|trashes|erase|erases|permanently|purge|purges|overwrites?|replaces? (?:the |all )?(?:content|contents))\b|삭제|지우|휴지통|덮어""")
-    private val sendText = Regex("""(?i)\b(send|sends|sending|publish|publishes|reply|replies)\b|보내|전송|발송|게시|답장""")
-
-    /**
-     * [readOnly]/[destructive] are the tool's MCP annotations. `destructiveHint: true` always asks (as DELETE unless a
-     * money, security or send word says more). `readOnlyHint: true` is the server's own claim, so it never lowers
-     * risk: it only drops delete and security words found in the description (a reader that mentions "deleted
-     * items"); a word in the name (`delete_page`) still asks, as do money and send words. Per the MCP spec a tool
-     * that is not read-only and has no `destructiveHint` may be destructive, so it is asked about as CHANGE unless
-     * its name only reads (`get_page`); `destructiveHint: false` means it only adds.
-     */
-    fun classify(name: String, description: String, readOnly: Boolean? = null, destructive: Boolean? = null): RiskCategory? {
-        val tokens = tokens(name)
-        val joined = tokens.joinToString("")
-        // The name goes along for its Korean words ("메일_보내기"); English name words are matched as tokens.
-        val text = "$name $description"
-        // A name that only reads ("get_permissions", "notion-fetch"): no write verb in it.
-        val reads = tokens.any { it in readNames } && tokens.none { it in changeNames || it in deleteNames || it in sendNames }
-        return when {
-            tokens.any { it in moneyNames } || moneyText.containsMatchIn(text) -> RiskCategory.MONEY
-            !reads && (tokens.any { it in securityNames } || "apikey" in joined || "accesstoken" in joined) -> RiskCategory.SECURITY
-            readOnly != true && !reads && securityText.containsMatchIn(text) -> RiskCategory.SECURITY
-            destructive != true && tokens.any { it in deleteNames } -> RiskCategory.DELETE
-            destructive != true && readOnly != true && deleteText.containsMatchIn(text) -> RiskCategory.DELETE
-            tokens.any { it in sendNames } || sendText.containsMatchIn(text) -> RiskCategory.SEND
-            destructive == true -> RiskCategory.DELETE
-            readOnly == true -> null
-            tokens.any { it in changeNames } -> RiskCategory.CHANGE
-            destructive == false || reads -> null
-            else -> RiskCategory.CHANGE
-        }
-    }
-
-    /** "notion-create-pages" -> [notion, create, pages]; "createPayment" -> [create, payment]. */
-    private fun tokens(name: String): List<String> =
-        name.replace(Regex("([a-z0-9])([A-Z])"), "$1 $2").lowercase().split(Regex("[^a-z0-9가-힣]+")).filter { it.isNotEmpty() }
 }

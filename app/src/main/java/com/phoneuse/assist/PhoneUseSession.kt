@@ -1,6 +1,5 @@
 package com.phoneuse.assist
 
-import com.phoneuse.i18n.tr
 import android.Manifest
 import android.app.KeyguardManager
 import android.content.BroadcastReceiver
@@ -29,7 +28,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -38,10 +36,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -64,11 +64,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.layout
@@ -96,52 +96,79 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.lifecycle.setViewTreeViewModelStoreOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
-import androidx.compose.foundation.layout.height
 import com.phoneuse.app.AppGraph
 import com.phoneuse.app.AssistAction
 import com.phoneuse.app.FontSize
-import com.phoneuse.app.dictationWaitNow
-import com.phoneuse.app.voiceLanguageNow
 import com.phoneuse.app.Source
 import com.phoneuse.app.ThemeMode
+import com.phoneuse.app.dictationWaitNow
+import com.phoneuse.app.voiceLanguageNow
+import com.phoneuse.i18n.tr
 import com.phoneuse.model.ModelOptions
-import com.phoneuse.model.OpenAiResponsesClient
+import com.phoneuse.overlay.OverlayLifecycleOwner
 import com.phoneuse.screen.TreeCompressor
 import com.phoneuse.service.AccessibilityTreeReader
+import com.phoneuse.service.PhoneUseAccessibilityService
+import com.phoneuse.ui.theme.Buddy
+import com.phoneuse.ui.theme.BuddyMood
+import com.phoneuse.ui.theme.PhoneUseTheme
+import com.phoneuse.ui.theme.PuIcons
+import com.phoneuse.ui.theme.PuSans
+import com.phoneuse.ui.theme.floating
+import com.phoneuse.ui.theme.isDark
+import com.phoneuse.ui.theme.pu
+import com.phoneuse.ui.voice.VoiceCaption
+import com.phoneuse.ui.voice.VoiceWave
+import com.phoneuse.voice.VoiceEngine
+import com.phoneuse.voice.VoicePhase
+import com.phoneuse.voice.VoiceRecognizer
+import com.phoneuse.voice.VoiceState
+import com.phoneuse.voice.speechLanguageTag
+import java.util.Locale
 import kotlinx.coroutines.CancellationException
+import com.phoneuse.ui.chat.UserTopics
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import com.phoneuse.chat.Conversation
-import com.phoneuse.overlay.OverlayLifecycleOwner
-import com.phoneuse.service.PhoneUseAccessibilityService
-import com.phoneuse.ui.theme.PhoneUseTheme
-import com.phoneuse.ui.theme.PlexSans
-import com.phoneuse.ui.theme.PuIcons
-import com.phoneuse.ui.theme.isDark
-import com.phoneuse.ui.theme.pu
-import com.phoneuse.ui.voice.VoiceCaption
-import com.phoneuse.ui.voice.VoiceOrb
-import com.phoneuse.voice.VoiceEngine
-import com.phoneuse.voice.VoicePhase
-import com.phoneuse.voice.VoiceRecognizer
-import com.phoneuse.voice.speechLanguageTag
-import java.util.Locale
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 
 /** Process-wide sheet sender; it outlives the session, which ends as soon as the sheet hides. */
 object AssistSession {
     val sender: AssistSender by lazy {
         AssistSender(
             CoroutineScope(SupervisorJob() + Dispatchers.Main),
-            send = { id, text -> AppGraph.runner.send(id, text, Source.ASSIST) },
+            send = { id, text -> sent(id) { AppGraph.runner.send(id, text, Source.ASSIST) } },
             blocker = { currentBlocker() },
-            sendSuggested = { id, text -> AppGraph.runner.send(id, text, Source.ASSIST, suggested = true) },
+            sendSuggested = { id, text -> sent(id) { AppGraph.runner.send(id, text, Source.ASSIST, suggested = true) } },
         )
     }
+
+    private val marking = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
+    /**
+     * The sheet's message is the user's own: its topic becomes the one the app's composer continues too
+     * ([UserTopics.shared]). A new topic is known once the runner has created it.
+     */
+    private inline fun sent(id: Long?, send: () -> Boolean): Boolean {
+        val before = AppGraph.runner.activeConversation.value
+        if (!send()) return false
+        if (id != null) {
+            UserTopics.shared.markUser(id)
+        } else {
+            marking.launch {
+                withTimeoutOrNull(MARK_WAIT_MS) {
+                    AppGraph.runner.activeConversation.first { it != null && it != before }
+                }?.let { UserTopics.shared.markUser(it) }
+            }
+        }
+        return true
+    }
+
+    private const val MARK_WAIT_MS = 60_000L
 
     /** Checked before the sheet hides, so a message that cannot run keeps the sheet and its text. */
     fun currentBlocker(): String? =
@@ -149,8 +176,8 @@ object AssistSession {
 }
 
 /**
- * The side-button sheet: "이 화면에서" (three suggestions for the screen underneath, never run until tapped), a
- * text toggle to continue the most recent conversation, and the input with one button (🎤, or send once typed).
+ * The side-button sheet: "이 화면에서" (three suggestions for the screen underneath, never run until tapped)
+ * and the input with one button (🎤, or send once typed).
  * "Talk right away" listens in the sheet when possible. Tapping the editor switches to typing.
  * Sending hides the sheet, then runs the message once the screen settles;
  * the run's progress shows in the overlay dock and the conversation is saved in the chat app.
@@ -295,13 +322,16 @@ private fun AssistSheet(
     val c = pu
     val conversations by remember { AppGraph.chats.conversations() }.collectAsState(emptyList())
     val serviceOn by PhoneUseAccessibilityService.connected.collectAsState()
-    val recent = recentConversation(conversations)
-    var chipSelected by remember { mutableStateOf(false) }
+    val appContext = LocalContext.current
+    val routineIds by remember { com.phoneuse.routine.RoutineSystem.get(appContext).store.routines }.collectAsState()
     var text by remember { mutableStateOf("") }
     val focus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     val windowInfo = LocalWindowInfo.current
-    val target = targetConversation(chipSelected, recent)
+    // The same hidden topic the app would continue; topics are never named here.
+    val target = remember(conversations, routineIds) {
+        assistTarget(conversations, System.currentTimeMillis(), UserTopics.shared, routineIds.mapNotNullTo(HashSet()) { it.conversationId })
+    }
     // Why the last send or 🎤 could not start; the text stays so it can be sent again.
     var notice by remember { mutableStateOf<String?>(null) }
     var inputChosen by remember { mutableStateOf(false) }
@@ -369,15 +399,16 @@ private fun AssistSheet(
             .navigationBarsPadding(),
         contentAlignment = Alignment.BottomCenter,
     ) {
-        val shape = RoundedCornerShape(28.dp)
+        val shape = RoundedCornerShape(36.dp)
         Column(
             Modifier
                 .padding(SheetMargin)
                 .widthIn(max = 560.dp)
                 .fillMaxWidth()
-                .shadow(16.dp, shape, ambientColor = SheetShadow, spotColor = SheetShadow)
+                .floating(shape, strong = true)
                 .clip(shape)
                 .background(c.surface)
+                .background(Brush.verticalGradient(0f to c.skyTop, 0.45f to c.skyTop.copy(alpha = 0f)))
                 // Taps inside the sheet must not reach the scrim.
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
                 .padding(start = 12.dp, end = 12.dp, top = 14.dp, bottom = CardBottomPadding),
@@ -392,7 +423,17 @@ private fun AssistSheet(
                     keyboard?.show()
                 }
             }
-            Row(Modifier.fillMaxWidth().padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(start = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Buddy(
+                    52.dp,
+                    Modifier.padding(end = 12.dp),
+                    mood = when {
+                        voiceState.phase == VoicePhase.PROCESSING || loadingIdeas -> BuddyMood.THINKING
+                        showVoice -> BuddyMood.LISTENING
+                        else -> BuddyMood.IDLE
+                    },
+                    level = if (showVoice) voiceState.level else 0f,
+                )
                 val title = suggestions?.title.orEmpty()
                 val head = when {
                     loadingIdeas -> tr("Looking at the screen…", "화면을 살펴보는 중…")
@@ -405,15 +446,15 @@ private fun AssistSheet(
                 } else {
                     Text(
                         head,
-                        fontSize = if (plain) 17.sp else 13.sp,
+                        fontSize = if (plain) 20.sp else 16.sp,
+                        lineHeight = if (plain) 27.sp else 22.sp,
                         fontWeight = if (plain) FontWeight.Bold else FontWeight.SemiBold,
-                        color = if (plain) c.text else c.textSub,
-                        maxLines = 1,
+                        color = c.text,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
                 }
-                if (recent != null) ContinueToggle(recent, chipSelected) { chipSelected = !chipSelected }
             }
             if (!serviceOn) ServiceBanner(onOpenAccessibility)
             if (loadingIdeas) SuggestionSkeleton()
@@ -444,7 +485,7 @@ private fun AssistSheet(
                     .padding(InputRowPadding),
                 verticalAlignment = Alignment.Bottom,
             ) {
-                val placeholder = if (chipSelected) tr("Keep talking", "이어서 말해 주세요") else tr("Say it or type it", "직접 말하거나 입력하세요")
+                val placeholder = tr("Say it or type it", "직접 말하거나 입력하세요")
                 BasicTextField(
                     value = text,
                     onValueChange = {
@@ -465,7 +506,7 @@ private fun AssistSheet(
                         }
                         .focusRequester(focus)
                         .semantics { contentDescription = placeholder },
-                    textStyle = TextStyle(fontFamily = PlexSans, fontSize = 16.sp, lineHeight = 22.sp, color = c.text),
+                    textStyle = TextStyle(fontFamily = PuSans, fontSize = 16.sp, lineHeight = 22.sp, color = c.text),
                     cursorBrush = SolidColor(c.accent),
                     maxLines = 4,
                     keyboardOptions = KeyboardOptions(
@@ -489,7 +530,7 @@ private fun AssistSheet(
                     },
                 )
                 if (showVoice) {
-                    VoiceOrb(voiceState, voice::stop, size = 40.dp)
+                    VoiceStop(voiceState, voice::stop)
                 } else {
                     MicOrSend(
                         send = text.isNotBlank(),
@@ -554,7 +595,7 @@ private fun rememberSheetRecognizer(
 private const val FOCUS_WAIT_MS = 1_500L
 
 /** The gap around the sheet, the padding under the card's content, and the padding inside the input row. */
-private val SheetMargin = 8.dp
+private val SheetMargin = 10.dp
 private val CardBottomPadding = 12.dp
 private val InputRowPadding = 4.dp
 
@@ -593,9 +634,6 @@ private class WholeFieldIntoViewNode : Modifier.Node(), BringIntoViewModifierNod
         bringIntoView()
 }
 
-/** The sheet floats over another app: a neutral shadow, never a coloured glow. */
-private val SheetShadow = androidx.compose.ui.graphics.Color(0x2E14161A)
-
 /**
  * Suggestions for the screen under the sheet, or none when a run is in progress,
  * the accessibility service is off, nobody is signed in, the plan is paused after a usage limit, or the
@@ -615,7 +653,7 @@ private suspend fun loadSuggestions(): AssistSuggestions {
             }
             // A light call: the light preset, effort low, never the priority tier, whatever the chat uses.
             val model = backend.client(
-                ModelOptions(backend.lightModel ?: AppGraph.settings.model.first(), fast = false, effort = "low"),
+                ModelOptions(backend.selection.quick, fast = false, effort = "low"),
                 AppGraph.http,
             )
             model to screen
@@ -634,15 +672,15 @@ private fun SuggestionRow(s: AssistSuggestion, onClick: () -> Unit) {
         Modifier
             .fillMaxWidth()
             .heightIn(min = 56.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(20.dp))
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 8.dp),
+            .padding(horizontal = 12.dp, vertical = 9.dp),
         verticalArrangement = Arrangement.Center,
     ) {
-        Text(s.label, fontSize = 16.sp, fontWeight = FontWeight.Medium, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(s.label, fontSize = 17.sp, lineHeight = 23.sp, fontWeight = FontWeight.SemiBold, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
         // The exact request a tap sends, all of it (at most PROMPT_CHARS), so nothing written from the
         // screen goes unseen.
-        Text(s.prompt, fontSize = 13.sp, lineHeight = 18.sp, color = c.textSub)
+        Text(s.prompt, fontSize = 14.sp, lineHeight = 20.sp, color = c.textSub)
     }
 }
 
@@ -662,39 +700,6 @@ private fun SuggestionSkeleton() {
     ) {
         listOf(0.7f, 0.55f, 0.62f).forEach { w ->
             Box(Modifier.fillMaxWidth(w).height(14.dp).clip(RoundedCornerShape(7.dp)).background(c.segmentBg))
-        }
-    }
-}
-
-/** "이어서 하기", or the conversation it continues once on: a text button, not a chip. */
-@Composable
-private fun ContinueToggle(recent: Conversation, selected: Boolean, onToggle: () -> Unit) {
-    val c = pu
-    Row(
-        Modifier
-            .heightIn(min = 40.dp)
-            .widthIn(max = 220.dp)
-            .clip(RoundedCornerShape(20.dp))
-            .clickable(role = Role.Checkbox, onClick = onToggle)
-            .semantics { contentDescription = tr("Continue: ", "이어서: ") + recent.title }
-            .padding(horizontal = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        if (selected) {
-            Text(
-                recent.title,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = c.text,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false),
-            )
-            Text(tr("continued", "에 이어서"), fontSize = 13.sp, color = c.text, maxLines = 1)
-            Icon(PuIcons.Close, null, tint = c.textSub, modifier = Modifier.size(14.dp))
-        } else {
-            Text(tr("Continue", "이어서 하기"), fontSize = 13.sp, color = c.textSub, maxLines = 1)
         }
     }
 }
@@ -721,24 +726,43 @@ private fun MicOrSend(send: Boolean, onSend: () -> Unit, onVoice: () -> Unit) {
 @Composable
 private fun ServiceBanner(onOpen: () -> Unit) {
     val c = pu
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(22.dp)
     Row(
         Modifier
             .fillMaxWidth()
             .clip(shape)
             .background(c.dangerSoft)
-            .border(1.dp, c.dangerBorder, shape)
-            .padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+            .padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(tr("Please turn on the accessibility service", "접근성 서비스를 켜주세요"), fontSize = 14.sp, color = c.danger, modifier = Modifier.weight(1f))
+        Text(tr("Please turn on the accessibility service", "접근성 서비스를 켜주세요"), fontSize = 15.sp, lineHeight = 21.sp, color = c.danger, modifier = Modifier.weight(1f))
         Box(
             Modifier
-                .clip(RoundedCornerShape(12.dp))
+                .heightIn(min = 48.dp)
+                .clip(RoundedCornerShape(24.dp))
                 .clickable(role = Role.Button, onClick = onOpen)
-                .padding(horizontal = 10.dp, vertical = 8.dp),
+                .padding(horizontal = 14.dp),
+            contentAlignment = Alignment.Center,
         ) {
-            Text(tr("Open settings", "설정 열기"), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = c.text)
+            Text(tr("Open settings", "설정 열기"), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = c.danger)
         }
+    }
+}
+
+/** Ends listening and sends what was heard; waits in place while the last words come. */
+@Composable
+private fun VoiceStop(state: VoiceState, onStop: () -> Unit) {
+    val c = pu
+    val busy = state.phase == VoicePhase.PROCESSING
+    Box(
+        Modifier
+            .size(48.dp)
+            .clip(CircleShape)
+            .background(c.accent)
+            .clickable(enabled = !busy, role = Role.Button, onClick = onStop)
+            .semantics { contentDescription = tr("Stop listening", "듣기 끝내기") },
+        contentAlignment = Alignment.Center,
+    ) {
+        VoiceWave(if (busy) 0f else state.level, c.onAccent, Modifier.size(26.dp, 22.dp), bars = 5)
     }
 }

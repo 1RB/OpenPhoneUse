@@ -49,4 +49,19 @@ class ModelRetryMessageTest {
             Lang.korean = before
         }
     }
+
+    @Test fun contextOverflowSaysTheNextRequestStartsFreshAndIsRecognized() {
+        val e = ModelException(400, "maximum context length exceeded", code = "context_length_exceeded")
+        val before = Lang.korean
+        try {
+            Lang.korean = true
+            assertEquals("대화가 길어져서 다음 요청부터 새로 이어갈게요. 다시 보내 주세요.", ModelRetry.message(e))
+            org.junit.Assert.assertTrue(ModelRetry.overflowNotice(ModelRetry.message(e)))
+            Lang.korean = false
+            org.junit.Assert.assertTrue(ModelRetry.overflowNotice(ModelRetry.message(e)))
+            org.junit.Assert.assertFalse(ModelRetry.overflowNotice("Something went wrong"))
+        } finally {
+            Lang.korean = before
+        }
+    }
 }

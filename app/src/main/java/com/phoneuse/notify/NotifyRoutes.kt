@@ -5,7 +5,7 @@ import com.phoneuse.app.ChatUserGate
 import com.phoneuse.risk.RiskCategory
 
 /** The app screens a notification can open besides a conversation (MainActivity maps them onto its own). */
-enum class AppScreen { HOME, DIGEST, ROUTINES }
+enum class AppScreen { HOME, ROUTINES }
 
 /** Where tapping a notification goes. Every notification has one: nothing taps into nowhere. */
 sealed interface Tap {
@@ -23,10 +23,6 @@ object Taps {
 
     /** A card waiting for the user: the conversation, where the card is. */
     fun needsOk(conversationId: Long?): Tap = conversationId?.let { Tap.Conversation(it) } ?: Tap.Screen(AppScreen.HOME)
-
-    /** The daily summary: the home screen's "Today" tiles; its button opens the notification summary. */
-    val dailySummary: Tap = Tap.Screen(AppScreen.HOME)
-    val digest: Tap = Tap.Screen(AppScreen.DIGEST)
 }
 
 /**

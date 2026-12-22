@@ -1,7 +1,6 @@
 package com.phoneuse.ui.voice
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
@@ -35,7 +34,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
@@ -51,6 +50,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.phoneuse.i18n.tr
+import com.phoneuse.ui.theme.Buddy
+import com.phoneuse.ui.theme.BuddyMood
 import com.phoneuse.ui.theme.IconBtn
 import com.phoneuse.ui.theme.PuIcons
 import com.phoneuse.ui.theme.pu
@@ -100,17 +101,17 @@ fun VoiceBar(state: VoiceState, onCancel: () -> Unit, onDone: () -> Unit, onRetr
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        IconBtn(PuIcons.Close, tr("Cancel voice input", "음성 입력 취소"), onCancel, tint = c.textSub, iconSize = 20.dp)
+        IconBtn(PuIcons.Close, tr("Cancel voice input", "음성 입력 취소"), onCancel, tint = c.textSub)
         Column(
             Modifier
                 .weight(1f)
-                .heightIn(min = 44.dp)
+                .heightIn(min = 48.dp)
                 .padding(vertical = 4.dp)
                 .animateContentSize(),
             verticalArrangement = Arrangement.Center,
         ) {
             if (state.phase == VoicePhase.ERROR) {
-                VoiceErrorText(state, fontSize = 14.5f)
+                VoiceErrorText(state, fontSize = 15f)
             } else {
                 VoiceWave(
                     level = if (state.phase == VoicePhase.LISTENING) state.level else 0f,
@@ -135,7 +136,7 @@ fun VoiceBar(state: VoiceState, onCancel: () -> Unit, onDone: () -> Unit, onRetr
 }
 
 @Composable
-private fun VoiceDoneButton(state: VoiceState, onDone: () -> Unit, onRetry: () -> Unit, size: Dp = 44.dp) {
+private fun VoiceDoneButton(state: VoiceState, onDone: () -> Unit, onRetry: () -> Unit, size: Dp = 48.dp) {
     val c = pu
     val error = state.phase == VoicePhase.ERROR
     val processing = state.phase == VoicePhase.PROCESSING
@@ -175,47 +176,40 @@ private fun VoiceErrorText(state: VoiceState, fontSize: Float, align: TextAlign 
 }
 
 /**
- * The big round mic (fold flex mode, the assistant's voice sheet): a [size] filled circle in a halo that swells
- * with the voice. Shows 🎤 when idle and the live waveform while listening. Tapping it starts or stops.
+ * The agent as the big voice button (the assistant's voice sheet), in a light that swells with the
+ * voice. Its eyes stretch while it listens. Tapping it starts or stops.
  */
 @Composable
 fun VoiceOrb(state: VoiceState, onClick: () -> Unit, modifier: Modifier = Modifier, size: Dp = 96.dp) {
     val c = pu
     val listening = state.phase == VoicePhase.LISTENING
-    val halo by animateFloatAsState(
-        if (listening) 1f + 0.22f * state.level else if (state.active) 1.04f else 1f,
-        spring(stiffness = Spring.StiffnessMediumLow),
-        label = "voiceHalo",
-    )
-    val haloColor by animateColorAsState(if (state.active && !isError(state)) c.accentBorder else c.inputBorder, label = "voiceHaloColor")
-    Box(modifier.size(size * 1.21f), contentAlignment = Alignment.Center) {
-        Box(Modifier.size(size * 1.21f).scale(halo).clip(CircleShape).background(haloColor))
-        Box(
-            Modifier
-                .size(size)
-                .clip(CircleShape)
-                .background(c.primary)
-                .clickable(enabled = state.phase != VoicePhase.PROCESSING, role = Role.Button, onClick = onClick)
-                .semantics { contentDescription = if (state.listening) tr("Stop listening", "듣기 끝내기") else tr("Speak by voice", "음성으로 말하기") },
-            contentAlignment = Alignment.Center,
-        ) {
-            AnimatedContent(
-                targetState = state.listening || state.phase == VoicePhase.PROCESSING,
-                transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(140)) },
-                label = "voiceOrb",
-            ) { live ->
-                if (live) {
-                    VoiceWave(
-                        level = if (listening) state.level else 0f,
-                        color = c.onPrimary,
-                        modifier = Modifier.size(size * 0.5f, size * 0.36f),
-                        bars = 9,
-                    )
-                } else {
-                    Icon(PuIcons.Mic, null, tint = c.onPrimary, modifier = Modifier.size(size * 0.4f))
-                }
+    val live = state.active && !isError(state)
+    val level by animateFloatAsState(if (listening) state.level else 0f, spring(stiffness = Spring.StiffnessMediumLow), label = "voiceHalo")
+    val light by animateFloatAsState(if (live) 1f else 0f, tween(300), label = "voiceLight")
+    Box(
+        modifier
+            .size(size * 1.21f)
+            // Light that swells with the voice, under the character.
+            .drawBehind {
+                val r = this.size.minDimension * (0.5f + 0.14f * level * light)
+                drawCircle(c.accent.copy(alpha = 0.10f + 0.10f * light), r)
+                drawCircle(c.accent.copy(alpha = 0.08f + 0.12f * light), r * 0.86f)
             }
-        }
+            .clip(CircleShape)
+            .clickable(enabled = state.phase != VoicePhase.PROCESSING, role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = if (state.listening) tr("Stop listening", "듣기 끝내기") else tr("Speak by voice", "음성으로 말하기") },
+        contentAlignment = Alignment.Center,
+    ) {
+        Buddy(
+            size * 0.82f,
+            mood = when {
+                state.phase == VoicePhase.PROCESSING -> BuddyMood.THINKING
+                live -> BuddyMood.LISTENING
+                isError(state) -> BuddyMood.ASKING
+                else -> BuddyMood.IDLE
+            },
+            level = if (listening) state.level else 0f,
+        )
     }
 }
 
@@ -231,10 +225,10 @@ fun VoiceCaption(state: VoiceState, idleTitle: String, idleHint: String, modifie
     Column(modifier.animateContentSize(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         when (state.phase) {
             VoicePhase.IDLE -> {
-                Text(idleTitle, Modifier.fillMaxWidth(), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.text, textAlign = align)
-                Text(idleHint, Modifier.fillMaxWidth(), fontSize = 13.5.sp, color = c.textSub, textAlign = align)
+                Text(idleTitle, Modifier.fillMaxWidth(), fontSize = 20.sp, lineHeight = 27.sp, fontWeight = FontWeight.Bold, color = c.text, textAlign = align)
+                Text(idleHint, Modifier.fillMaxWidth(), fontSize = 15.sp, lineHeight = 21.sp, color = c.textSub, textAlign = align)
             }
-            VoicePhase.ERROR -> VoiceErrorText(state, fontSize = 14.5f, align = align)
+            VoicePhase.ERROR -> VoiceErrorText(state, fontSize = 15f, align = align)
             else -> {
                 Text(
                     state.partial.ifEmpty {
@@ -242,9 +236,10 @@ fun VoiceCaption(state: VoiceState, idleTitle: String, idleHint: String, modifie
                         else tr("Listening…", "듣고 있어요…")
                     },
                     Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
-                    fontSize = 15.sp,
-                    lineHeight = 21.sp,
-                    fontWeight = if (state.partial.isEmpty()) FontWeight.SemiBold else FontWeight.Normal,
+                    fontSize = 20.sp,
+                    lineHeight = 27.sp,
+                    letterSpacing = (-0.3).sp,
+                    fontWeight = if (state.partial.isEmpty()) FontWeight.Bold else FontWeight.SemiBold,
                     color = c.text,
                     textAlign = align,
                     maxLines = 4,
@@ -253,7 +248,7 @@ fun VoiceCaption(state: VoiceState, idleTitle: String, idleHint: String, modifie
                 Text(
                     if (state.phase == VoicePhase.PROCESSING) tr("Finishing…", "마무리하는 중…") else tr("Tap the mic again when you're done", "다 말했으면 마이크를 다시 누르세요"),
                     Modifier.fillMaxWidth(),
-                    fontSize = 13.5.sp,
+                    fontSize = 15.sp, lineHeight = 21.sp,
                     color = c.textSub,
                     textAlign = align,
                 )

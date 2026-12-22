@@ -137,7 +137,8 @@ class RoutineSystem private constructor(private val app: Context) : RoutineHost 
             return
         }
         // Their initial "already inside" reports come right after: they only set the inside state (see onPlace).
-        // A real arrival within that minute after an edit re-registered them is taken as one too (rare; accepted).
+        // A real arrival within RoutinePlan.INITIAL_REPORT_MS after an edit re-registered them is taken as one too
+        // (rare; accepted).
         store.fencesAt = System.currentTimeMillis()
         geofences.sync(
             routines,
@@ -181,16 +182,25 @@ class RoutineSystem private constructor(private val app: Context) : RoutineHost 
     suspend fun edit(block: RoutineStore.() -> Unit): Boolean = withContext(Dispatchers.IO) {
         // Whatever is due under the old definitions runs first; the check window then restarts at the edit.
         tick()
-        store.userEdit(block).also { if (it) changed() else Log.w(TAG, "routine write failed") }
-    }
-
-    /** After a routine was added, changed or removed. */
-    fun changed() {
-        scope.launch {
+        val ok = store.userEdit(block)
+        if (ok) {
             // A new, re-enabled or re-timed routine must not fire for a moment that passed before the edit.
             tickLock.withLock { store.checkedAt = System.currentTimeMillis() }
-            resync()
+            changed()
+        } else {
+            Log.w(TAG, "routine write failed")
         }
+        ok
+    }
+
+    /**
+     * Something outside the routines changed (a permission allowed, back from Settings, an edit saved): watch the
+     * calendar if it may now be read, register geofences if needed, and run what is due. It does not move the
+     * check window, so a time routine due while the screen opened still runs (only [edit] restarts the window).
+     */
+    fun changed() {
+        RoutineDeviceWatcher.recheck()
+        scope.launch { resync() }
     }
 
     /** The alarm rang (or anything else asked for a check): runs what is due since the last check. */
@@ -263,7 +273,7 @@ class RoutineSystem private constructor(private val app: Context) : RoutineHost 
     /** A geofence report. */
     suspend fun onPlace(routineId: Long, edge: PlaceEdge) {
         // Only an ENTER right after registering can be Play services' initial report.
-        val initial = edge == PlaceEdge.ENTER && System.currentTimeMillis() - (store.fencesAt ?: 0L) < INITIAL_REPORT_MS
+        val initial = RoutinePlan.initialReport(edge, System.currentTimeMillis(), store.fencesAt)
         if (initial) {
             // Registering reports "already inside": remember it, but do not treat it as an arrival.
             eventLock.withLock { store.inside = RoutineEngine.afterCrossing(store.inside, routineId, edge) }
@@ -503,7 +513,6 @@ class RoutineSystem private constructor(private val app: Context) : RoutineHost 
         private const val TAG_ROUTINE = "routine"
         private const val TITLE_CHARS = 30
         private const val RESULT_CHARS = 120
-        private const val INITIAL_REPORT_MS = 60_000L
         private const val NOTICE_REPEAT_MS = 10 * 60_000L
         private const val REMINDER_KEEP_MS = 24 * 60 * 60_000L
 

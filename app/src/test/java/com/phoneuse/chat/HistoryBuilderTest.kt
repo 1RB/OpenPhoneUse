@@ -10,6 +10,15 @@ class HistoryBuilderTest {
     private fun msg(role: MessageRole, text: String, steps: List<String> = emptyList()) =
         ChatMessage(nextId++, 1L, role, text, steps.map { StepLog(it) }, createdAt = nextId)
 
+    @Test fun stopsDecodingHistoryAsSoonAsTheBudgetIsExceeded() {
+        val rows = sequence {
+            yield(msg(MessageRole.ASSISTANT, "recent"))
+            yield(msg(MessageRole.USER, "too long"))
+            error("Older rows should never be decoded")
+        }
+        assertEquals(listOf(InputItem.AssistantText("recent")), HistoryBuilder.fromNewest(rows, maxChars = 7))
+    }
+
     @Test fun keepsNewestWithinBudget() {
         val messages = listOf(
             msg(MessageRole.USER, "a".repeat(10)),

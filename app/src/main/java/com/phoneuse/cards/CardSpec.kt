@@ -1,6 +1,5 @@
 package com.phoneuse.cards
 
-import com.phoneuse.understand.ParcelStage
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import java.time.LocalDate
@@ -52,42 +51,6 @@ data class PlacesCard(val title: String, val center: LatLng? = null, val items: 
 
     companion object {
         const val MAX_PLACES = 10
-    }
-}
-
-@Serializable
-data class RouteLeg(val at: String, val kind: String, val label: String, val detail: String = "")
-
-@Serializable
-data class RouteDest(val name: String, val lat: Double? = null, val lng: Double? = null)
-
-/** When to leave and how to get there; [departAt]/[arriveAt] are HH:mm. */
-@Serializable
-@SerialName("route")
-data class RouteCard(
-    @SerialName("depart_at") val departAt: String,
-    @SerialName("arrive_at") val arriveAt: String,
-    val summary: String = "",
-    val legs: List<RouteLeg> = emptyList(),
-    val dest: RouteDest,
-) : CardSpec {
-    override fun validate(): String? {
-        if (!isClock(departAt)) return "depart_at은 HH:mm이어야 해요 ($departAt)"
-        if (!isClock(arriveAt)) return "arrive_at은 HH:mm이어야 해요 ($arriveAt)"
-        if (dest.name.isBlank()) return "dest.name이 비었어요"
-        if ((dest.lat == null) != (dest.lng == null)) return "dest의 lat와 lng는 함께 줘야 해요"
-        if (dest.lat != null && dest.lng != null) coordError("dest", dest.lat, dest.lng)?.let { return it }
-        capError("legs", legs.size)?.let { return it }
-        legs.forEachIndexed { i, leg ->
-            if (leg.kind !in LEG_KINDS) return "legs[$i].kind는 ${LEG_KINDS.joinToString("|")} 중 하나여야 해요 (${leg.kind})"
-            if (!isClock(leg.at)) return "legs[$i].at은 HH:mm이어야 해요 (${leg.at})"
-            if (leg.label.isBlank()) return "legs[$i].label이 비었어요"
-        }
-        return null
-    }
-
-    companion object {
-        val LEG_KINDS = listOf("walk", "bus", "subway", "train", "car")
     }
 }
 
@@ -259,44 +222,6 @@ data class PermissionCard(val label: String, val permissions: List<String>, val 
     }
 }
 
-@Serializable
-data class ParcelEvent(val at: String, val text: String)
-
-/**
- * Board "Parcel": one delivery's stage ([status], one of [STAGES]) with its latest steps, newest first.
- * [source] says where it was found ("문자에서 송장 찾음").
- */
-@Serializable
-@SerialName("parcel")
-data class ParcelCard(
-    val title: String,
-    val status: String,
-    val carrier: String? = null,
-    val tracking: String? = null,
-    val source: String? = null,
-    val events: List<ParcelEvent> = emptyList(),
-) : CardSpec {
-    override fun validate(): String? {
-        if (title.isBlank()) return "title이 비었어요"
-        if (ParcelStage.of(status) == null) return "status must be one of ${ParcelStage.entries.joinToString("|") { it.wire }} ($status)"
-        capError("events", events.size)?.let { return it }
-        events.forEachIndexed { i, e -> if (e.text.isBlank()) return "events[$i].text가 비었어요" }
-        return null
-    }
-
-    /** The stage; cards saved before stage ids carry the Korean stage name instead. */
-    fun stage(): ParcelStage? = ParcelStage.of(status) ?: LEGACY[status]
-
-    private companion object {
-        val LEGACY = mapOf(
-            "접수" to ParcelStage.RECEIVED,
-            "이동 중" to ParcelStage.IN_TRANSIT,
-            "배송 출발" to ParcelStage.OUT_FOR_DELIVERY,
-            "도착" to ParcelStage.DELIVERED,
-        )
-    }
-}
-
 /** Lists other than photo URIs hold at most this many entries. */
 const val MAX_LIST = 20
 
@@ -318,10 +243,6 @@ private val PHOTO_URI = Regex(
 )
 
 fun isPhotoUri(uri: String): Boolean = PHOTO_URI.matches(uri)
-
-private val CLOCK = Regex("""([01]?\d|2[0-3]):[0-5]\d""")
-
-internal fun isClock(s: String) = CLOCK.matches(s.trim())
 
 private fun isWebUrl(s: String) = s.startsWith("https://") || s.startsWith("http://")
 

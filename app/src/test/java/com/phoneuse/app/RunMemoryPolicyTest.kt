@@ -60,4 +60,13 @@ class RunMemoryPolicyTest {
         assertFalse(noAuto.remember)
         assertTrue(noAuto.forget)
     }
+
+    @Test fun onlyDirectInAppContinuationsCanExtendTheSearchWindow() {
+        for (source in Source.entries) for (direct in listOf(true,false))
+            for (suggested in listOf(true,false)) for (same in listOf(true,false)) {
+                val allow = source == Source.APP && direct && !suggested && same
+                assertEquals(if (allow) 81L else null, ConversationStart.searchBoundary(
+                    1L, if (same) 1L else 2L, 81L, source, direct, suggested))
+            }
+    }
 }

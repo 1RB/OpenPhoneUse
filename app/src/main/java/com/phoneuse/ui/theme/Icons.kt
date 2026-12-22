@@ -1,6 +1,8 @@
 package com.phoneuse.ui.theme
 
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -8,7 +10,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.unit.dp
 
-/** Line icons copied from the design boards' SVGs (24×24 viewBox, round caps). Tint them with `Icon(tint = …)`. */
+/** The app's line icons (24×24, round caps and joins). Tint them with `Icon(tint = …)`. */
 object PuIcons {
     private fun circle(cx: Float, cy: Float, r: Float) =
         "M${cx - r} ${cy}a$r $r 0 1 0 ${2 * r} 0a$r $r 0 1 0 ${-2 * r} 0Z"
@@ -32,26 +34,62 @@ object PuIcons {
         return b.build()
     }
 
-    val Menu by lazy { stroke("menu", 2f, "M4 8h16M4 16h10") }
+    /** Filled shapes for the selected tab; overlapping subpaths cut holes. */
+    private fun filled(name: String, vararg paths: String, width: Float = 1.9f, strokes: List<String> = emptyList()): ImageVector {
+        val b = ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f)
+        for (d in paths) b.addPath(addPathNodes(d), fill = SolidColor(Color.Black), pathFillType = PathFillType.EvenOdd, stroke = SolidColor(Color.Black).takeIf { width > 0f }, strokeLineWidth = width, strokeLineJoin = StrokeJoin.Round)
+        for (d in strokes) b.addPath(addPathNodes(d), stroke = SolidColor(Color.Black), strokeLineWidth = 1.9f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round)
+        return b.build()
+    }
+
+    private const val CHAT = "M12 4c-4.7 0-8.5 3.2-8.5 7.3 0 2.2 1.1 4.1 2.8 5.5l-.6 3.2 3.5-1.7c.9.2 1.8.3 2.8.3 4.7 0 8.5-3.2 8.5-7.3S16.700 4 12 4z"
+    private const val SPARK = "M12 3.500c.7 4.600 3.900 7.800 8.500 8.500-4.600.7-7.800 3.900-8.500 8.500-.7-4.600-3.900-7.800-8.500-8.500 4.600-.7 7.800-3.900 8.500-8.500z"
+    private const val PERSON = "M4.500 20c.6-3.600 3.700-5.800 7.500-5.800s6.900 2.200 7.500 5.800z"
+    val Chat by lazy { stroke("chat", 1.9f, CHAT) }
+    val ChatFilled by lazy { filled("chatFilled", CHAT) }
+    /** Counter-clockwise arrow round a clock hand: past conversations. */
+    val History by lazy { stroke("history", 1.9f, "M4.200 12a7.800 7.800 0 1 0 2.300-5.500L4 9", "M4 4.500V9h4.500", "M12 8v4.200l2.800 1.800") }
+    /** Four corners round a dot: Skydive looking at the screen. */
+    val Scan by lazy { stroke("scan", 1.9f, "M4 8.500V6.500a2.500 2.500 0 0 1 2.500-2.500h2", "M15.500 4h2a2.500 2.500 0 0 1 2.500 2.500v2", "M20 15.500v2a2.500 2.500 0 0 1-2.500 2.500h-2", "M8.500 20h-2A2.500 2.500 0 0 1 4 17.500v-2", circle(12f, 12f, 2.6f)) }
+    val Clock by lazy { stroke("clock", 1.9f, circle(12f, 12f, 8.5f), "M12 7.300V12l3.200 2") }
+    val ClockFilled by lazy { filled("clockFilled", circle(12f, 12f, 9.4f) + "M11 6.600h2v4.800l3.200 1.950-1.050 1.700-4.150-2.550z", width = 0f) }
+    val Spark by lazy { stroke("spark", 1.9f, SPARK) }
+    val SparkFilled by lazy { filled("sparkFilled", SPARK) }
+    val Person by lazy { stroke("person", 1.9f, circle(12f, 8f, 4f), PERSON) }
+    val PersonFilled by lazy { filled("personFilled", circle(12f, 8f, 4f), PERSON) }
+    val Compose by lazy { stroke("compose", 2f, "M12 4.500H7a3 3 0 0 0-3 3V17a3 3 0 0 0 3 3h9.500a3 3 0 0 0 3-3v-5", "M18.800 3.700a1.700 1.700 0 0 1 2.400 2.400L13.500 13.800l-3.200.8.8-3.200z") }
+    val Plug by lazy { stroke("plug", 1.9f, "M9 3v5M15 3v5M6.500 8h11v3.500a5.500 5.500 0 0 1-11 0zM12 17v4") }
+    val Bell by lazy { stroke("bell", 1.9f, "M6 10a6 6 0 0 1 12 0c0 5 2 6.500 2 6.500H4S6 15 6 10zM10 19.700a2.200 2.200 0 0 0 4 0") }
+    val Pin by lazy { stroke("pin", 1.9f, "M12 21s7-6.200 7-11.300A7 7 0 0 0 5 9.700C5 14.800 12 21 12 21z", circle(12f, 9.700f, 2.500f)) }
+    val Cube by lazy { stroke("cube", 1.9f, "M12 3l8 4.500v9L12 21l-8-4.500v-9zM4 7.500l8 4.500 8-4.500M12 12v9") }
+    val Chart by lazy { stroke("chart", 2f, "M5 20v-7M12 20V4M19 20v-10") }
+    val Hand by lazy { stroke("hand", 1.9f, "M8 12V5.500a1.500 1.500 0 0 1 3 0V11M11 10.500V4a1.500 1.500 0 0 1 3 0v7M14 11V5.500a1.500 1.500 0 0 1 3 0V14c0 4-2.300 7-6 7-3 0-4.500-1.500-6-4.500l-1.600-3a1.500 1.500 0 0 1 2.600-1.500L8 14") }
+    val Sun by lazy { stroke("sun", 1.9f, circle(12f, 12f, 4f), "M12 2.500v2M12 19.500v2M2.500 12h2M19.500 12h2M5.300 5.300l1.400 1.400M17.300 17.300l1.400 1.400M18.700 5.300l-1.400 1.400M6.700 17.300l-1.400 1.400") }
+    val Info by lazy { stroke("info", 1.9f, circle(12f, 12f, 9f), "M12 11v5.500M12 7.700h.01") }
+    val Globe by lazy { stroke("globe", 1.9f, circle(12f, 12f, 8.5f), "M3.500 12h17M12 3.500c5 4.800 5 12.200 0 17c-5-4.800-5-12.200 0-17z") }
+    val Truck by lazy { stroke("truck", 1.9f, "M3 6.500h11v10H3zM14 10h4l3 3v3.500h-7z", circle(7f, 17.500f, 1.800f), circle(17f, 17.500f, 1.800f)) }
+    val SwapVertical by lazy { stroke("swapVertical", 2f, "M8 4v16M8 4 4.500 7.500M8 4l3.500 3.500M16 20V4M16 20l-3.500-3.500M16 20l3.500-3.500") }
+
+    val Menu by lazy { stroke("menu", 2f, "M4 8.5h16M4 15.500h10") }
     val Plus by lazy { stroke("plus", 2f, "M12 5v14M5 12h14") }
+    val Lines by lazy { stroke("lines", 2.2f, "M4 6h16M4 12h10M4 18h7") }
     val ChevronDown by lazy { stroke("down", 2.2f, "m6 9 6 6 6-6") }
     val ChevronUp by lazy { stroke("up", 2f, "m6 15 6-6 6 6") }
     val ChevronRight by lazy { stroke("right", 2f, "m9 6 6 6-6 6") }
-    val Back by lazy { stroke("back", 2.2f, "m15 5-7 7 7 7") }
+    val Back by lazy { stroke("back", 2.2f, "M19.500 12H5M11 5.500 4.500 12l6.500 6.500") }
     val Check by lazy { stroke("check", 2.2f, "m5 12 5 5 9-10") }
+    /** An empty thin ring: something optional, not turned on. */
+    val Ring by lazy { stroke("ring", 1.5f, circle(12f, 12f, 7.5f)) }
     val Alert by lazy { stroke("alert", 2.2f, "M12 7v6M12 17h.01") }
+    val MicOff by lazy { stroke("micOff", 2f, "M3 3l18 18M9 5a3 3 0 0 1 6 1v5M9 9v2a3 3 0 0 0 4 2.8M5.5 11a6.5 6.5 0 0 0 11 4.7M18.5 11v1M12 18v3") }
     val Mic by lazy { stroke("mic", 2f, rect(9f, 3f, 6f, 11f, 3f), "M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21") }
     val Send by lazy { stroke("send", 2.4f, "M12 19V5M5.5 11.5 12 5l6.5 6.5") }
     val Step by lazy { stroke("step", 2f, "M5 12h14M13 6l6 6-6 6") }
     val Search by lazy { stroke("search", 2f, circle(11f, 11f, 6f), "m20 20-4-4") }
-    val Pin by lazy {
-        stroke("pin", 2.2f, "M12 21s-6.5-6.2-6.5-11a6.5 6.5 0 0 1 13 0c0 4.8-6.5 11-6.5 11z", circle(12f, 10f, 2.2f))
-    }
     val Route by lazy {
         stroke("route", 2.2f, circle(6f, 18f, 2.2f), circle(18f, 6f, 2.2f), "M8.2 18H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.8")
     }
     val Photo by lazy { stroke("photo", 2.2f, rect(3.5f, 4.5f, 17f, 15f, 2.5f), "m3.5 16 5-4.5 4 3.5 3-2.5 5 4") }
-    val Lines by lazy { stroke("lines", 2.2f, "M4 6h16M4 12h10M4 18h7") }
     val Calendar by lazy { stroke("calendar", 2.2f, rect(3.5f, 5f, 17f, 15f, 2.5f), "M3.5 10h17M8 3v4M16 3v4") }
     val Folder by lazy {
         stroke("folder", 2.2f, "M3.5 7.5a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z")

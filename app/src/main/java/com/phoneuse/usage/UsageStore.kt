@@ -20,7 +20,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 /** What a model request was for (board Usage's breakdown). */
-enum class RequestKind { CHAT, DEVICE, SEARCH, ROUTINE, UNDERSTAND }
+enum class RequestKind { CHAT, DEVICE, SEARCH, ROUTINE }
 
 /** One stored row: requests of one kind on one day, and the tokens they used (0 when the backend did not say). */
 data class UsageRow(val date: LocalDate, val kind: RequestKind, val count: Int, val inputTokens: Int = 0, val outputTokens: Int = 0)
@@ -65,6 +65,32 @@ class UsageStore(context: Context, private val zone: () -> ZoneId = { ZoneId.sys
                 guarded { helper.writableDatabase.delete("kv", "key IN (?, ?)", arrayOf(RETIRED_LATEST, RETIRED_NOTIFIED)) }
             }
         }
+        // The ChatGPT plan's last reported limits: shown again after a restart, saved whenever a newer one comes.
+        scope.launch {
+            val saved = guarded {
+                helper.readableDatabase.query("kv", arrayOf("value"), "key = ?", arrayOf(PLAN_LIMITS), null, null, null)
+                    .use { c -> if (c.moveToFirst()) c.getString(0) else null }
+            }
+            saved?.let(PlanLimitsParser::fromJson)?.let(PlanLimitsFeed::offer)
+            PlanLimitsFeed.latest.collect { l ->
+                if (l == null) return@collect
+                writeLock.withLock {
+                    guarded {
+                        helper.writableDatabase.execSQL(
+                            "INSERT OR REPLACE INTO kv(key, value) VALUES(?, ?)", arrayOf<Any>(PLAN_LIMITS, PlanLimitsParser.toJson(l)),
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    /** The ChatGPT sign-in is gone: its limits are no longer this phone's to show. */
+    suspend fun clearPlanLimits() {
+        PlanLimitsFeed.clear()
+        withContext(Dispatchers.IO) {
+            writeLock.withLock { guarded { helper.writableDatabase.delete("kv", "key = ?", arrayOf(PLAN_LIMITS)) } }
+        }
     }
 
     suspend fun record(kind: RequestKind, at: Long = System.currentTimeMillis(), count: Int = 1, inputTokens: Int = 0, outputTokens: Int = 0) {
@@ -92,11 +118,15 @@ class UsageStore(context: Context, private val zone: () -> ZoneId = { ZoneId.sys
         _version.update { it + 1 }
     }
 
-    /** Settings "모든 데이터 지우기": the daily request counts go. */
+    /** Settings "모든 데이터 지우기": the daily request counts and the plan's last limits go. */
     suspend fun clear() {
+        PlanLimitsFeed.clear()
         withContext(Dispatchers.IO) {
             writeLock.withLock {
-                guarded { helper.writableDatabase.delete("daily", null, null) }
+                guarded {
+                    helper.writableDatabase.delete("daily", null, null)
+                    helper.writableDatabase.delete("kv", "key = ?", arrayOf(PLAN_LIMITS))
+                }
             }
         }
         _version.update { it + 1 }
@@ -135,7 +165,7 @@ class UsageStore(context: Context, private val zone: () -> ZoneId = { ZoneId.sys
                 "CREATE TABLE daily (day TEXT NOT NULL, kind TEXT NOT NULL, n INTEGER NOT NULL, " +
                     "in_tokens INTEGER NOT NULL DEFAULT 0, out_tokens INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(day, kind))",
             )
-            // Empty now; kept so every install has the same schema and the start-up cleanup always finds it.
+            // The plan's last reported limits ([PLAN_LIMITS]).
             db.execSQL("CREATE TABLE kv (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
         }
 
@@ -152,6 +182,7 @@ class UsageStore(context: Context, private val zone: () -> ZoneId = { ZoneId.sys
         const val DB_NAME = "usage.db"
         const val RETIRED_LATEST = "latest"
         const val RETIRED_NOTIFIED = "notified"
+        const val PLAN_LIMITS = "plan_limits"
         const val KEEP_DAYS = 30L
     }
 }

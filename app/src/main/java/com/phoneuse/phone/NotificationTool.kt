@@ -2,10 +2,6 @@ package com.phoneuse.phone
 
 import com.phoneuse.i18n.tr
 import com.phoneuse.cards.PermissionCard
-import com.phoneuse.understand.DigestBucket
-import com.phoneuse.understand.DigestGroups
-import com.phoneuse.understand.Money
-import com.phoneuse.understand.NoticeFact
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
@@ -48,18 +44,9 @@ interface NotificationSource {
 
     /** Removes [keys] from the history and, while the listener is connected, from the notification shade. */
     suspend fun dismiss(keys: List<String>)
-
-    /** What the analysis understood of [keys]; a key not analysed yet is missing. */
-    suspend fun facts(keys: Collection<String>): Map<String, NoticeFact> = emptyMap()
-
-    /** Settings "알림 내용 분석". */
-    suspend fun analysisOn(): Boolean = true
 }
 
-/**
- * notifications_recent and dismiss_notifications. Grouping and judgments are what the background analysis understood
- * ([DigestGroups]). All of it is third-party text (the run is marked so by the executor).
- */
+/** notifications_recent and dismiss_notifications. All of it is third-party text (the run is marked so by the executor). */
 class NotificationTool(private val source: NotificationSource, private val now: () -> ZonedDateTime = ZonedDateTime::now) {
     suspend fun recent(hours: Int): MessagingReply {
         if (!source.accessEnabled()) return ACCESS_NEEDED
@@ -67,32 +54,16 @@ class NotificationTool(private val source: NotificationSource, private val now: 
         val list = source.recent(h)
         if (list.isEmpty()) return MessagingReply.Ok("최근 ${h}시간 동안 받은 알림이 없어요.")
         val clock = now()
-        val facts = source.facts(list.map { it.key })
-        val groups = DigestGroups.group(list, facts, source.analysisOn())
+        val (shown, rest) = list.take(MAX_ITEMS) to list.drop(MAX_ITEMS)
         return MessagingReply.Ok(
             buildJsonObject {
                 put("hours", h)
-                put("total", groups.values.sumOf { it.size })
-                put(
-                    "groups",
-                    buildJsonArray {
-                        for ((bucket, items) in groups) {
-                            add(
-                                buildJsonObject {
-                                    put("label", bucket.label())
-                                    put("id", bucket.id)
-                                    put("tone", bucket.tone)
-                                    put("count", items.size)
-                                    // The rest (ads, updates, codes) goes as counts per app and keys only, no text.
-                                    if (bucket == DigestBucket.OTHER) {
-                                        put("by_app", buildJsonObject { items.groupingBy { it.appLabel }.eachCount().forEach { (app, n) -> put(app, n) } })
-                                    }
-                                    put("items", buildJsonArray { items.take(MAX_PER_GROUP).forEach { add(item(it, facts[it.key], clock, withText = bucket != DigestBucket.OTHER)) } })
-                                },
-                            )
-                        }
-                    },
-                )
+                put("total", list.size)
+                put("notifications", buildJsonArray { shown.forEach { add(item(it, clock)) } })
+                // Older ones past the cap go as counts per app only.
+                if (rest.isNotEmpty()) {
+                    put("older_by_app", buildJsonObject { rest.groupingBy { it.appLabel }.eachCount().forEach { (app, n) -> put(app, n) } })
+                }
             }.toString(),
         )
     }
@@ -113,39 +84,23 @@ class NotificationTool(private val source: NotificationSource, private val now: 
         return MessagingReply.Ok("OK: 알림 ${targets.size}개를 지웠어요.")
     }
 
-    private fun item(n: StoredNotification, f: NoticeFact?, clock: ZonedDateTime, withText: Boolean): JsonObject = buildJsonObject {
+    private fun item(n: StoredNotification, clock: ZonedDateTime): JsonObject = buildJsonObject {
         put("key", n.key)
         put("app", n.appLabel)
         put("at", clockText(n.postedAt, clock))
-        if (!withText) return@buildJsonObject
         // Rows stored before masking existed are masked here too: codes never reach the model.
         val both = n.title + "\n" + n.text
         put("title", SmsParsers.maskCodes(n.title, both))
         put("text", SmsParsers.maskCodes(n.text, both))
-        if (f == null) {
-            put("analysis", "pending")
-            return@buildJsonObject
-        }
-        val j = f.j
-        put("judgment", buildJsonObject {
-            put("kind", j.kind.wire)
-            j.amountMinor?.let { a ->
-                val currency = j.currency ?: "KRW"
-                put("amount", java.math.BigDecimal.valueOf(a, Money.minorDigits(currency)).toPlainString())
-                put("currency", currency)
-            }
-            j.merchant?.let { put("merchant", it) }
-            put("sender", j.sender.wire)
-            put("needs_reply", j.needsReply)
-            if (j.summary.isNotEmpty()) put("summary", j.summary)
-        })
+        if (n.group) put("group_chat", true)
+        if (n.removedAt != null) put("cleared", true)
     }
 
     companion object {
         val ACCESS_NEEDED get() = MessagingReply.PermissionNeeded(tr("Read notifications", "알림 읽기"), emptyList(), PermissionCard.SETTINGS_NOTIFICATION_LISTENER)
         const val MAX_HOURS = 7 * 24
-        /** Items per group the tool returns; the digest screen shows the same number. */
-        const val MAX_PER_GROUP = 30
+        /** Notifications returned with their text, newest first. */
+        const val MAX_ITEMS = 100
         private const val MAX_SHOWN = 5
         private const val MAX_SHOWN_CHARS = 40
 

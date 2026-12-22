@@ -2,6 +2,7 @@ package com.phoneuse.agent
 
 import com.phoneuse.model.InputItem
 import com.phoneuse.screen.CompressedScreen
+import com.phoneuse.screen.CoordinateSpace
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -13,8 +14,9 @@ import kotlinx.serialization.json.jsonObject
 
 /**
  * Turns a run's actions into a route: a `batch` template the next run can replay in one step (see
- * docs/superpowers/specs/2026-12-08-app-routes-design.md). Elements are named by their visible label (`target`),
- * typed text becomes numbered slots (`{{1}}`), the route opens its app first, and anything that would make a
+ * docs/superpowers/specs/2026-12-08-app-routes-design.md). Elements are named by their visible label (`target`), a
+ * tapped point by the element under it, with the app and view id it must have again; each step keeps its declared
+ * risk, and only steps declared harmless are kept at all. Typed text becomes numbered slots (`{{1}}`), the route opens its app first, and anything that would make a
  * replay unsafe, store the user's words, or land somewhere else makes the whole run unrecordable.
  */
 class RouteRecorder {
@@ -30,13 +32,46 @@ class RouteRecorder {
     /** The app the first recorded step acted in; the route opens it before anything else. */
     private var firstPackage: String? = null
 
+    /** The control a step used, on the screen where the executor found it. */
+    data class Control(val app: String?, val view: String?, val inDialog: Boolean, val ambiguousHint: Boolean = false) {
+        val canReplay: Boolean get() = !inDialog && !ambiguousHint
+
+        companion object {
+            fun of(screen: CompressedScreen, index: Int): Control {
+                val node = screen.elements.getValue(index)
+                val dialogButton = node.viewId?.startsWith("android:id/button") == true
+                val inDialog = dialogButton || node.windowId in screen.dialogWindows
+                val ambiguousHint = node.editable && sharesHint(screen, index)
+                return Control(screen.packageName, node.viewId, inDialog, ambiguousHint)
+            }
+
+            private fun sharesHint(screen: CompressedScreen, index: Int): Boolean {
+                // Filled fields show their values. Another hint can match the visible label, or both fields
+                // can share a hidden hint and swap values between runs (#72).
+                val label = ToolExecutor.labelKey(screen.fullLabels[index].orEmpty())
+                val hint = ToolExecutor.labelKey(screen.elements.getValue(index).hint.orEmpty())
+                return screen.elements.any { (i, other) ->
+                    if (i == index || !other.editable || other.hint.isNullOrBlank()) return@any false
+                    val key = ToolExecutor.labelKey(other.hint)
+                    key == label || key == hint
+                }
+            }
+        }
+    }
+
     /** A loop happened: its detours are not a route. */
     fun loopSeen() {
         broken = true
     }
 
-    /** One call of the run: [before] is the screen it acted on, [output] its result. */
-    fun step(call: InputItem.FunctionCall, before: CompressedScreen?, output: String) {
+    /**
+     * One call of the run: [before] is the screen it acted on, [output] its result, [named] what a batch's labels
+     * turned out to be. [replayed]: the steps come from a saved route, already in a route's own form.
+     */
+    fun step(
+        call: InputItem.FunctionCall, before: CompressedScreen?, output: String,
+        named: Map<Int, Control> = emptyMap(), replayed: Boolean = false,
+    ) {
         if (broken) return
         if (call.name in UNRECORDABLE) { broken = true; return }
         // Reading, data and phone tools (contacts, calendar, alarms, connectors) do not move the screen.
@@ -44,37 +79,70 @@ class RouteRecorder {
         val args = runCatching { Json.parseToJsonElement(call.argumentsJson).jsonObject }.getOrNull() ?: run { broken = true; return }
         if (call.name == "batch") {
             val steps = args["actions"] as? JsonArray ?: run { broken = true; return }
+            // A route template cannot express a guard. Never turn a conditional tap into an unconditional one.
+            if (steps.any { it is JsonObject && "if_visible" in it }) { broken = true; return }
             // Only the steps that ran: a batch that stopped keeps the ones before the stop.
             val ran = output.substringBefore("\n\n# Screen").lines().count { STEP_OK.containsMatchIn(it) }
-            for (s in steps.take(ran)) {
+            for ((i, s) in steps.take(ran).withIndex()) {
                 val obj = s as? JsonObject ?: run { broken = true; return }
                 val tool = (obj["tool"] as? JsonPrimitive)?.content ?: run { broken = true; return }
                 if (tool in UNRECORDABLE) { broken = true; return }
                 if (tool !in RECORDED) continue
                 // A batch's indices all refer to the screen it started on.
-                add(tool, obj["args"] as? JsonObject ?: JsonObject(emptyMap()), before)
+                add(tool, obj["args"] as? JsonObject ?: JsonObject(emptyMap()), before, named[i + 1], replayed)
                 if (broken) return
             }
             return
         }
         if (FAILED.any { output.startsWith(it) } || output.startsWith("OK (no visible change)")) return
-        add(call.name, args, before)
+        add(call.name, args, before, null, replayed = false)
     }
 
-    private fun add(tool: String, args: JsonObject, before: CompressedScreen?) {
-        val risk = (args["risk"] as? JsonPrimitive)?.content?.trim()?.lowercase()
-        if (!risk.isNullOrEmpty() && risk != "none") { broken = true; return }
-        if ((args["user_authorized"] as? JsonPrimitive)?.content == "true") { broken = true; return }
+    private fun add(tool: String, args: JsonObject, before: CompressedScreen?, resolved: Control?, replayed: Boolean) {
+        if (tool in RiskDeclaration.JUDGED_TOOLS) {
+            val declared = runCatching { RiskDeclaration.parse(args) }.getOrNull()
+            if (declared == null || declared.category != null) { broken = true; return }
+        }
         val kept = LinkedHashMap<String, JsonElement>()
         for ((k, v) in args) if (k !in DROPPED) kept[k] = v
         var named: String? = (args["target"] as? JsonPrimitive)?.content?.trim()?.takeIf { it.isNotEmpty() }
-        val index = (args["index"] as? JsonPrimitive)?.content?.toIntOrNull()
-        if (index != null && named == null) {
+        fun int(key: String) = (args[key] as? JsonPrimitive)?.content?.toDoubleOrNull()?.toInt()
+        var control = resolved
+        var index = try { args.int("index") } catch (_: ArgException) { broken = true; return }
+        if (index == null && named == null && tool in setOf("tap", "long_press")) {
+            val x = int("x")
+            val y = int("y")
+            if (x != null && y != null) index = before?.elementAtShown(x, y)
+        }
+        if (index != null && before != null && index in before.elements) control = control ?: Control.of(before, index)
+        // The executor uses an explicit index even when the batch also supplied a target.
+        if (index != null) {
             named = labelOf(index, before) ?: run { broken = true; return }
         }
         if (named != null && !safeLabel(named)) { broken = true; return }
         kept.remove("index")
-        if (named != null) kept["target"] = JsonPrimitive(named)
+        if (named != null) {
+            kept["target"] = JsonPrimitive(named)
+            if (!replayed) {
+                if (control == null || !control.canReplay) { broken = true; return }
+                kept[APP] = JsonPrimitive(control.app)
+                control.view?.let { kept[VIEW] = JsonPrimitive(it) }
+            }
+        }
+        if (tool in setOf("tap", "long_press")) { kept.remove("x"); kept.remove("y") }
+        if (tool == "swipe" && !replayed) {
+            // Shares of the display, so the swipe still fits another model's format or a screen of another size.
+            val screen = before ?: run { broken = true; return }
+            val saved = CoordinateSpace.normalized(screen)
+            for (key in listOf("x1", "y1", "x2", "y2")) {
+                val v = int(key) ?: run { broken = true; return }
+                val share = runCatching {
+                    if (key[0] == 'x') saved.xFromDisplay(screen.space?.xToDisplay(v) ?: v)
+                    else saved.yFromDisplay(screen.space?.yToDisplay(v) ?: v)
+                }.getOrNull() ?: run { broken = true; return }
+                kept[key] = JsonPrimitive(share)
+            }
+        }
         if (tool in NAMED_TOOLS && named == null) { broken = true; return }
         if (firstPackage == null && before != null) firstPackage = before.packageName
         var slot: String? = null
@@ -100,13 +168,11 @@ class RouteRecorder {
      */
     private fun labelOf(index: Int, before: CompressedScreen?): String? {
         val screen = before ?: return null
-        val node = screen.elements[index]
-        val label = if (node?.editable == true) node.hint?.trim() else screen.fullLabels[index]?.trim()
+        val node = screen.elements[index] ?: return null
+        val label = if (node.editable) node.hint?.trim() else screen.fullLabels[index]?.trim()
         if (label.isNullOrEmpty()) return null
-        // Unique as a replay compares labels (ToolExecutor.labelKey), not only as written (#63).
-        val key = ToolExecutor.labelKey(label)
-        if (screen.fullLabels.values.count { ToolExecutor.labelKey(it) == key } != 1) return null
-        return label
+        // A filled field's hint can be the unique visible label of a different field (#72).
+        return label.takeIf { ToolExecutor.findLabel(it, screen, exact = true) == index }
     }
 
     /**
@@ -153,7 +219,11 @@ class RouteRecorder {
 
         private val RECORDED = setOf("tap", "long_press", "type_text", "scroll", "swipe", "press_key", "open_app")
         private val NAMED_TOOLS = setOf("tap", "long_press", "type_text")
-        private val DROPPED = setOf("risk", "effect", "delete_scope", "user_authorized")
+        private val DROPPED = RiskDeclaration.KEYS - RiskDeclaration.RISK
+
+        /** A named step's app and view id, kept beside its label. */
+        const val APP = "app"
+        const val VIEW = "view"
         private val FAILED = listOf("ERROR", "CANCELLED", "NOT RUN", "STOPPED")
         private val STEP_OK = Regex("""^\d+\. [a-z_]+: OK""")
         private val SLOT = Regex("""\{\{(\d+)\}\}""")

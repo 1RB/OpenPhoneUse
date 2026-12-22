@@ -3,12 +3,21 @@ package com.phoneuse.app
 import com.phoneuse.chat.Attachment
 import com.phoneuse.chat.ChatRepository
 import com.phoneuse.chat.MessageRole
-import kotlinx.coroutines.flow.first
+import com.phoneuse.model.InputItem
 
 /** Where a run's user message landed. */
 data class StoredUserMessage(val conversationId: Long, val messageId: Long, val movedToNew: Boolean)
 
 object ConversationStart {
+    /** Signed notification replies also use Source.APP. Only the chat composer opts into this scope. */
+    internal fun searchBoundary(
+        loaded: Long, stored: Long, omitted: Long?, source: Source, directChat: Boolean, suggested: Boolean,
+    ): Long? = omitted?.takeIf { loaded == stored && source == Source.APP && directChat && !suggested }
+
+    /** Retention may remove the selected topic between reading history and storing this turn. */
+    internal fun historyFor(loadedId: Long, storedId: Long, history: List<InputItem>): List<InputItem> =
+        if (storedId == loadedId) history else emptyList()
+
     /**
      * Stores the user message of a run in [conversationId]. When that conversation no longer exists (deleted by
      * the user or by retention, or a stale id from a notification or a restored screen), the message goes to a new
@@ -38,10 +47,8 @@ object ConversationStart {
      */
     suspend fun markInterrupted(chats: ChatRepository, startedAt: Long, text: String): List<Long> {
         val marked = ArrayList<Long>()
-        for (c in chats.conversations().first()) {
-            val last = chats.messages(c.id).first().lastOrNull() ?: continue
-            if (last.role != MessageRole.USER || last.createdAt >= startedAt) continue
-            if (chats.addMessage(c.id, MessageRole.ASSISTANT, text, thirdParty = true) != ChatRepository.NO_MESSAGE) marked += c.id
+        for (id in chats.interruptedBefore(startedAt)) {
+            if (chats.addMessage(id, MessageRole.ASSISTANT, text, thirdParty = true) != ChatRepository.NO_MESSAGE) marked += id
         }
         return marked
     }

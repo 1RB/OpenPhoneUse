@@ -7,7 +7,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
@@ -290,7 +289,7 @@ class McpClient(
             }
         }
         if (parts.isNotEmpty()) return parts.joinToString("\n")
-        return (result["structuredContent"] as? JsonElement)?.toString() ?: ""
+        return result["structuredContent"]?.toString() ?: ""
     }
 
     private fun JsonObject.str(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull

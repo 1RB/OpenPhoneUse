@@ -10,6 +10,8 @@ import com.phoneuse.chat.Conversation
 import com.phoneuse.chat.MessageRole
 import com.phoneuse.chat.ReplyExtras
 import com.phoneuse.chat.StepLog
+import com.phoneuse.chat.Timeline
+import com.phoneuse.chat.TimelineCursor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,8 +22,11 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+
+enum class ChatView { TIMELINE, TOPIC, TODAY }
 
 /** What the chat screen needs from [AgentRunner]; tests use a fake. */
 interface ChatRunner {
@@ -69,7 +74,7 @@ fun AgentRunner.asChatRunner(): ChatRunner {
         override val liveWebSearch = runner.liveWebSearch
         override val card = runner.chatGate.card
         override fun send(conversationId: Long?, text: String, fromCard: Boolean, attachments: List<Attachment>) =
-            (if (fromCard) Source.CARD else Source.APP).let { source -> runner.send(conversationId, text, source, source.allowed(attachments)) }
+            (if (fromCard) Source.CARD else Source.APP).let { source -> runner.send(conversationId, text, source, source.allowed(attachments), directChat = !fromCard) }
         override fun steer(text: String) = runner.steer(text)
         override fun stop() = runner.stop()
         override suspend fun stopAndWait() = runner.stopAndWait()
@@ -86,21 +91,57 @@ class ChatViewModel(
     private val repo: ChatRepository,
     private val runner: ChatRunner,
     private val scope: CoroutineScope,
-    private val onTypedAsk: (text: String, conversationId: Long) -> Unit = { _, _ -> },
-    /** Conversations the user deleted (their asks.json entries go too). */
+    /** Conversations the user deleted. */
     private val onDeleted: (Set<Long>) -> Unit = {},
     private val onDraftMoved: (from: Long?, to: Long) -> Unit = { _, _ -> },
+    /** Where the user's own messages went; the app passes the process-wide one the side-button sheet shares. */
+    private val topics: UserTopics = UserTopics(),
+    /** The conversations routines run in (RoutineSystem keeps one per routine): never where a typed message goes. */
+    private val routineTopics: () -> Set<Long> = { emptySet() },
 ) {
     private val _current = MutableStateFlow<Long?>(null)
 
-    /** The shown conversation; null is a new, not yet created chat (the home screen). */
+    /** The composer owner. A null owner starts a new topic without hiding the timeline. */
     val current: StateFlow<Long?> = _current.asStateFlow()
 
+    // Share the SQLite query. Deletion checks must never see the UI's initial, synthetic empty list.
+    private val loadedConversations = repo.conversations().shareIn(scope, SharingStarted.Eagerly, replay = 1)
     val conversations: StateFlow<List<Conversation>> =
-        repo.conversations().stateIn(scope, SharingStarted.Eagerly, emptyList())
+        loadedConversations.stateIn(scope, SharingStarted.Eagerly, emptyList())
 
-    val messages: StateFlow<List<ChatMessage>> = _current
-        .flatMapLatest { id -> if (id == null) flowOf(emptyList()) else repo.messages(id) }
+    // Archive and notification links can focus on one topic, even outside the loaded window.
+    private val _view = MutableStateFlow(ChatView.TIMELINE)
+    val view = _view.asStateFlow()
+    fun showTimeline() { _view.value = ChatView.TIMELINE }
+    fun showToday() {
+        newChat()
+        _view.value = ChatView.TODAY
+    }
+
+    private val before = MutableStateFlow<TimelineCursor?>(null)
+    val timeline = before.flatMapLatest { repo.timeline(it) }
+        .stateIn(scope, SharingStarted.Eagerly, Timeline())
+
+    fun loadOlder() {
+        val page = timeline.value
+        if (page.hasOlder) before.value = TimelineCursor(page.messages.first())
+    }
+
+    /** A topic selection is explicit. Old cards and replies never inherit another topic's run. */
+    fun continueTopic(id: Long): Boolean {
+        if (runner.running.value || runner.card.value != null || conversations.value.none { it.id == id }) return false
+        select(id, detail = false)
+        return true
+    }
+
+    val messages: StateFlow<List<ChatMessage>> = combine(_current, _view) { id, view -> id to view }
+        .flatMapLatest { (id, view) ->
+            when {
+                id == null -> flowOf(emptyList())
+                view == ChatView.TOPIC -> repo.messages(id)
+                else -> repo.preview(id)
+            }
+        }
         .stateIn(scope, SharingStarted.Eagerly, emptyList())
 
     val running: StateFlow<Boolean> get() = runner.running
@@ -116,22 +157,21 @@ class ChatViewModel(
      */
     val live: StateFlow<Boolean> =
         combine(runner.running, runner.activeConversation, _current, messages) { running, active, current, msgs ->
-            running && current != null && active == current && msgs.lastOrNull()?.role == MessageRole.USER
+            running && current != null && active == current && msgs.lastOrNull()?.conversationId == current && msgs.lastOrNull()?.role == MessageRole.USER
         }.stateIn(scope, SharingStarted.Eagerly, false)
 
-    private val attachmentDrafts = mutableMapOf<Long?, AttachmentDraft>()
+    // The user sees one conversation, so there is one composer draft: the hidden topic underneath can change
+    // (a run elsewhere, a pause) without taking the photos and files already attached.
+    private val attachmentDraft = AttachmentDraft()
 
-    private fun draftFor(id: Long?) = attachmentDrafts.getOrPut(id, ::AttachmentDraft)
-
-    /** Attachments of the visible draft. Reads during Send use its exact owner even before the UI redraws. */
-    val pending = current.flatMapLatest { draftFor(it).files }
-        .stateIn(scope, SharingStarted.Eagerly, emptyList())
+    /** Attachments of the composer's draft. */
+    val pending: StateFlow<List<Attachment>> = attachmentDraft.files.asStateFlow()
 
     /** An import holds this draft through navigation and through assignment of a new conversation ID. */
-    internal fun attachmentDraft(): AttachmentDraft = draftFor(_current.value)
+    internal fun attachmentDraft(): AttachmentDraft = attachmentDraft
 
     internal fun attachTo(draft: AttachmentDraft, list: List<Attachment>): List<Attachment> {
-        if (draft !in attachmentDrafts.values) return list // The conversation was deleted while importing.
+        if (draft !== attachmentDraft) return list
         val room = draft.room
         draft.files.value += list.take(room)
         return list.drop(room)
@@ -146,12 +186,6 @@ class ChatViewModel(
     /** Set when a send started a new conversation; the screen follows it once the runner has created it. */
     private val following = MutableStateFlow(false)
     @Volatile private var staleActive: Long? = null
-
-    /**
-     * What the user typed to start the new conversation being followed; handed to [onTypedAsk] with its id once the
-     * runner has created it. Card prompts never set it.
-     */
-    @Volatile private var typedAsk: String? = null
 
     /** Set while a run is seen running, so its end (and only its end) clears [following]. */
     @Volatile private var sawRunning = false
@@ -206,12 +240,23 @@ class ChatViewModel(
     }
 
     init {
+        // One conversation to the user: a run in another hidden topic (Skydive, a routine, a notification reply)
+        // takes the composer along, so its stop button, steering and question card are simply here.
+        scope.launch {
+            combine(runner.running, runner.activeConversation) { running, active -> active.takeIf { running } }
+                .collect { active ->
+                    // A run sent from here that moved is handled by [moved], which carries the draft along.
+                    if (active != null && sentTo == null && !isHere(true, active, _current.value, following.value)) followRun(active)
+                }
+        }
         // The shown conversation was deleted (retention, another screen, a restored id that is gone): back to the
         // new chat, never a screen whose messages can no longer be stored.
         scope.launch {
-            combine(repo.conversations(), _current) { list, shown -> shown?.takeIf { s -> list.none { it.id == s } } }
+            combine(loadedConversations, _current, runner.running) { list, shown, _ ->
+                shown?.takeIf { s -> list.none { it.id == s } }
+            }
                 .collect { gone ->
-                    if (gone == null || runner.activeConversation.value == gone) return@collect
+                    if (gone == null || (runner.running.value && runner.activeConversation.value == gone)) return@collect
                     // A run sent from here moves to a new conversation by itself (see [moved]).
                     if (sentTo == gone && runner.running.value) return@collect
                     if (_current.value == gone) newChat()
@@ -232,8 +277,11 @@ class ChatViewModel(
                     follow(runner.activeConversation.value)
                     // A run that ended without creating a conversation must not leave a stale follow behind.
                     following.value = false
-                    typedAsk = null
                     sentTo = null
+                    // A run that took the composer along (Skydive, a routine, the side button) gives it back.
+                    val ran = followedRun
+                    followedRun = null
+                    if (ran != null && _current.value == ran) _current.value = userTopicIfFresh()
                 }
             }
         }
@@ -243,6 +291,7 @@ class ChatViewModel(
         val from = sentTo ?: return
         if (active == null || active == from) return
         sentTo = null
+        if (topics.last == from) topics.markUser(active)
         if (_current.value == from) {
             moveDraft(from, active)
             _current.value = active
@@ -250,17 +299,55 @@ class ChatViewModel(
     }
 
     private fun moveDraft(from: Long?, to: Long) {
-        attachmentDrafts.remove(from)?.let { attachmentDrafts[to] = it }
         onDraftMoved(from, to)
+    }
+
+    /**
+     * A run not sent from here takes the composer along, so its stop button, steering and question card are simply
+     * here. Unless it runs in the user's own topic it is someone else's: typed messages never join it afterwards, and
+     * its end gives the composer back ([followedRun]). [freshTopic] stays as it was.
+     */
+    private fun followRun(active: Long) {
+        if (active == topics.last) {
+            followedRun = null
+        } else {
+            topics.markOther(active)
+            followedRun = active
+        }
+        _view.value = ChatView.TIMELINE
+        following.value = false
+        sentTo = null
+        _current.value = active
+    }
+
+    /** The run [followRun] is showing; its end returns the composer to the user's topic. */
+    @Volatile private var followedRun: Long? = null
+
+    /** The topic the user last sent to, while it still exists and is fresh; otherwise null (a new one). */
+    private fun userTopicIfFresh(now: Long = System.currentTimeMillis()): Long? {
+        val id = topics.last ?: return null
+        return conversations.value.firstOrNull { it.id == id }?.takeIf { now - it.updatedAt < TopicChoice.GAP_MS }?.id
+    }
+
+    /** Topics a typed message never joins: the routines' own, and those of runs the user did not send. */
+    private fun excludedTopics(): Set<Long> = routineTopics() + topics.others()
+
+    /**
+     * Whether [id]'s last answer is the context-overflow failure ([com.phoneuse.agent.ModelRetry.overflowNotice]):
+     * the topic is too long for the model, so the next message starts a new one.
+     */
+    private fun overflowed(id: Long): Boolean {
+        val last = (timeline.value.messages.lastOrNull { it.conversationId == id }
+            ?: messages.value.lastOrNull { it.conversationId == id }) ?: return false
+        return last.role == MessageRole.ASSISTANT && com.phoneuse.agent.ModelRetry.overflowNotice(last.text)
     }
 
     private fun follow(active: Long?) {
         if (!following.value || active == null || active == staleActive) return
         following.value = false
-        typedAsk?.let { text ->
-            typedAsk = null
-            onTypedAsk(text, active)
-        }
+        // The new topic the user's message created is theirs, and the next message joins it.
+        freshTopic = false
+        topics.markUser(active)
         if (_current.value == null) {
             if (moveDraftOnFollow) {
                 moveDraft(null, active)
@@ -291,21 +378,34 @@ class ChatViewModel(
                 here && runner.steer(t)
             }
             else -> {
-                val target = _current.value
+                // The user sees one conversation. Underneath, work is kept in topics: the latest one continues
+                // while it is fresh, and after a pause a new one starts on its own.
+                // A new topic asked for in code (Today, a routine's own sentence) stays new. The user's own topic
+                // comes before a run started elsewhere, and a routine's or another run's topic is never joined.
+                val target = if (freshTopic) null else {
+                    TopicChoice.target(_current.value, conversations.value, System.currentTimeMillis(), topics.last, excludedTopics())
+                        ?.takeUnless(::overflowed)
+                }
+                freshTopic = false
+                if (target != _current.value) {
+                    following.value = false
+                    sentTo = null
+                    _current.value = target
+                }
                 if (target == null) {
                     staleActive = runner.activeConversation.value
                     moveDraftOnFollow = true
                     following.value = true
-                    typedAsk = t.takeIf { it.isNotEmpty() }
                 }
                 if (target != null) sentTo = target
                 runner.send(target, t, attachments = files).also { started ->
                     if (started) {
+                        if (target != null) topics.markUser(target)
+                        showTimeline()
                         draft.value -= files.toSet()
                     } else {
                         sentTo = null
                         following.value = false
-                        typedAsk = null
                     }
                 }
             }
@@ -313,27 +413,20 @@ class ChatViewModel(
     }
 
     /**
-     * A result-card button's text, sent as the next message of the shown conversation and marked as card-originated.
-     * Refused (false) while any run is going: it must not become a steering instruction.
+     * A result-card button's text, sent as the next message of the card's own topic [owner] (the card's context is
+     * there) and marked as card-originated. A card of an earlier topic takes the composer to that topic, out of sight
+     * in the one timeline. Refused (false) while any run is going: it must not become a steering instruction.
      */
-    fun sendCardPrompt(text: String): Boolean {
-        val target = _current.value ?: return false
+    fun sendCardPrompt(text: String, owner: Long? = _current.value): Boolean {
+        val target = owner ?: return false
         if (runner.running.value || runner.card.value != null) return false
-        return runner.send(target, text, fromCard = true)
-    }
-
-    /**
-     * A prompt from a screen outside the chat (알림 요약's buttons), started as a new conversation and marked as
-     * card-originated like [sendCardPrompt]. Refused (false) while any run is going.
-     */
-    fun startCardPrompt(text: String): Boolean {
-        if (runner.running.value || runner.card.value != null) return false
-        _current.value = null
-        staleActive = runner.activeConversation.value
-        moveDraftOnFollow = false
-        following.value = true
-        typedAsk = null
-        return runner.send(null, text, fromCard = true).also { started -> if (!started) following.value = false }
+        if (conversations.value.none { it.id == target }) return false
+        if (target != _current.value) select(target)
+        return runner.send(target, text, fromCard = true).also { started ->
+            if (started && target !in routineTopics() && !TopicChoice.routineTitle(conversations.value.first { it.id == target }.title)) {
+                topics.markUser(target)
+            }
+        }
     }
 
     /**
@@ -344,11 +437,12 @@ class ChatViewModel(
     fun startTyped(text: String): Boolean {
         val t = text.trim()
         if (t.isEmpty() || runner.running.value || runner.card.value != null) return false
+        showTimeline()
+        freshTopic = false
         _current.value = null
         staleActive = runner.activeConversation.value
         moveDraftOnFollow = false
         following.value = true
-        typedAsk = null
         return runner.send(null, t).also { started -> if (!started) following.value = false }
     }
 
@@ -356,17 +450,25 @@ class ChatViewModel(
 
     fun stop() = runner.stop()
 
+    /** Set by [newChat]: the next message starts a topic of its own instead of joining a fresh one. */
+    private var freshTopic = false
+
     fun newChat() {
+        freshTopic = true
         following.value = false
-        typedAsk = null
         sentTo = null
+        showTimeline()
         _current.value = null
     }
 
-    fun select(id: Long) {
+    /** Shows [id] as the composer's topic, inside the one timeline unless [detail] asks for that topic alone. */
+    fun select(id: Long, detail: Boolean = false) {
+        freshTopic = false
+        _view.value = if (detail) ChatView.TOPIC else ChatView.TIMELINE
         following.value = false
-        typedAsk = null
         sentTo = null
+        // Opened on purpose: a run's end no longer takes the composer away from it.
+        followedRun = null
         _current.value = id
     }
 
@@ -374,7 +476,7 @@ class ChatViewModel(
     fun delete(id: Long) {
         if (runner.running.value && runner.activeConversation.value == id) runner.stop()
         if (_current.value == id) newChat()
-        attachmentDrafts.remove(id)
+        topics.forget(setOf(id))
         scope.launch {
             repo.delete(id)
             onDeleted(setOf(id))
@@ -383,14 +485,73 @@ class ChatViewModel(
 
     fun deleteAll() {
         newChat()
-        attachmentDrafts.values.forEach { it.files.value = emptyList() }
-        attachmentDrafts.keys.removeAll { it != null }
+        attachmentDraft.files.value = emptyList()
         scope.launch {
             // The run ends (and makes its last writes) before anything is deleted.
             if (runner.running.value) runner.stopAndWait()
             val ids = repo.conversations().first().map { it.id }
             for (id in ids) repo.delete(id)
+            topics.forget(ids.toSet())
             if (ids.isNotEmpty()) onDeleted(ids.toSet())
         }
     }
+}
+
+/**
+ * Where the user's own messages went, shared by the app's composer and the side-button sheet so both continue the
+ * same hidden topic. [others] are the topics of runs the user did not send (Skydive, a routine, a notification
+ * reply): a typed message never joins one of them unless the user sends there themselves.
+ */
+class UserTopics {
+    /** The topic the user's own message last went to. */
+    @Volatile var last: Long? = null
+        private set
+    private val other = java.util.concurrent.ConcurrentHashMap.newKeySet<Long>()
+
+    fun markUser(id: Long) {
+        last = id
+        other.remove(id)
+    }
+
+    fun markOther(id: Long) {
+        if (id != last) other.add(id)
+    }
+
+    fun others(): Set<Long> = other.toSet()
+
+    fun forget(ids: Set<Long>) {
+        other.removeAll(ids)
+        if (last in ids) last = null
+    }
+
+    companion object {
+        /** The app's: the chat screen and the side-button sheet. */
+        val shared = UserTopics()
+    }
+}
+
+/**
+ * Which hidden topic a new message joins: the user's own last topic while it is fresh, else the shown one, else the
+ * newest, otherwise a new one (null). [excluded] topics (routines', other runs') and routine-titled ones never count.
+ */
+internal object TopicChoice {
+    /** A pause this long starts a new topic. */
+    const val GAP_MS = 30 * 60_000L
+
+    fun target(
+        current: Long?,
+        conversations: List<com.phoneuse.chat.Conversation>,
+        now: Long,
+        user: Long? = null,
+        excluded: Set<Long> = emptySet(),
+    ): Long? {
+        val open = conversations.filter { it.id !in excluded && !routineTitle(it.title) && now - it.updatedAt < GAP_MS }
+        open.firstOrNull { it.id == user }?.let { return it.id }
+        // A topic opened on purpose (a notification or card link) keeps it while it is fresh.
+        open.firstOrNull { it.id == current }?.let { return it.id }
+        return open.maxByOrNull { it.updatedAt }?.id
+    }
+
+    /** The title RoutineSystem gives a routine's own conversation ("루틴 · <title>"), also after the routine is gone. */
+    fun routineTitle(title: String): Boolean = title.startsWith("루틴 · ") || title.startsWith("Routine · ")
 }

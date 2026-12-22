@@ -5,7 +5,12 @@ import kotlinx.serialization.json.JsonObject
 sealed interface InputItem {
     /** A user message; [images] are sent as image parts after the text (attached photos). */
     data class UserText(val text: String, val images: List<UserImage> = emptyList()) : InputItem
-    data class UserImage(val base64: String, val mime: String = "image/jpeg") : InputItem
+    data class UserImage(
+        val base64: String,
+        val mime: String = "image/jpeg",
+        /** OpenAI's image `detail` (the Responses client sends it); null leaves it to the API. */
+        val detail: String? = null,
+    ) : InputItem
     data class AssistantText(val text: String) : InputItem
 
     /**
@@ -57,6 +62,7 @@ data class ModelTurn(
     val searches: List<WebSearchCall> = emptyList(),
     /** Search results returned in a later turn, keyed by the original provider tool call ID. */
     val deferredSearchResults: Map<String, List<Citation>> = emptyMap(),
+    val transport: String? = null,
 )
 
 /** What kind of failure the client itself made (its message is English detail); ModelRetry words it in the app language. */
@@ -95,6 +101,7 @@ data class ModelOptions(
     val webSearch: Boolean = false,
     val promptCacheKey: String? = null,
     val verbosity: String? = null,
+    val useSocket: Boolean = false,
 )
 
 interface ModelAuth {

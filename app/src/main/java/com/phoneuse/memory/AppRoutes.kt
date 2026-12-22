@@ -17,6 +17,9 @@ data class AppRoute(
 )
 
 interface AppRouteStore {
+    /** Bounded by recency. No query or user text is used to choose a path. */
+    suspend fun recentNavigation(): List<NavigationPath> = emptyList()
+
     /**
      * Stores a route; one with the same task replaces the older one. At most [MAX_ROUTES] are kept: the ones saved
      * or last replayed longest ago go first.

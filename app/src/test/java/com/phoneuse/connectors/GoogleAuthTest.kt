@@ -95,4 +95,33 @@ class GoogleAuthTest {
         auth().disconnect()
         assertFalse(store.google.value!!.connected)
     }
+
+    /** The browser sign-in end to end: Google's authorize URL, the loopback redirect, the code exchange, then saved. */
+    @Test fun connectSignsInThroughTheLoopbackAndSavesTokens() = runBlocking {
+        server.enqueue(MockResponse().setHeader("Content-Type", "application/json").setBody("""{"access_token":"at","refresh_token":"rt","expires_in":3599}"""))
+        var opened: String? = null
+        auth().connect("123-abc.apps.googleusercontent.com", "sec", { url ->
+            opened = url
+            val u = url.toHttpUrl()
+            val back = u.queryParameter("redirect_uri")!!.toHttpUrl().newBuilder()
+                .addQueryParameter("code", "c0de").addQueryParameter("state", u.queryParameter("state")).build()
+            kotlin.concurrent.thread { OkHttpClient().newCall(okhttp3.Request.Builder().url(back).build()).execute().close() }
+        }) { access -> if (access == "at") "me@example.com" else null }
+        val u = opened!!.toHttpUrl()
+        assertEquals("accounts.google.com", u.host)
+        assertEquals("offline", u.queryParameter("access_type"))
+        assertTrue(u.queryParameter("redirect_uri")!!.matches(Regex("""http://127\.0\.0\.1:\d+/""")))
+        assertEquals(GoogleOAuth.SCOPES.joinToString(" "), u.queryParameter("scope"))
+        val exchange = form(server.takeRequest().body.readUtf8())
+        assertEquals("authorization_code", exchange.queryParameter("grant_type"))
+        assertEquals("c0de", exchange.queryParameter("code"))
+        assertEquals("sec", exchange.queryParameter("client_secret"))
+        assertEquals(u.queryParameter("redirect_uri"), exchange.queryParameter("redirect_uri"))
+        assertTrue(exchange.queryParameter("code_verifier")!!.length >= 43)
+        val saved = store.google.value!!
+        assertTrue(saved.connected)
+        assertEquals("me@example.com", saved.email)
+        assertEquals("rt", saved.tokens!!.refreshToken)
+        assertEquals(1_000L + 3599, saved.tokens!!.expiresAt)
+    }
 }
