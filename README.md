@@ -196,7 +196,7 @@ Neither. OpenPhoneUse is for Android 11 and newer, and you install it from GitHu
 <summary><b>More questions</b></summary>
 
 ### What is an AI phone agent?
-An AI phone agent is an AI that completes tasks on a smartphone by using its apps the way a person does. It looks at the screen, decides what to tap or type, checks the result and repeats until the task is done. It is also called a mobile use agent or phone use agent.
+An AI phone agent is an AI that completes tasks on a smartphone by using its apps the way a person does. It looks at the screen, decides what to tap or type, checks the result and repeats until the task is done. It is also called a mobile use agent or phone use agent, and it is the phone version of a computer use agent.
 
 ### Is there a free, open-source AI agent that can control my Android phone?
 Yes. OpenPhoneUse is an open-source (MIT) Android app that operates the apps on your own phone, and you choose the AI model it runs on. It works on the phone's screen, so the phone has to be on, and it has no phone number of its own for calls.
